@@ -12,6 +12,9 @@
   const $ = id => document.getElementById(id);
   const DEV = ['localhost', '127.0.0.1'].includes(location.hostname) && (new URLSearchParams(location.search).has('dev') || sessionStorage.getItem('ekmafisi.dev') === '1');
   if (DEV) sessionStorage.setItem('ekmafisi.dev', '1');
+  /* ?dev&gost — проверить гостя без сервера: полка из build/content/library-open.json (28.11.2026) */
+  const DEV_GOST = DEV && (new URLSearchParams(location.search).has('gost') || sessionStorage.getItem('ekmafisi.gost') === '1');
+  if (DEV_GOST) sessionStorage.setItem('ekmafisi.gost', '1');
   const sb = DEV ? null : supabase.createClient(C.url, C.key, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } });
   const UKEY = 'ekmafisi.user';  /* кто вошёл на этом устройстве — чтобы без сети открыть приложение без запроса к серверу */
   const readJ = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
@@ -190,7 +193,7 @@
     try { await sync(); } catch (e) {}
     localStorage.removeItem(UKEY);
     if (sb) await sb.auth.signOut({ scope: 'local' }).catch(() => {});
-    sessionStorage.removeItem('ekmafisi.dev');
+    sessionStorage.removeItem('ekmafisi.dev'); sessionStorage.removeItem('ekmafisi.gost');
     location.replace(location.pathname);
   };
 
@@ -235,7 +238,7 @@
   }
 
   (async () => {
-    if (DEV) return start({ id: 'dev', email: 'проверка без входа' });
+    if (DEV) return DEV_GOST ? guest(null) : start({ id: 'dev', email: 'проверка без входа' });
     const known = readJ(UKEY);
     const hasCode = new URLSearchParams(location.search).has('code');
     if (!navigator.onLine && known && !hasCode) return start(known);  /* без сети — тем, кто уже входил здесь */
