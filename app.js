@@ -1639,7 +1639,8 @@ const LADDER_EL = [
   { k: 'Г4', t: 'слабые местоимения и повелительное', ex: 'το έφαγα · δώσ’ το μου' }
 ];
 /* английский (28.11.2026, docs/grammatika.md): порядок — курс Р. Сафина (таблицы do, be, have, have been), поверх — упор Антона:
-   порядок слов в вопросе (П), времена (Т, Д, В4), неправильные глаголы (Н), глагольное управление (У, Г1) */
+   порядок слов в вопросе (П), времена (Т, Д, В4), неправильные глаголы (Н), глагольное управление (У, Г1); семь тем сверх Сафина —
+   И2, С5, С4, Ср1, Пр1, Кр1, П5 (Ваше «все семь» 28.11) */
 const LADDER_EN = [
   { k: 'Т1', t: 'таблица do: простые времена — вопрос и отрицание', ex: 'Do you like salad? · He doesn’t eat · I will buy' },
   { k: 'Н1', t: 'неправильные глаголы: вторая форма и did', ex: 'drank · bought · Did Dad drink…?' },
@@ -1650,19 +1651,26 @@ const LADDER_EN = [
   { k: 'М1', t: 'местоимения: I – me – my – mine', ex: 'I see him · his dog · it’s mine' },
   { k: 'С2', t: 'предлоги места и времени', ex: 'in bed · at midnight · on Mondays · to the bank' },
   { k: 'У1', t: 'глагол + предлог: значение и управление', ex: 'look at / for / after · wait for · listen to' },
+  { k: 'И2', t: 'герундий или инфинитив после глагола', ex: 'enjoy cooking · want to cook · stop smoking' },
   { k: 'С1', t: 'артикли a / the / без артикля', ex: 'a dog · the lemon on the table · dogs' },
+  { k: 'С5', t: 'притяжательное ’s и порядок прилагательных', ex: 'my dad’s car · a big red box' },
   { k: 'С3', t: 'there is / there are', ex: 'There is a dog · Are there any lemons?' },
+  { k: 'С4', t: 'much / many, some / any, a few / a little', ex: 'many lemons · much tea · some / any' },
+  { k: 'Ср1', t: 'сравнение: -er, more, the most, as … as', ex: 'bigger · the biggest · as big as' },
   { k: 'Т3', t: 'present perfect: результат и опыт', ex: 'I have eaten · Have you ever seen…?' },
+  { k: 'Пр1', t: 'used to — «раньше бывало»', ex: 'I used to drink coffee' },
   { k: 'Т3п', t: 'past perfect: had + 3-я форма', ex: 'When I came, he had eaten' },
   { k: 'З1', t: 'пассивный залог', ex: 'The cake was eaten · It is made in Japan' },
   { k: 'Т4', t: 'perfect continuous: have been + -ing', ex: 'I have been waiting for an hour' },
   { k: 'В4', t: 'итоги по таблицам: времена вперемешку', ex: 'usually · now · yesterday · tomorrow · never' },
+  { k: 'Кр1', t: 'согласование времён и косвенная речь', ex: 'He said he was tired' },
   { k: 'Мд1', t: 'модальные: can, must, should, may, would', ex: 'You should go · Can you help me?' },
   { k: 'Мд2', t: 'модальные о прошлом: should have', ex: 'You should have called' },
   { k: 'Ус1', t: 'условия для будущего: if + настоящее', ex: 'If it rains, I will stay home' },
   { k: 'Г1', t: 'get: значения', ex: 'get up · get tired · get home' },
   { k: 'У2', t: 'фразовые глаголы и место дополнения', ex: 'turn on the radio · turn it off' },
   { k: 'П4', t: 'вопросы с отрицанием', ex: 'Don’t you like tea? · Isn’t it big?' },
+  { k: 'П5', t: 'краткие ответы и хвостики', ex: 'Yes, I do · It’s big, isn’t it?' },
   { k: 'П3', t: 'косвенный вопрос: прямой порядок', ex: 'Do you know where my dog sleeps?' }
 ];
 const LADDERS = { el: LADDER_EL, en: LADDER_EN };
@@ -2125,7 +2133,7 @@ async function nsRu(text, tok) {
   const ri = await nsRuIndex(), z = ri && ri.i[text.split(/\s+/).join(' ').trim()];
   if (tok !== NS.tok) throw 'stop';
   if (z) {
-    try { return await nsSay({ z: `el/zvuk-prim/${ri.g}/${z}.mp4`, rate: 1 }, tok); }
+    try { return await nsSay({ z: `el/zvuk-prim/${z.includes('/') ? z : ri.g + '/' + z}.mp4`, rate: 1 }, tok); }  /* «папка/sha8» — свой голос поверх Dmitry (ru-brian, tools/eleven_rolik.py) */
     catch (e) { if (e === 'stop') throw e; console.warn('на слух: русский', e); }  /* не скачался — голосом телефона */
   }
   return nsRuPhone(text, tok);
