@@ -557,7 +557,7 @@ function renderHome() {
   $('hSrc').textContent = `${M.level} · ${AUTHOR(M)}, «${M.source.channel}»`;  /* без языка — в одну строку; язык и так один на полке */
   $('hTitle').textContent = TTL(M); $('hTitleRu').textContent = M.title;  /* оригинал крупно, перевод мелко */
   $('ytLink').classList.toggle('hidden', !M.source.url); if (M.source.url) $('ytLink').href = M.source.url;
-  $('stat').innerHTML = `${n} ${plural(n, 'фраза', 'фразы', 'фраз')}` + squaresHtml(c, n);
+  $('hStat').innerHTML = `${n} ${plural(n, 'фраза', 'фразы', 'фраз')}` + squaresHtml(c, n);
   $('tally').innerHTML = tallyHtml(c, n);
   paintFold(); paintSpeed();
   $('btSub').textContent = `Переведите фразу ${LG(M).to}, не глядя на оригинал.`;
