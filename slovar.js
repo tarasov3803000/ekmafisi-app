@@ -1276,7 +1276,9 @@ const sozdat = LANG => {
     etimLoad, etim, etimSync, etimHtml, etimRow, etimZapis, etimIstoriya, etimProverit: () => etimCheck(true),
     kratko: EL ? kratko : () => Promise.resolve(''), kratkoHtml: EL ? kratkoHtml : () => '',
     /* сказать слово (карточка слова Экмафиси): артикль на выбор — один, как в статье; Azure по запросу (кэш) или голос телефона */
-    skazat: (text, btn) => play(sayText(text), null, btn), SPK };
+    skazat: (text, btn) => play(sayText(text), null, btn), SPK,
+    /* звук фразы тем же голосом и кэшем, без проигрывания — «Собери» по-английски играет сам, со своей скоростью (28.11.2026) */
+    zvuk: text => azureBlob(sayText(text), null) };
 };
 const yazyk = l => VSE[l] || (VSE[l] = sozdat(l));
 window.Slovar = Object.assign(yazyk('el'), { yazyk });

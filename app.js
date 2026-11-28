@@ -309,7 +309,7 @@ function vrState() {  /* что идёт сейчас: { lang, m — режим,
   if (document.visibilityState !== 'visible') return null;
   if (Date.now() - lastTouch > 60000 && !(stopAt !== null && !paused) && !seqActive) return null;
   if (shown('check')) return { lang: G.lang || 'el', m: 'check', x: null };
-  if (shown('sbgo')) return { lang: 'el', m: 'soberi', x: null };
+  if (shown('sbgo')) return { lang: (go && go.lang) || G.lang || 'el', m: 'soberi', x: null };
   const md = ['home', 'skor', 'bt', 'ves'].find(shown);
   return md && M ? { lang: M.lang || 'el', m: md, x: M.id } : null;
 }
@@ -358,7 +358,7 @@ function applyLoc(force) {  /* force — первый вход: экран ри�
   else if (t.v === 'check') { if (force || !shown('check')) checkOpen(); }
   else if (t.v === 'slovar') { if (force || !shown('slovar')) show('slovar'); slvPokaz().show(t.l, t.m); }
   else if (t.v === 'soberi') { if (force || !shown('soberi')) soberiOpen(); }
-  else if (t.v === 'sbgo') { if (force || !shown('sbgo')) sbGo(SB.step); }
+  else if (t.v === 'sbgo') { if (force || !shown('sbgo')) sbGo(sbStep()); }
   else {
     const fresh = (!M || M.id !== t.id) && !(t.v === 'skor' && sk.back && sk.back.id === t.id && shown('skor'));  /* открыта фраза с блокировки внутри «Повторения» */
     if (fresh) setText(t.id);
@@ -409,8 +409,8 @@ function renderShelf() {
   $('frazaOpen').href = isAndr() ? andrUrl('fraza/istoriya') : '#fraza';
   $('langFlag').textContent = FLAG[G.lang] || '🌐';
   $('langFlag').setAttribute('aria-label', 'Язык: ' + (G.lang ? LANGS[G.lang].name : 'не выбран') + '. Сменить');
-  /* «Собрать фразу» (режим «Собери») — только у греческого; «Словарь» — у греческого и английского (27.11.2026); плитка — без ступени (26.11.2026) */
-  const sbOn = G.lang === 'el' && !EK.guest;  /* гость: «Собери» нет (ИИ — только своим), «Словарь» есть */
+  /* «Собрать фразу» (режим «Собери») — у греческого и английского (28.11.2026); «Словарь» — у греческого и английского (27.11.2026); плитка — без ступени (26.11.2026) */
+  const sbOn = SB_YAZ.includes(G.lang) && !EK.guest;  /* гость: «Собери» нет (ИИ — только своим), «Словарь» есть */
   $('slvOpen').classList.toggle('hidden', !SLV_YAZ.includes(G.lang));
   $('sbCard').classList.toggle('hidden', !sbOn);
   /* гость: открыто своё (пересказы, своя озвучка); прочие тексты — по ролику или фильму — только своим, после входа */
@@ -1251,7 +1251,7 @@ const osvNow = tl => !!tl && tl[tl.length - 1][1] === 1;
 const isName = (m, l) => { const pos = ((m.lexicon || {})[l] || {}).pos || ''; if (/^имя|собств/.test(pos)) return true; return l !== 'I' && l[0] !== l[0].toLowerCase() && (m.lang === 'el' || !pos); };
 /* «Собери»: отметки шагов — на этом устройстве (ekmafisi.soberi.log) и с сервера; леммы шага — из отметки или из цепочки */
 const SBLKEY = 'ekmafisi.soberi.log';
-const sbChain = id => (SBSTART || []).find(c => c.id === id) || (SBC.find(r => r.id === id) || {}).chain;
+const sbChain = id => Object.values(SBSTART).flat().find(c => c.id === id) || (SBC.find(r => r.id === id) || {}).chain;
 function sbLem(x) {
   if (x.lem) return x.lem;
   const i = x.p.lastIndexOf(':'), c = sbChain(x.p.slice(0, i)), it = c && c.items.find(y => String(y.n) === x.p.slice(i + 1));
@@ -1273,13 +1273,14 @@ function wordStats(lang = G.lang, t = Infinity) {
     const s = stateOf(m), R = osvOf(s);
     m.phrases.forEach(p => { take(p.lem || p.words.map(w => w.l), R[p.id], m); if (R[p.id]) ph.push({ s, p: p.id, tl: R[p.id] }); });
   });
-  if (lang === 'el') {
+  if (SB_YAZ.includes(lang)) {  /* отметки «Собери» своего языка; старые, без языка, — греческие */
     const R = {}, L = {};
     (read(SBLKEY) || []).forEach(x => {
+      if ((x.l || 'el') !== lang) return;
       const v = x.c === 'r' ? 0 : x.c === 'g' && x.m === 'soberi-bez' ? 1 : null; if (v === null) return;
       (R[x.p] || (R[x.p] = [])).push([tOf(x), v]); if (!L[x.p] || (!L[x.p].lem && x.lem)) L[x.p] = x;
     });
-    Object.keys(R).forEach(pid => { R[pid].sort((a, b) => a[0] - b[0]); if (R[pid].some(e => e[1])) take(sbLem(L[pid]), R[pid], { lang: 'el' }); });
+    Object.keys(R).forEach(pid => { R[pid].sort((a, b) => a[0] - b[0]); if (R[pid].some(e => e[1])) take(sbLem(L[pid]), R[pid], { lang }); });
   }
   return { ok: ok.size, okSet: ok, seen, first, ph };
 }
@@ -1595,7 +1596,7 @@ function renderStat() {
   const fr = n => `${nf(n)} ${plural(n, 'фраза', 'фразы', 'фраз')}`, due = dueList(lang).length;
   const R = [
     ['skor', 'Повторение', `пройдено ${fr(cnt.povt.size)}`], ['bt', 'Обратный перевод', `проверено ${fr(cnt.bt.size)}`],
-    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', `ступень ${SB.step}`],
+    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', `ступень ${sbStep(lang)}`],
     ['nasluh', 'На слух', ''], ['ves', 'Весь текст', ''], ['home', 'Список фраз', '']
   ].filter(r => (per[r[0]] || 0) >= 30);
   $('stRezh').classList.toggle('hidden', !R.length);
@@ -1623,8 +1624,11 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-word
 /* --- «Собери» (docs/soberi.md): цепочки по 8 шагов, каждый шаг меняет одну вещь; ответ письмом, сверка с вариантами ---
    Источник цепочек: первый пакет (content el/soberi-start.json) и запас человека (soberi_chains, функция soberi).
    Оценка: верно с первой попытки — «знаю»; со второй, после подсказки, — «с трудом»; иначе — «не знаю» (шаг повторяется в конце цепочки).
-   Строка progress: text_id «soberi», phrase_id «цепочка:шаг»; отметка в log с режимом soberi. Настройки — ключ soberi. */
-const LADDER = [
+   Строка progress: text_id «soberi», phrase_id «цепочка:шаг»; отметка в log с режимом soberi. Настройки — ключ soberi.
+   Языки (28.11.2026): греческий и английский — своя лестница (docs/grammatika.md), свой первый пакет (<язык>/soberi-start.json),
+   своя выбранная ступень (SB.step — греческий, SB.steps[язык] — прочие); цепочки и отметки — с языком. */
+const SB_YAZ = ['el', 'en'];
+const LADDER_EL = [
   { k: 'И1', t: 'имена: именительный и винительный, ед. ч.', ex: 'ο μεγάλος σκύλος → τον μεγάλο σκύλο' },
   { k: 'Г1', t: 'глаголы группы А (-ω), четыре формы', ex: 'γράφω, έγραφα, έγραψα, θα γράψω' },
   { k: 'И2', t: 'имена: им. и вин., мн. ч.', ex: 'οι / τους / τις / τα' },
@@ -1634,25 +1638,58 @@ const LADDER = [
   { k: 'И4', t: 'имена: трудные типы', ex: '-ης / -ας, ж. р. на -ος, πολύς, -ύς' },
   { k: 'Г4', t: 'слабые местоимения и повелительное', ex: 'το έφαγα · δώσ’ το μου' }
 ];
-const ladderOf = k => LADDER.find(x => x.k === k) || LADDER[0];
+/* английский (28.11.2026, docs/grammatika.md): порядок — курс Р. Сафина (таблицы do, be, have, have been), поверх — упор Антона:
+   порядок слов в вопросе (П), времена (Т, Д, В4), неправильные глаголы (Н), глагольное управление (У, Г1) */
+const LADDER_EN = [
+  { k: 'Т1', t: 'таблица do: простые времена — вопрос и отрицание', ex: 'Do you like salad? · He doesn’t eat · I will buy' },
+  { k: 'Н1', t: 'неправильные глаголы: вторая форма и did', ex: 'drank · bought · Did Dad drink…?' },
+  { k: 'П2', t: 'вопрос со словом; вопрос к подлежащему', ex: 'Where does your dog sleep? · Who ate my cake?' },
+  { k: 'И1', t: 'инфинитив: want to, need to, have to', ex: 'I want to eat · Do you need to go?' },
+  { k: 'Т2', t: 'таблица be: am / is / are, was / were, will be', ex: 'I am tired · Were you at home?' },
+  { k: 'Д1', t: '-ing: сейчас против обычно', ex: 'is sleeping now · usually sleeps' },
+  { k: 'М1', t: 'местоимения: I – me – my – mine', ex: 'I see him · his dog · it’s mine' },
+  { k: 'С2', t: 'предлоги места и времени', ex: 'in bed · at midnight · on Mondays · to the bank' },
+  { k: 'У1', t: 'глагол + предлог: значение и управление', ex: 'look at / for / after · wait for · listen to' },
+  { k: 'С1', t: 'артикли a / the / без артикля', ex: 'a dog · the lemon on the table · dogs' },
+  { k: 'С3', t: 'there is / there are', ex: 'There is a dog · Are there any lemons?' },
+  { k: 'Т3', t: 'present perfect: результат и опыт', ex: 'I have eaten · Have you ever seen…?' },
+  { k: 'Т3п', t: 'past perfect: had + 3-я форма', ex: 'When I came, he had eaten' },
+  { k: 'З1', t: 'пассивный залог', ex: 'The cake was eaten · It is made in Japan' },
+  { k: 'Т4', t: 'perfect continuous: have been + -ing', ex: 'I have been waiting for an hour' },
+  { k: 'В4', t: 'итоги по таблицам: времена вперемешку', ex: 'usually · now · yesterday · tomorrow · never' },
+  { k: 'Мд1', t: 'модальные: can, must, should, may, would', ex: 'You should go · Can you help me?' },
+  { k: 'Мд2', t: 'модальные о прошлом: should have', ex: 'You should have called' },
+  { k: 'Ус1', t: 'условия для будущего: if + настоящее', ex: 'If it rains, I will stay home' },
+  { k: 'Г1', t: 'get: значения', ex: 'get up · get tired · get home' },
+  { k: 'У2', t: 'фразовые глаголы и место дополнения', ex: 'turn on the radio · turn it off' },
+  { k: 'П4', t: 'вопросы с отрицанием', ex: 'Don’t you like tea? · Isn’t it big?' },
+  { k: 'П3', t: 'косвенный вопрос: прямой порядок', ex: 'Do you know where my dog sleeps?' }
+];
+const LADDERS = { el: LADDER_EL, en: LADDER_EN };
+const sbLang = () => SB_YAZ.includes(G.lang) ? G.lang : 'el';
+const ladder = (l = sbLang()) => LADDERS[l] || LADDER_EL;
 const SBKEY = 'ekmafisi.soberi', SBCKEY = 'ekmafisi.soberi.chains';
-let SB = Object.assign({ step: 'И1', opora: true, played: [], flags: {}, mine: {} }, read(SBKEY) || {});
+let SB = Object.assign({ step: 'И1', steps: {}, opora: true, played: [], flags: {}, mine: {} }, read(SBKEY) || {});
+/* выбранная ступень языка: греческая — прежний ключ step, прочие — steps[язык]; первый раз — первая ступень лестницы */
+const sbStep = (l = sbLang()) => { const k = l === 'el' ? SB.step : (SB.steps || {})[l]; return ladder(l).some(x => x.k === k) ? k : ladder(l)[0].k; };
+const sbSetStep = (k, l = sbLang()) => { if (l === 'el') SB.step = k; else (SB.steps = SB.steps || {})[l] = k; saveSB(); };
 const saveSB = () => { write(SBKEY, SB); setSynced('soberi', SB); };
 setSynced('soberi', SB);
-let SBSTART = null;  /* первый пакет */
-let SBC = read(SBCKEY) || [];  /* запас с сервера: [{ id, step, chain }] */
-async function sbLoad() {
-  if (!SBSTART) try { SBSTART = (await (await EK.content('el/soberi-start.json', navigator.onLine)).json()).chains; } catch (e) { SBSTART = []; }
-  try { const rows = await EK.chains(); if (rows) { SBC = rows.filter(r => r.lang === 'el').map(r => ({ id: r.id, step: r.step, chain: Object.assign({}, r.chain, { id: r.id, step: r.step }) })); write(SBCKEY, SBC); } } catch (e) { console.warn('chains', e); }
+const SBSTART = {};  /* первый пакет по языку */
+let SBC = (read(SBCKEY) || []).map(r => Object.assign({ lang: 'el' }, r));  /* запас с сервера: [{ id, lang, step, chain }] */
+async function sbLoad(l = sbLang()) {
+  if (!SBSTART[l]) try { SBSTART[l] = (await (await EK.content(l + '/soberi-start.json', navigator.onLine)).json()).chains; } catch (e) { SBSTART[l] = []; }
+  try { const rows = await EK.chains(); if (rows) { SBC = rows.filter(r => SB_YAZ.includes(r.lang)).map(r => ({ id: r.id, lang: r.lang, step: r.step, chain: Object.assign({}, r.chain, { id: r.id, step: r.step }) })); write(SBCKEY, SBC); } } catch (e) { console.warn('chains', e); }
 }
-const sbStock = step => [...(SBSTART || []).filter(c => c.step === step), ...SBC.filter(r => r.step === step).map(r => r.chain)].filter(c => !SB.played.includes(c.id));
-/* пополнить запас ступени в фоне: слова — из зелёных и жёлтых фраз греческих текстов, первый шаг — фраза блогера */
+const sbStock = (step, l = sbLang()) => [...(SBSTART[l] || []).filter(c => c.step === step), ...SBC.filter(r => r.lang === l && r.step === step).map(r => r.chain)].filter(c => !SB.played.includes(c.id));
+/* пополнить запас ступени в фоне: слова — из зелёных и жёлтых фраз текстов языка, первый шаг — фраза из текста */
 let sbAsked = {};
-function sbRefill(step) {
-  if (EK.DEV || !navigator.onLine || sbAsked[step] || sbStock(step).length >= 2) return;
-  sbAsked[step] = true;
+function sbRefill(step, l = sbLang()) {
+  const key = l + ':' + step;
+  if (EK.DEV || !navigator.onLine || sbAsked[key] || sbStock(step, l).length >= 2) return;
+  sbAsked[key] = true;
   const words = {}, phrases = [];
-  LIB.filter(m => m.lang === 'el').forEach(m => {
+  LIB.filter(m => m.lang === l).forEach(m => {
     const st = stateOf(m);
     m.phrases.forEach(p => {
       const c = st.colors[p.id]; if (c !== 'g' && c !== 'y') return;
@@ -1660,8 +1697,8 @@ function sbRefill(step) {
       p.words.forEach(w => { if (w.l && !words[w.l]) { const L = m.lexicon[w.l] || {}; words[w.l] = { l: w.l, ru: L.ru || '', pos: L.pos || '' }; } });
     });
   });
-  EK.fn({ action: 'refill', lang: 'el', step, words: Object.values(words), phrases: phrases.slice(-60) })
-    .then(() => sbLoad()).catch(e => { console.warn('refill', e); setTimeout(() => { sbAsked[step] = false; }, 600000); });
+  EK.fn({ action: 'refill', lang: l, step, words: Object.values(words), phrases: phrases.slice(-60) })
+    .then(() => sbLoad(l)).catch(e => { console.warn('refill', e); setTimeout(() => { sbAsked[key] = false; }, 600000); });
 }
 $('sbCard').onclick = () => { push('soberi'); soberiOpen(); };
 async function soberiOpen() {
@@ -1670,29 +1707,31 @@ async function soberiOpen() {
   renderSteps(); await sbLoad(); if (shown('soberi')) renderSteps();
 }
 function renderSteps() {
-  $('sbSteps').innerHTML = LADDER.map(x => `<button data-step="${x.k}" aria-pressed="${x.k === SB.step}"><b>${x.k}</b><span>${esc(x.t)}</span><span class="n">${SBSTART ? sbStock(x.k).length : ''}</span><span class="ex">${esc(x.ex)}</span></button>`).join('');
-  $('sbStock').textContent = SBSTART ? 'Число справа — сколько готовых цепочек в запасе.' : 'Загружаю цепочки…';
-  document.querySelectorAll('#sbSteps button').forEach(b => b.onclick = () => { SB.step = b.dataset.step; saveSB(); push('sbgo'); sbGo(SB.step); });
+  const l = sbLang(), cur = sbStep(l), ok = !!SBSTART[l];
+  $('sbSteps').innerHTML = ladder(l).map(x => `<button data-step="${x.k}" aria-pressed="${x.k === cur}"><b>${x.k}</b><span>${esc(x.t)}</span><span class="n">${ok ? sbStock(x.k, l).length : ''}</span><span class="ex" lang="${l}">${esc(x.ex)}</span></button>`).join('');
+  $('sbStock').textContent = ok ? 'Число справа — сколько готовых цепочек в запасе.' : 'Загружаю цепочки…';
+  document.querySelectorAll('#sbSteps button').forEach(b => b.onclick = () => { sbSetStep(b.dataset.step, l); push('sbgo'); sbGo(b.dataset.step); });
 }
 /* --- шаг --- */
 let go = null;
 const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [r[i], r[j]] = [r[j], r[i]]; } return r; };
 async function sbGo(step) {
   show('sbgo'); G.mode = 'soberi'; saveG();
-  if (!SBSTART) await sbLoad();
-  const chain = sbStock(step)[0];
+  const l = sbLang();
+  if (!SBSTART[l]) await sbLoad(l);
+  const chain = sbStock(step, l)[0];
   $('gTtl').textContent = `Собери · ${step}`;
   $('gEnd').classList.add('hidden');
   document.querySelector('#sbgo .card').classList.toggle('hidden', !chain);
   if (!chain) {
     $('gEnd').classList.remove('hidden'); $('gMore').classList.add('hidden');
     $('gEndTxt').textContent = navigator.onLine ? 'Готовлю занятие… Цепочки этой ступени кончились, новые придут через минуту-другую.' : 'Цепочки этой ступени кончились. Новые готовятся со связью.';
-    sbRefill(step); setTimeout(() => { if (shown('sbgo') && go === null) sbLoad().then(() => shown('sbgo') && sbStock(step).length && sbGo(step)); }, 60000);
+    sbRefill(step, l); setTimeout(() => { if (shown('sbgo') && go === null) sbLoad(l).then(() => shown('sbgo') && sbStock(step, l).length && sbGo(step)); }, 60000);
     go = null; return;
   }
-  sbRefill(step);
+  sbRefill(step, l);
   const flagged = SB.flags[chain.id] || {};
-  go = { chain, step, q: chain.items.map((_, k) => k).filter(k => !flagged[chain.items[k].n]), k: 0, tries: 0, res: null, grades: {}, again: new Set(), opora: new Set() };
+  go = { chain, step, lang: l, q: chain.items.map((_, k) => k).filter(k => !flagged[chain.items[k].n]), k: 0, tries: 0, res: null, grades: {}, again: new Set(), opora: new Set() };
   goRender();
 }
 function goRender() {
@@ -1705,7 +1744,7 @@ function goRender() {
   $('gOpora').textContent = SB.opora ? 'без опоры' : 'показать опору';
   const r = go.res, final = r && (r.g === 'g' || go.tries >= 2);
   if (!r) {
-    $('gSlot').innerHTML = `<textarea id="gIn" lang="el" rows="2" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${esc(it.ru)}"></textarea>`;
+    $('gSlot').innerHTML = `<textarea id="gIn" lang="${go.lang}" rows="2" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${esc(it.ru)}"></textarea>`;
     if (go.keep) $('gIn').value = go.keep;
   } else if (!final) {  /* первая ошибка: свои неверные слова подчёркнуты, намёк, верного ответа нет */
     $('gSlot').innerHTML = `<div class="cmp"><span class="el you">${r.d.words.map(w => w.e || w.extra ? `<span class="und">${esc(w.w)}</span>` : esc(w.w)).join(' ')}</span></div>`;
@@ -1716,13 +1755,15 @@ function goRender() {
   $('gHint').classList.toggle('hidden', !(r && !final));
   if (r && !final) {
     const kinds = new Set();
-    r.d.words.forEach(w => { if (w.extra) kinds.add('лишнее слово'); else if (w.e) kinds.add(w.w.length <= 3 ? 'артикль или служебное слово' : 'окончание'); });
+    r.d.words.forEach(w => { if (w.extra) kinds.add('лишнее слово'); else if (w.e) kinds.add(w.w.length <= 3 ? 'артикль или служебное слово' : go.lang === 'en' ? 'форма слова' : 'окончание'); });
     if (r.d.miss) kinds.add('не хватает слова');
+    /* английский: те же слова в другом порядке (Dad not will buy) — «порядок слов», а не «лишнее» и «пропущенное» (28.11.2026) */
+    if (go.lang === 'en' && kinds.size && sbSame(r.a, r.v)) { kinds.clear(); kinds.add('порядок слов'); }
     $('gHint').innerHTML = `<span class="hint">Исправьте сами: ${esc([...kinds].join(', ') || 'проверьте форму')}</span>` + (it.change ? `<span class="muted">Что поменялось от прошлого шага: ${esc(it.change)}</span>` : '');
   }
   $('gCheck').classList.toggle('hidden', !!r);
   $('gPlayRow').classList.toggle('hidden', !final);
-  $('gNoVoice').classList.toggle('hidden', !(final && !elVoice()));
+  $('gNoVoice').classList.toggle('hidden', !(final && go.lang === 'el' && !elVoice()));  /* английский — голос Google по запросу, нет — голос телефона */
   $('gS3').classList.toggle('hidden', !r);
   $('gOn').classList.toggle('hidden', !final || r.g === 'r');  /* «не знаю» — только «Ещё раз» */
   $('gMine').classList.toggle('hidden', !(r && r.g !== 'g' && r.a));
@@ -1753,7 +1794,8 @@ function sbKind(w) {
   return 'x';
 }
 const SB_ORD = new Map();
-function sbOrders(it) {
+function sbOrders(it, lang = 'el') {
+  if (lang !== 'el') return [];  /* английский: порядок слов строгий — он и тренируется (П1–П3); варианты — в el цепочки */
   const src = it.el[0] || '', key = src + '|' + JSON.stringify(it.words || []);
   if (SB_ORD.has(key)) return SB_ORD.get(key);
   const out = [], W = it.words || [];
@@ -1809,19 +1851,26 @@ function sbOrders(it) {
   perm(parts.map((_, k) => k), []);
   return out;
 }
-/* сверка с ближайшим: эталоны, их перестановки и признанные «Моё тоже верно?»; меньше оценка, потом меньше ошибок, при равенстве — эталон */
+/* те же слова (части сокращений: won't = will not) без учёта порядка */
+const sbBag = s => tokEn(s).flatMap(partsEn).sort().join(' ');
+const sbSame = (a, b) => !!a && sbBag(a) === sbBag(b);
+/* сверка с ближайшим: эталоны, их перестановки и признанные «Моё тоже верно?»; меньше оценка, потом меньше ошибок, при равенстве — эталон.
+   Английский: 's после существительного — и is, и has (Dad's going to = Dad is going to; my dog's eaten = has eaten); сверка
+   раскладывает 's как притяжательное, поэтому ответ пробуется и с is / has — совпало так, верно и написанное */
 function sbBest(a, it, cid) {
   const mine = ((SB.mine || {})[cid] || {})[it.n] || [];
-  const cand = [...new Set([...it.el, ...mine, ...sbOrders(it)])];
+  const cand = [...new Set([...it.el, ...mine, ...sbOrders(it, go.lang)])];
+  const as = go.lang === 'en' && /\w['’]s\b/.test(a) ? [a, a.replace(/(\w)['’]s\b/g, '$1 is'), a.replace(/(\w)['’]s\b/g, '$1 has')] : [a];
   let best = null;
-  cand.forEach(v => { const d = diff(a, v, 'el'), sc = 'gyr'.indexOf(d.g) * 1000 + d.err; if (!best || sc < best.sc) best = { d, v, sc }; });
+  as.forEach((x, k) => cand.forEach(v => { const d = diff(x, v, go.lang), sc = 'gyr'.indexOf(d.g) * 1000 + d.err + k * .1; if (!best || sc < best.sc) best = { d, v, sc, k }; }));
+  if (best.k && best.d.g === 'g') best.d = diff(a, a, go.lang);  /* показать своё как есть */
   best.alt = !it.el.includes(best.v);
   return best;
 }
 $('gOpora').onclick = () => { SB.opora = !SB.opora; saveSB(); const keep = $('gIn') && $('gIn').value; goRender(); if (keep && $('gIn')) $('gIn').value = keep; };
 $('gCheck').onclick = () => {
   const k = go.q[go.k], it = go.chain.items[k], a = $('gIn').value.trim();
-  const b = a ? sbBest(a, it, go.chain.id) : { d: diff('', it.el[0], 'el'), v: it.el[0] };
+  const b = a ? sbBest(a, it, go.chain.id) : { d: diff('', it.el[0], go.lang), v: it.el[0] };
   go.tries++;
   go.res = { a, d: b.d, v: b.v, alt: !!b.alt, g: a ? b.d.g : 'r' };
   if (go.tries === 1 && go.res.g === 'g') sbMark(k, 'g', a);
@@ -1834,18 +1883,18 @@ function sbMark(k, c, a) {
   const it = go.chain.items[k], pid = go.chain.id + ':' + it.n, at = now(), id = uuid();
   /* без опоры (опора на этом шаге ни разу не показывалась) — soberi-bez: зелёный отдаёт леммы шага в счётчик освоенных */
   const mode = go.opora.has(k) ? 'soberi' : 'soberi-bez';
-  EK.queueProgress({ lang: 'el', text_id: 'soberi', phrase_id: pid, cut: 1, color: c, written: a || null, updated_at: at });
-  EK.queueLog({ id, at, kind: 'mark', lang: 'el', text_id: 'soberi', phrase_id: pid, mode, color: c });
-  const L = read(SBLKEY) || []; L.push({ id, p: pid, c, m: mode, t: at.slice(0, 16), lem: it.blocks || [] }); write(SBLKEY, L);
+  EK.queueProgress({ lang: go.lang, text_id: 'soberi', phrase_id: pid, cut: 1, color: c, written: a || null, updated_at: at });
+  EK.queueLog({ id, at, kind: 'mark', lang: go.lang, text_id: 'soberi', phrase_id: pid, mode, color: c });
+  const L = read(SBLKEY) || []; L.push({ id, l: go.lang, p: pid, c, m: mode, t: at.slice(0, 16), lem: it.blocks || [] }); write(SBLKEY, L);
   paintWok();
 }
 $('gAgain').onclick = () => {
-  stop(); speechSynthesis.cancel();
+  stop(); sbHush();
   if (go.tries >= 2 && go.res.g !== 'g') go.tries = 1;  /* после образца — ещё попытка, оценка уже стоит */
   go.keep = ''; go.res = null; goRender(); $('gIn').focus({ preventScroll: true });
 };
 $('gOn').onclick = () => {
-  speechSynthesis.cancel();
+  sbHush();
   const k = go.q[go.k];
   if (go.grades[k] === 'r' && !go.again.has(k)) { go.again.add(k); go.q.push(k); }  /* «не знаю» — ещё раз в конце цепочки */
   go.k++; go.tries = 0; go.res = null; go.keep = '';
@@ -1859,9 +1908,9 @@ function sbEnd() {
   const c = Object.values(go.grades), n = x => c.filter(y => y === x).length;
   $('gEndTxt').textContent = `Цепочка пройдена: знаю — ${n('g')}, с трудом — ${n('y')}, не знаю — ${n('r')}.`;
   $('gMore').classList.remove('hidden'); $('gEnd').classList.remove('hidden');
-  sbRefill(go.step);
+  sbRefill(go.step, go.lang);
 }
-$('gMore').onclick = () => sbGo(SB.step);
+$('gMore').onclick = () => sbGo(sbStep());
 $('gExit').onclick = () => goBack('');
 /* «Неверно?» — пометка; шаг уходит из запаса, текст — в журнал и настройки */
 $('gFlag').onclick = () => $('gFlagBox').classList.toggle('hidden');
@@ -1869,7 +1918,7 @@ $('gFlagSave').onclick = () => {
   const it = go.chain.items[go.q[go.k]], t = $('gFlagText').value.trim(); if (!t) return;
   (SB.flags[go.chain.id] = SB.flags[go.chain.id] || {})[it.n] = { text: t, t: now().slice(0, 16), ru: it.ru, el: it.el[0] };
   saveSB();
-  EK.queueLog({ id: uuid(), at: now(), kind: 'mark', lang: 'el', text_id: 'soberi', phrase_id: go.chain.id + ':' + it.n, mode: 'soberi-flag', color: null });
+  EK.queueLog({ id: uuid(), at: now(), kind: 'mark', lang: go.lang, text_id: 'soberi', phrase_id: go.chain.id + ':' + it.n, mode: 'soberi-flag', color: null });
   $('gFlagText').value = ''; $('gFlagBox').classList.add('hidden');
   go.q = go.q.filter((k, j) => j <= go.k || go.chain.items[k].n !== it.n);
   $('gOn').classList.remove('hidden'); $('gFlag').textContent = 'Отмечено';
@@ -1880,26 +1929,44 @@ $('gMine').onclick = async () => {
   const k = go.q[go.k], it = go.chain.items[k];
   $('gJudge').classList.remove('hidden'); $('gJudge').textContent = 'Спрашиваю…';
   try {
-    const r = await EK.fn({ action: 'judge', ru: it.ru, answer: go.res.a, variants: it.el });
+    const r = await EK.fn({ action: 'judge', lang: go.lang, ru: it.ru, answer: go.res.a, variants: it.el });
     $('gJudge').textContent = (r.ok ? 'Верно. ' : 'Неверно. ') + (r.note || '');
     if (r.ok) {  /* признанный вариант запоминается в настройках (синхронно на всех устройствах) — сверка примет его и в следующий раз */
       const m = ((SB.mine = SB.mine || {})[go.chain.id] = SB.mine[go.chain.id] || {});
       m[it.n] = [...new Set([...(m[it.n] || []), go.res.a])]; saveSB();
       const note = $('gJudge').textContent;
       go.grades[k] = null; sbMark(k, go.tries <= 1 ? 'g' : 'y', go.res.a);
-      go.res = { ...go.res, d: diff(go.res.a, go.res.a, 'el'), v: go.res.a, alt: false, g: 'g' };
+      go.res = { ...go.res, d: diff(go.res.a, go.res.a, go.lang), v: go.res.a, alt: false, g: 'g' };
       goRender(); $('gJudge').classList.remove('hidden'); $('gJudge').textContent = note;
     }
   } catch (e) { $('gJudge').textContent = EK.DEV ? 'В режиме проверки без входа ИИ не спрашиваем.' : navigator.onLine ? 'Не вышло спросить — попробуйте позже.' : 'Нет сети.'; }
 };
-/* голос телефона: synthesis el-GR; скорость — та же лесенка */
+/* голос: греческий — голос телефона (synthesis el-GR); английский (28.11.2026) — Google Leda, как озвучка по нажатию
+   (функция golos, кэш звука словаря — Slovar.yazyk('en').zvuk), нет сети или звука — голос телефона en; скорость — та же лесенка */
 const elVoice = () => (window.speechSynthesis ? speechSynthesis.getVoices() : []).find(v => /^el(-|_|$)/i.test(v.lang));
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (shown('sbgo') && go && go.res) goRender(); };
-$('gPlay').onclick = () => {
-  const v = elVoice(); if (!v || !go.res) return;
-  if (speechSynthesis.speaking) { speechSynthesis.cancel(); return; }
-  const u = new SpeechSynthesisUtterance(go.res.v); u.voice = v; u.lang = v.lang; u.rate = G.rate;
-  speechSynthesis.speak(u);
+let sbAudio = null;
+function sbHush() { if (sbAudio) { sbAudio.pause(); sbAudio = null; $('gPlay').classList.remove('on'); } if (window.speechSynthesis) speechSynthesis.cancel(); }
+function sbPhone(text, lang) {
+  const v = voiceOf(lang); if (!v) return false;
+  const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = G.rate;
+  speechSynthesis.speak(u); return true;
+}
+$('gPlay').onclick = async () => {
+  if (!go.res) return;
+  if (sbAudio || (window.speechSynthesis && speechSynthesis.speaking)) return sbHush();
+  const text = go.res.v;
+  if (go.lang === 'el') return sbPhone(text, 'el');
+  const btn = $('gPlay'); btn.classList.add('on');
+  let b = null;
+  try { b = await Slovar.yazyk(go.lang).zvuk(text); } catch (e) { console.warn('soberi: звук', e); }
+  if (!go || !go.res || go.res.v !== text) return btn.classList.remove('on');
+  if (!b) { btn.classList.remove('on'); sbPhone(text, go.lang); return; }
+  const a = sbAudio = new Audio(URL.createObjectURL(b));
+  a.preservesPitch = a.webkitPreservesPitch = true;
+  a.defaultPlaybackRate = a.playbackRate = G.rate;
+  a.onended = a.onerror = () => { if (sbAudio === a) sbAudio = null; btn.classList.remove('on'); };
+  a.play().catch(() => { sbAudio = null; btn.classList.remove('on'); sbPhone(text, go.lang); });
 };
 
 /* --- краткая таблица слова (Slovar.kratko, Ваш ответ 26.11.2026): <div class="kr" data-kr="лемма" [data-head="заголовок"]
@@ -2323,7 +2390,7 @@ EK.onRemote = ({ progress, log, settings }) => {
     if (r.kind === 'etym') { if (!eseen.has(r.id)) { elog.push({ id: r.id, l: r.lemma, t: r.at.slice(0, 16) }); eadd = true; } return; }
     /* время занятий и отметки «Собери» — свои списки на устройстве (статистика, счётчик) */
     if (r.kind === 'time') { if (!vseen.has(r.id) && r.sec > 0) { vlog.push({ id: r.id, t: r.at.slice(0, 16), lang: r.lang || 'el', m: r.mode, x: r.text_id || null, s: r.sec }); vadd = true; } return; }
-    if (r.kind === 'mark' && r.text_id === 'soberi') { if (!sseen.has(r.id)) { slog.push({ id: r.id, p: r.phrase_id, c: r.color, m: r.mode, t: r.at.slice(0, 16) }); sadd = true; } return; }
+    if (r.kind === 'mark' && r.text_id === 'soberi') { if (!sseen.has(r.id)) { slog.push({ id: r.id, l: r.lang || 'el', p: r.phrase_id, c: r.color, m: r.mode, t: r.at.slice(0, 16) }); sadd = true; } return; }
     const m = byId[r.text_id]; if (!m) return;
     const s = progFor(r.text_id);
     if (r.kind === 'reset') {  /* сброс на другом устройстве: всё, что раньше него, — вон */
