@@ -1504,7 +1504,7 @@ const nf = n => Math.round(n).toLocaleString('ru-RU');
 const fmtMin = s => { const m = Math.round(s / 60); return m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч${m % 60 ? ' ' + (m % 60) + ' мин' : ''}`; };
 /* минуты по дням: день (полночь, мс) → { all, m: { режим: секунды } }. Время из журнала (kind time); до первой его записи
    по языку — оценка по промежуткам отметок: промежуток короче 5 мин — целиком, начало занятия — 1 мин */
-const MODE_KEY = { povt: 'skor', skor: 'skor', bt: 'bt', 'bt-письмо': 'bt', 'bt-голос': 'bt', check: 'check', soberi: 'soberi', 'soberi-bez': 'soberi', 'soberi-flag': 'soberi' };
+const MODE_KEY = { povt: 'skor', skor: 'skor', bt: 'bt', 'bt-письмо': 'bt', 'bt-голос': 'bt', check: 'check', soberi: 'soberi', 'soberi-bez': 'soberi', 'soberi-flag': 'soberi', 'soberi-skip': 'soberi' };
 function minutyDni(lang) {
   const D = new Map(), add = (t, m, s) => { const d = dayOf(t).getTime(); let o = D.get(d); if (!o) D.set(d, o = { all: 0, m: {} }); o.all += s; o.m[m] = (o.m[m] || 0) + s; };
   const V = (read(VKEY) || []).filter(x => x.lang === lang && x.s > 0);
@@ -1512,7 +1512,7 @@ function minutyDni(lang) {
   V.forEach(x => add(tOf(x), x.m, x.s));
   const ev = [];
   langAll(lang).forEach(m => stateOf(m).log.forEach(x => { if (x.t && x.m) ev.push([tOf(x), x.m]); }));
-  if (lang === 'el') (read(SBLKEY) || []).forEach(x => x.t && ev.push([tOf(x), x.m]));
+  (read(SBLKEY) || []).forEach(x => x.t && (x.l || 'el') === lang && ev.push([tOf(x), x.m]));  /* «Собери» — и английский (28.11) */
   ev.sort((a, b) => a[0] - b[0]);
   let prev = null, pm = 'home';
   ev.forEach(([t, m]) => {
@@ -1723,17 +1723,27 @@ function renderSteps() {
 /* --- шаг --- */
 let go = null;
 const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [r[i], r[j]] = [r[j], r[i]]; } return r; };
-async function sbGo(step) {
+/* пройденные цепочки — на устройстве (последние 40): сервер отдаёт только непройденные, а повторить хочется сразу
+   (28.11.2026, Ваше слово: «прошли с ребёнком на 50 % — хотим тут же повторить») */
+const SBDKEY = 'ekmafisi.soberi.done';
+const sbDone = (step, l) => {
+  const own = (read(SBDKEY) || []).filter(c => c.lang === l && c.step === step).reverse(), seen = new Set(own.map(c => c.id));
+  const st = (SBSTART[l] || []).filter(c => c.step === step && SB.played.includes(c.id) && !seen.has(c.id));
+  return [...own, ...st.sort((a, b) => SB.played.indexOf(b.id) - SB.played.indexOf(a.id))];
+};
+async function sbGo(step, again = null) {
   show('sbgo'); G.mode = 'soberi'; saveG();
   const l = sbLang();
   if (!SBSTART[l]) await sbLoad(l);
-  const chain = sbStock(step, l)[0];
+  const chain = again || sbStock(step, l)[0];
   $('gTtl').textContent = `Собери · ${step}`;
   $('gEnd').classList.add('hidden');
   document.querySelector('#sbgo .card').classList.toggle('hidden', !chain);
   if (!chain) {
     $('gEnd').classList.remove('hidden'); $('gMore').classList.add('hidden');
-    $('gEndTxt').textContent = navigator.onLine ? 'Готовлю занятие… Цепочки этой ступени кончились, новые придут через минуту-другую.' : 'Цепочки этой ступени кончились. Новые готовятся со связью.';
+    const old = sbDone(step, l)[0];
+    $('gRe').classList.toggle('hidden', !old); $('gRe').textContent = 'Повторить пройденную'; $('gRe').onclick = () => sbGo(step, old);
+    $('gEndTxt').textContent = (navigator.onLine ? 'Готовлю занятие… Цепочки этой ступени кончились, новые придут через минуту-другую.' : 'Цепочки этой ступени кончились. Новые готовятся со связью.') + (old ? ' А пока можно повторить пройденную.' : '');
     sbRefill(step, l); setTimeout(() => { if (shown('sbgo') && go === null) sbLoad(l).then(() => shown('sbgo') && sbStock(step, l).length && sbGo(step)); }, 60000);
     go = null; return;
   }
@@ -1778,6 +1788,7 @@ function goRender() {
   $('gJudge').classList.add('hidden');
   $('gFlagBox').classList.add('hidden');
   $('gFlag').textContent = 'Неверно?';
+  $('gSkip').classList.toggle('hidden', !!final);
   paintSpeed(); paintOwner();
 }
 /* Порядок слов в греческом свободный («Πάντα φεύγει η τέλεια στιγμή» = «Η τέλεια στιγμή πάντα φεύγει», 7 ноября 2026).
@@ -1911,11 +1922,14 @@ $('gOn').onclick = () => {
 };
 function sbEnd() {
   SB.played = [...SB.played.filter(id => id !== go.chain.id), go.chain.id].slice(-500); saveSB();
+  write(SBDKEY, [...(read(SBDKEY) || []).filter(c => c.id !== go.chain.id), Object.assign({}, go.chain, { lang: go.lang, step: go.step })].slice(-40));
   if (!String(go.chain.id).startsWith('start-')) EK.chainState(go.chain.id, 'played').catch(() => {});
   document.querySelector('#sbgo .card').classList.add('hidden');
   const c = Object.values(go.grades), n = x => c.filter(y => y === x).length;
   $('gEndTxt').textContent = `Цепочка пройдена: знаю — ${n('g')}, с трудом — ${n('y')}, не знаю — ${n('r')}.`;
   $('gMore').classList.remove('hidden'); $('gEnd').classList.remove('hidden');
+  const ch = go.chain, st = go.step;
+  $('gRe').classList.remove('hidden'); $('gRe').textContent = 'Ещё раз эту'; $('gRe').onclick = () => sbGo(st, ch);
   sbRefill(go.step, go.lang);
 }
 $('gMore').onclick = () => sbGo(sbStep());
@@ -1931,6 +1945,19 @@ $('gFlagSave').onclick = () => {
   go.q = go.q.filter((k, j) => j <= go.k || go.chain.items[k].n !== it.n);
   $('gOn').classList.remove('hidden'); $('gFlag').textContent = 'Отмечено';
   if (!go.res) $('gOn').onclick();
+};
+/* «Пропустить» (28.11.2026, Ваше слово): шаг без пользы — почти тот же, что прошлый («пил чай» → «пил кофе»). Без оценки,
+   в счётчик не идёт; уходит из запаса, как «Неверно?», только без текста; в журнал — soberi-skip (видно, какие шаги пропускают) */
+$('gSkip').onclick = () => {
+  sbHush();
+  const it = go.chain.items[go.q[go.k]];
+  (SB.flags[go.chain.id] = SB.flags[go.chain.id] || {})[it.n] = { skip: 1, t: now().slice(0, 16), ru: it.ru, el: it.el[0] };
+  saveSB();
+  EK.queueLog({ id: uuid(), at: now(), kind: 'mark', lang: go.lang, text_id: 'soberi', phrase_id: go.chain.id + ':' + it.n, mode: 'soberi-skip', color: null });
+  go.q = go.q.filter((k, j) => j <= go.k || go.chain.items[k].n !== it.n);
+  go.k++; go.tries = 0; go.res = null; go.keep = '';
+  if (go.k >= go.q.length) return sbEnd();
+  goRender(); window.scrollTo(0, 0);
 };
 /* «Моё тоже верно?» — суждение ИИ (Sonnet) по кнопке; верно — оценка «знаю» поверх, вариант запоминается в цепочке на этом устройстве */
 $('gMine').onclick = async () => {
