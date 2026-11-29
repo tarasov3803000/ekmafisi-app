@@ -2520,7 +2520,7 @@ EK.onRemote = ({ progress, log, settings }) => {
   });
   if (eadd) { elog.sort((a, b) => a.t.localeCompare(b.t)); write(EKEY, elog); }
   if (vadd) { vlog.sort((a, b) => a.t.localeCompare(b.t)); write(VKEY, vlog); }
-  if (sadd) { slog.sort((a, b) => a.t.localeCompare(b.t)); write(SBLKEY, slog); }
+  if (sadd) { slog.sort((a, b) => a.t.localeCompare(b.t)); write(SBLKEY, slog); sbLemLoad(); }
   const T = read(TKEY) || {};
   Object.keys(settings).forEach(k => {
     const r = settings[k]; if (!r || (T[k] && T[k].t >= r.t)) return;
@@ -2576,6 +2576,16 @@ if (!history.state || history.state.d === undefined) {
 applyLoc(true);
 EK.sync();
 blokLoad();  /* фразы с блокировки: из кэша сразу, с сервера — следом */
+/* слова отметок «Собери» с других устройств — из шагов цепочек: без загруженных цепочек языка они не шли в счётчик
+   (29.11.2026: телефон — 203 слова английского, Мак, где занимался ребёнок, — 216) */
+function sbLemLoad() {
+  if (EK.guest) return;
+  const L = read(SBLKEY) || [];
+  SB_YAZ.filter(l => !SBSTART[l] && L.some(x => (x.l || 'el') === l && !x.lem)).forEach(l => sbLoad(l).then(() => {
+    paintWok(); if (shown('stat')) renderStat(); if (shown('settings')) renderSettings();
+  }));
+}
+sbLemLoad();
 if (isAndr() && !EK.guest) EK.frazaKluch().then(k => { FK = k; if (shown('shelf')) renderShelf(); if (shown('settings')) renderSettings(); });
 /* статьи о происхождении — в фоне: строка «Происхождение ›» в карточке слова и долгое нажатие без ожидания (≈ 1,7 МБ один раз) */
 if (LIB.some(m => (m.lang || 'el') === 'el')) setTimeout(() => Slovar.etimLoad().catch(e => console.warn('этимология:', e)), 1500);  /* подтянуть с сервера то, что изменилось на других устройствах */
