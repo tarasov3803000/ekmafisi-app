@@ -39,7 +39,9 @@ if (!RATES.includes(G.rate)) G.rate = G.rate < 1 ? 0.8 : 1;
 /* настройки на сервере — по ключу { v, t }: rate, mode, theme, last, btN (фраз за раз в «Обратном переводе»); pos.<текст> — где остановился; flags — «Неверно?» */
 /* язык обучения — lang; последний текст (карточка сверху полки) — свой у каждого языка: last.el, last.en */
 /* lvOff.<язык> — уровни, выключенные учеником: на полке их нет (хранятся выключенные, не включённые — новый уровень появится сам) */
-const G_SYNC = ['rate', 'mode', 'theme', 'lang', 'btN', ...Object.keys(LANGS).flatMap(l => ['last.' + l, 'lvOff.' + l])];
+/* язык и режим — свои у каждого устройства (29.11.2026, Ваше слово: на телефоне Вы — греческий, ребёнок на других — английский;
+   общий вход не должен перебрасывать язык) */
+const G_SYNC = ['rate', 'theme', 'btN', ...Object.keys(LANGS).flatMap(l => ['last.' + l, 'lvOff.' + l])];
 if (G.last) { const m0 = LIB.find(m => m.id === G.last); if (m0 && !G['last.' + m0.lang]) G['last.' + m0.lang] = G.last; delete G.last; }  /* прежний общий last */
 const lastId = () => G.lang && G['last.' + G.lang];
 const levelsOf = lang => [...new Set(LIB.filter(m => m.lang === lang).map(m => m.level))].sort((a, b) => (LEVELS[a] || 9) - (LEVELS[b] || 9));
@@ -290,7 +292,7 @@ function show(id) {
   if (id === 'home') renderHome();
   if (id === 'settings') renderSettings();
   if (id === 'words') renderWords();
-  if (id === 'stat') { ST.lang = G.lang || 'el'; renderStat(); }
+  if (id === 'stat') { ST.lang = G.lang || 'el'; renderStat(); EK.sync(); }  /* свежие занятия с других устройств — сразу */
   if (id === 'fraza') renderFraza();
   if (id === 'nasluh') nsOpen();
   vrTick();  /* сменился режим — кусок времени в журнал сразу */
@@ -304,6 +306,20 @@ const shown = id => !$(id).classList.contains('hidden');
 const VKEY = 'ekmafisi.vremya';
 let VR = { cur: null, key: '', sec: 0, last: Date.now() }, lastTouch = Date.now();
 ['pointerdown', 'keydown', 'wheel'].forEach(e => addEventListener(e, () => { lastTouch = Date.now(); }, { capture: true, passive: true }));
+/* Ctrl+Enter (на Маке и ⌘+Enter) — главная кнопка видимого экрана (29.11.2026, Ваше слово: «Сверить» и все кнопки во всех режимах):
+   «Сверить», после неё «Дальше» / «Следующая»; где «Дальше» нет («не знаю») — «Ещё раз»; в «Повторении» — ✓ «пройдено»;
+   в «Весь текст» и «На слух» — ▶. В поле «Неверно?» — «Сохранить» */
+addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+  const vis = b => b && !b.disabled && b.getClientRects().length > 0;
+  const scr = [...document.querySelectorAll('main')].find(m => !m.classList.contains('hidden') && m.getClientRects().length);
+  if (!scr) return;
+  const box = e.target.closest && e.target.closest('#gFlagBox');
+  const pick = box ? [box.querySelector('button')]
+    : [...scr.querySelectorAll('.btn.primary'), $('sDone'), ...(['check', 'bt', 'sbgo'].includes(scr.id) ? scr.querySelectorAll('.card .btn') : []), ...scr.querySelectorAll('.ic.play')];
+  const b = pick.find(x => vis(x) && scr.contains(x));
+  if (b) { e.preventDefault(); b.click(); }
+});
 function vrState() {  /* что идёт сейчас: { lang, m — режим, x — текст } или null */
   if (shown('nasluh')) return NS.on ? { lang: NS.lang || G.lang || 'el', m: 'nasluh', x: null } : null;
   if (document.visibilityState !== 'visible') return null;
@@ -981,9 +997,10 @@ function origTap(d, p) {
   let at = 0;
   return d.os.map((h, k) => {
     const j = p.words.findIndex((w, q) => q >= at && w.t.replace(/[’‘ʼ`]/g, "'") === d.ob[k]);  /* английский: сверка видит ’ как ' */
-    if (j < 0) return h;
+    const pr = d.pu ? esc(d.pu[k].pre) : '', sf = d.pu ? esc(d.pu[k].suf) : '';
+    if (j < 0) return pr + h + sf;
     at = j + 1;
-    return p.words[j].l ? `<span class="w" data-k="${j}" data-l="${esc(p.words[j].l)}">${h}</span>` : h;
+    return pr + (p.words[j].l ? `<span class="w" data-k="${j}" data-l="${esc(p.words[j].l)}">${h}</span>` : h) + sf;
   }).join(' ');
 }
 function btRender(keep) {  /* keep — что оставить в полях при «Ещё раз»; иначе в полях остаётся написанное */
@@ -1033,7 +1050,7 @@ $('bCheck').onclick = () => {
   stop();
   btIdx().forEach(i => {
     const t = $('in-' + i), a = t ? t.value.trim() : '';
-    const d = a ? diff(a, TX(P[i]), M.lang) : null;
+    const d = a ? diffN(a, TX(P[i]), M.lang) : null;
     bt.res[i] = { a, d, g: d ? d.g : 'r' };
     if (first) {  /* оценка — по первой попытке: цвет, написанное, журнал; своя отметка в этом куске — главнее */
       if (a) S.written[P[i].id] = a;
@@ -1159,9 +1176,52 @@ function diff(user, orig, lang) {
   });
   /* часть слова-сокращения, сведённая с верным словом, — не лишнее */
   pa.forEach((x, q) => { if (ma[q] !== null) okU[x.k] = true; });
+  /* знаки препинания эталона — в показ (29.11.2026, Ваше слово: «в русском запятые есть, а в сверке английский без запятых»);
+     сверка их не видит, а показ теряли: между словами — до пробела к прошлому слову, после — к следующему */
+  const pu = B.map(() => ({ pre: '', suf: '' }));
+  { const src = lang === 'en' ? orig.replace(/[’‘ʼ`]/g, "'") : orig; let pos = 0, last = -1;
+    B.forEach((x, k) => {
+      const at = src.indexOf(x.w, pos); if (at < 0) return;
+      const gap = src.slice(pos, at), sp = gap.search(/\s/);
+      if (last >= 0 && sp >= 0) { pu[last].suf = gap.slice(0, sp); pu[k].pre = gap.slice(sp).trim(); } else if (last < 0) pu[k].pre = gap.trim(); else pu[last].suf = gap;
+      pos = at + x.w.length; last = k;
+    });
+    if (last >= 0) pu[last].suf = src.slice(pos).trim(); }
   const worst = Math.max(0, ...gw, ...okU.map(v => v ? 0 : 2));
   /* uw — своё слово: 0 верно, 1–2 с ошибкой, 2 и не сведено — лишнее (extra); miss — сколько верных слов не написано */
-  return { u: U.join(' '), o: O.join(' '), os: O, ob: B.map(x => x.w), g: ['g', 'y', 'r'][worst], words: A.map((x, k) => ({ w: x.w, e: uw[k], extra: !okU[k] })), miss: gw.filter((v, k) => v === 2 && !O[k].startsWith('<span class="cx') && O[k].includes('class="miss"')).length, err: worst ? (U.join('').match(/class="(cx|bad)"/g) || []).length + (O.join('').match(/class="miss"/g) || []).length : 0 };
+  return { u: U.join(' '), o: O.map((h, k) => esc(pu[k].pre) + h + esc(pu[k].suf)).join(' '), os: O, pu, ob: B.map(x => x.w), g: ['g', 'y', 'r'][worst], words: A.map((x, k) => ({ w: x.w, e: uw[k], extra: !okU[k] })), miss: gw.filter((v, k) => v === 2 && !O[k].startsWith('<span class="cx') && O[k].includes('class="miss"')).length, err: worst ? (U.join('').match(/class="(cx|bad)"/g) || []).length + (O.join('').match(/class="miss"/g) || []).length : 0 };
+}
+/* числа: «2» в эталоне — и «two» / «δύο» в ответе, и наоборот (29.11.2026, Ваше слово: «пишу цифры словами — пишет ошибку»).
+   Сверка идёт и с вариантами эталона, где число записано иначе; берётся лучший. У греческого 1, 3, 4, 13, 14 — по родам */
+const NUMW = {
+  en: (() => {
+    const W = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
+    const T = { 2: 'twenty', 3: 'thirty', 4: 'forty', 5: 'fifty', 6: 'sixty', 7: 'seventy', 8: 'eighty', 9: 'ninety' }, o = {};
+    for (let n = 0; n <= 100; n++) o[n] = n <= 20 ? [W[n]] : n === 100 ? ['a hundred', 'one hundred'] : n % 10 ? [`${T[n / 10 | 0]}-${W[n % 10]}`, `${T[n / 10 | 0]} ${W[n % 10]}`] : [T[n / 10]];
+    return o;
+  })(),
+  el: { 0: ['μηδέν'], 1: ['ένα', 'ένας', 'έναν', 'μία', 'μια'], 2: ['δύο', 'δυο'], 3: ['τρία', 'τρεις'], 4: ['τέσσερα', 'τέσσερις'], 5: ['πέντε'], 6: ['έξι'],
+    7: ['εφτά', 'επτά'], 8: ['οχτώ', 'οκτώ'], 9: ['εννιά', 'εννέα'], 10: ['δέκα'], 11: ['έντεκα'], 12: ['δώδεκα'], 13: ['δεκατρία', 'δεκατρείς'],
+    14: ['δεκατέσσερα', 'δεκατέσσερις'], 15: ['δεκαπέντε'], 16: ['δεκαέξι', 'δεκάξι'], 17: ['δεκαεφτά', 'δεκαεπτά'], 18: ['δεκαοχτώ', 'δεκαοκτώ'],
+    19: ['δεκαεννιά', 'δεκαεννέα'], 20: ['είκοσι'], 30: ['τριάντα'], 40: ['σαράντα'], 50: ['πενήντα'], 60: ['εξήντα'], 70: ['εβδομήντα'],
+    80: ['ογδόντα'], 90: ['ενενήντα'], 100: ['εκατό'] }
+};
+function numVariants(o, lang) {
+  const N = NUMW[lang === 'en' ? 'en' : 'el'], w2n = {};
+  Object.entries(N).forEach(([n, ws]) => ws.forEach(w => { if (!w.includes(' ')) w2n[w.normalize('NFC').toLowerCase()] = n; }));
+  const out = new Set([o]);
+  /* цифры → слова: каждое число — каждой формой (не больше 12 вариантов) */
+  let vs = [o];
+  (o.match(/\d+/g) || []).forEach(d => { const ws = N[+d]; if (ws) vs = vs.flatMap(v => ws.map(w => v.replace(new RegExp(`(^|[^\\d])${d}(?!\\d)`), `$1${w}`))).slice(0, 12); });
+  vs.forEach(v => out.add(v));
+  /* слова → цифры */
+  out.add(o.replace(/[\p{L}-]+/gu, t => w2n[t.normalize('NFC').toLowerCase()] ?? t));
+  return [...out];
+}
+function diffN(a, o, lang) {
+  let best = null;
+  numVariants(o, lang).forEach((v, k) => { const d = diff(a, v, lang), sc = 'gyr'.indexOf(d.g) * 1000 + d.err + k * .01; if (!best || sc < best.sc) best = { d, sc }; });
+  return best.d;
 }
 /* --- FSRS (FSRS-5, веса по умолчанию): состояние фразы пересчитывается из журнала — схема базы не меняется ---
    Оценка: сверка письма (bt, check; прежние bt-письмо, bt-голос) — не знаю → Again, с трудом → Hard, знаю → Good; «выучено» → Easy;
@@ -1194,7 +1254,7 @@ function fsrsStep(c, g, t) {
   c.due = addDays(t, g === 1 ? 1 : Math.max(1, Math.round(c.s)));  /* удержание 0,9: интервал = стабильность */
 }
 /* карточки текста: { фраза: { s, d, last, due, reps } } — по журналу, «unlearn» снимает последнее «выучено», «unself» — последнее «трудно»/«не знаю» */
-const UNDO = { unlearn: 'learned', unself: 'self' };  /* снятая отметка в расчёт не идёт */
+const UNDO = { unlearn: 'learned', unself: 'self', unchk: 'check' };  /* снятая отметка в расчёт не идёт */
 function evOf(s) {  /* журнал по времени и номера снятых отметок */
   const ev = s.log.filter(x => x.p && x.t).slice().sort((a, b) => a.t.localeCompare(b.t));
   const drop = new Set();
@@ -1439,14 +1499,22 @@ function checkRender() {
   $('cPlayRow').classList.toggle('hidden', !res);
   $('cS3').classList.toggle('hidden', !res);
   if (res) $('cOn').classList.toggle('hidden', res.g === 'r');
+  $('cMine').classList.toggle('hidden', !(res && res.a && res.g !== 'g'));
   paintOwner(); paintSpeed();
 }
 $('cCheck').onclick = () => {
   const it = ck.q[ck.k], p = P[it.i], a = $('cIn').value.trim();
-  const d = a ? diff(a, TX(p), M.lang) : null;
+  const d = a ? diffN(a, TX(p), M.lang) : null;
   ck.res = { a, d, g: d ? d.g : 'r' };
   if (!ck.tries) { if (a) S.written[p.id] = a; mark(it.i, ck.res.g, 'check'); }  /* оценка — по первой попытке */
   ck.tries++; ck.keep = null; checkRender();
+};
+/* «Моё верно» (29.11.2026): сверка не узнала верное (другое слово, другой порядок) — Вы сами ставите «знаю»; оценка сверки снимается
+   (unchk), в расчёт FSRS идёт «знаю». Без ИИ: цвет ставит человек */
+$('cMine').onclick = () => {
+  const it = ck.q[ck.k], p = P[it.i];
+  logAdd(M, S, { p: p.id, c: null, m: 'unchk' }); mark(it.i, 'g', 'check');
+  ck.res = { ...ck.res, d: diff(ck.res.a, ck.res.a, M.lang), g: 'g' }; checkRender();
 };
 $('cAgain').onclick = () => { stop(); ck.keep = ck.res.g === 'g' ? ck.res.a : ''; ck.res = null; checkRender(); $('cIn').focus({ preventScroll: true }); };
 $('cOn').onclick = () => { stop(); ck.k++; ck.tries = 0; ck.res = null; ck.keep = null; checkRender(); window.scrollTo(0, 0); };
@@ -1744,7 +1812,19 @@ async function sbGo(step, again = null) {
     const old = sbDone(step, l)[0];
     $('gRe').classList.toggle('hidden', !old); $('gRe').textContent = 'Повторить пройденную'; $('gRe').onclick = () => sbGo(step, old);
     $('gEndTxt').textContent = (navigator.onLine ? 'Готовлю занятие… Цепочки этой ступени кончились, новые придут через минуту-другую.' : 'Цепочки этой ступени кончились. Новые готовятся со связью.') + (old ? ' А пока можно повторить пройденную.' : '');
-    sbRefill(step, l); setTimeout(() => { if (shown('sbgo') && go === null) sbLoad(l).then(() => shown('sbgo') && sbStock(step, l).length && sbGo(step)); }, 60000);
+    /* ждём цепочку: генерация с проверкой — 1,5–3 минуты; спрашиваем каждые 30 с до 5 минут, потом честно говорим, что не вышло,
+       и следующий заход просит заново (29.11.2026: И1 по-английски висела на «минуту-другую» без конца) */
+    sbRefill(step, l);
+    const t0 = Date.now(), wait = () => setTimeout(async () => {
+      if (!shown('sbgo') || go !== null || $('gTtl').textContent !== `Собери · ${step}`) return;
+      await sbLoad(l).catch(() => {});
+      if (!shown('sbgo') || go !== null) return;
+      if (sbStock(step, l).length) return sbGo(step);
+      if (Date.now() - t0 < 300000) return wait();
+      sbAsked[l + ':' + step] = false;
+      $('gEndTxt').textContent = 'Пока не вышло приготовить цепочку этой ступени. Можно выбрать другую ступень или зайти сюда позже.' + (old ? ' А пока — повторить пройденную.' : '');
+    }, 30000);
+    wait();
     go = null; return;
   }
   sbRefill(step, l);

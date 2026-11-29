@@ -186,6 +186,8 @@
     if (!error) { EK.admin = data === true; writeJ(k, EK.admin); }
   }
   document.addEventListener('visibilitychange', () => sync());  /* вернулся — подтянуть; ушёл — отправить */
+  /* открыто долго — раз в 2 минуты подтянуть занятия с других устройств (статистика на телефоне, 29.11.2026) */
+  setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) sync(); }, 120000);
   addEventListener('online', () => sync());
   addEventListener('offline', () => setStatus('offline'));
 
