@@ -135,6 +135,7 @@ document.addEventListener('click', e => {
   }
   paintMarks();
   if (shown('home')) renderHome();
+  if (shown('frazy')) renderFrazy();
 });
 /* отклик успеха (решение А): короткий «щелчок» значка и лёгкая вибрация телефона; при «меньше движения» — без щелчка */
 const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
@@ -298,7 +299,7 @@ const tallyHtml = (c, n) => ['g', 'y', 'r'].map(k => `<span style="width:${c[k] 
    (домик, системное «назад», «‹ Режим») — слева; название текста переезжает с карточки полки в заголовок и обратно.
    Подмена видимости — в обратном вызове перехода (кадром позже): содержимое нового экрана рисуется сразу, пока он скрыт;
    что требует видимого экрана (фокус в поле), — через afterShow. Без поддержки или при «меньше движения» — сразу, как раньше */
-const SCREENS = ['shelf', 'settings', 'stat', 'about', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza'];
+const SCREENS = ['shelf', 'settings', 'stat', 'about', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'frazy'];
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 let vtTo = null, navDir = 'fwd', vtEl = null;  /* vtTo — экран, на который идёт переход; vtEl — нажатая карточка текста */
 const vtQ = [];
@@ -371,8 +372,8 @@ function vrState() {  /* что идёт сейчас: { lang, m — режим,
   if (Date.now() - lastTouch > 60000 && !(stopAt !== null && !paused) && !seqActive) return null;
   if (shown('check')) return { lang: G.lang || 'el', m: 'check', x: null };
   if (shown('sbgo')) return { lang: (go && go.lang) || G.lang || 'el', m: 'soberi', x: null };
-  const md = ['home', 'skor', 'bt', 'ves'].find(shown);
-  return md && M ? { lang: M.lang || 'el', m: md, x: M.id } : null;
+  const md = ['home', 'skor', 'bt', 'ves', 'frazy'].find(shown);
+  return md && M ? { lang: M.lang || 'el', m: md === 'frazy' ? 'home' : md, x: M.id } : null;  /* «Фразы» — в статистике «Список фраз», как раньше */
 }
 function vrFlush() {
   const c = VR.cur, s = Math.round(VR.sec); VR.sec = 0;
@@ -395,7 +396,7 @@ addEventListener('pagehide', () => { vrTick(); vrFlush(); });
 
 /* --- переходы: каждый экран и окно — шаг в истории браузера, системное «назад» и «←» идут на шаг выше:
    полка ← текст (#id) ← режим (#id-skor, #id-bt) ← окно слова (значения, происхождение, история) */
-const MODES = ['skor', 'bt', 'ves'];
+const MODES = ['skor', 'bt', 'ves', 'frazy'];
 const urlOf = h => h ? '#' + h : location.pathname + location.search;
 const depth = () => (history.state && history.state.d) || 0;
 const curHash = () => location.hash.slice(1);
@@ -424,7 +425,7 @@ function applyLoc(force) {  /* force — первый вход: экран ри�
   else {
     const fresh = (!M || M.id !== t.id) && !(t.v === 'skor' && sk.back && sk.back.id === t.id && shown('skor'));  /* открыта фраза с блокировки внутри «Повторения» */
     if (fresh) setText(t.id);
-    if (force || fresh || !shown(t.v)) t.v === 'home' ? show('home') : t.v === 'bt' ? btOpenAt(btPos()) : t.v === 'ves' ? vesOpen() : skorOpen(S.skorAt);
+    if (force || fresh || !shown(t.v)) t.v === 'home' ? show('home') : t.v === 'bt' ? btOpenAt(btPos()) : t.v === 'ves' ? vesOpen() : t.v === 'frazy' ? frazyOpen() : skorOpen(S.skorAt);
   }
   const nsd = sh && sh.k === 'nsd';
   nsDict(nsd ? sh : null);
@@ -656,8 +657,13 @@ function renderHome() {
   $('ytLink').classList.toggle('hidden', !M.source.url); if (M.source.url) $('ytLink').href = M.source.url;
   $('hStat').innerHTML = `${n} ${plural(n, 'фраза', 'фразы', 'фраз')}` + squaresHtml(c, n);
   $('tally').innerHTML = tallyHtml(c, n);
-  paintFold(); paintSpeed();
+  paintSpeed();
   $('btSub').textContent = `Переведите фразу ${LG(M).to}, не глядя на оригинал.`;
+}
+/* «Фразы» — своим экраном (#<текст>-frazy), как каждый режим текста (Ваше слово 30.11.2026): строка — фраза и перевод
+   (нажатие — послушать), справа шапочка с точкой «трудно» / «не знаю» и «›» — учить с этой фразы */
+function frazyOpen() { show('frazy'); renderFrazy(); }
+function renderFrazy() {
   /* точка — только «трудно» и «не знаю»; зелёное показывает шапочка */
   const dot = c => c === 'y' || c === 'r' ? `<span class="dot ${c}" aria-label="${c === 'y' ? 'трудно' : 'не знаю'}"></span>` : '';
   $('list').innerHTML = P.map((p, i) => `<div class="ph" data-i="${i}"><button class="ph-play"><span class="el">${esc(TX(p))}</span><span class="ru">${esc(p.ru)}</span></button><span class="ph-mk">${dot(S.colors[p.id])}${lrnBtn('ph-lrn', i)}</span><button class="ph-go" aria-label="Учить с этой фразы">›</button></div>`).join('');
@@ -666,14 +672,11 @@ function renderHome() {
     r.querySelector('.ph-play').onclick = () => toggle(r, () => { playBy(r, i, G.rate, () => r.classList.remove('playing')); r.classList.add('playing'); });
     r.querySelector('.ph-go').onclick = () => start(G.mode === 'bt' ? 'bt' : 'skor', i);  /* любая фраза, не по очереди; «Обратный перевод» — с куска, где она есть */
   });
+  paintSpeed(); paintOwner();
 }
-/* «Фразы» свёрнуты или развёрнуты — как оставили (на этом устройстве, для всех текстов) */
-const FOLD = 'ekmafisi-phrases';
-const foldOpen = () => { try { return localStorage.getItem(FOLD) === '1'; } catch (e) { return false; } };
-function paintFold() { const on = foldOpen(); $('phFold').setAttribute('aria-expanded', String(on)); $('phWrap').classList.toggle('open', on); }
-$('phFold').onclick = () => { try { localStorage.setItem(FOLD, foldOpen() ? '0' : '1'); } catch (e) {} paintFold(); };
 document.querySelectorAll('.mode[data-mode]').forEach(b => b.onclick = () => start(b.dataset.mode));
 function start(mode, i) {  /* i — с какой фразы; без него — с того места, где остановились */
+  if (mode === 'frazy') { push(M.id + '-frazy'); return frazyOpen(); }  /* список — не режим занятия: G.mode («›» у фразы) не трогаем */
   G.mode = mode; saveG(); push(M.id + '-' + mode);
   if (mode === 'bt') btOpenAt(i === undefined ? btPos() : i, i !== undefined);
   else if (mode === 'ves') vesOpen();
@@ -2677,6 +2680,7 @@ EK.onRemote = ({ progress, log, settings }) => {
   paintTheme(); paintSpeed(); paintWok();
   if (shown('shelf')) renderShelf();
   else if (shown('home')) renderHome();
+  else if (shown('frazy')) renderFrazy();
   else if (shown('stat')) renderStat();
 };
 
