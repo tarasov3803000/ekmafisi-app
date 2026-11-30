@@ -998,7 +998,7 @@ function skorOpen(i) {
 }
 function skorRender() {
   const p = P[sk.i];
-  $('sCnt').textContent = M.blok ? (p.star ? '★ ' : '') + 'с блокировки' : `${sk.i + 1} / ${P.length}`;
+  $('sCnt').innerHTML = M.blok ? (p.star ? ZV_SVG + ' ' : '') + 'с блокировки' : `${sk.i + 1} / ${P.length}`;
   $('sText').innerHTML = wordsHtml(p);
   $('sText').classList.toggle('vh', sk.hide);
   paintEye($('sEye'), sk.hide, 'текст');
@@ -1597,18 +1597,21 @@ async function blokLoad() {
 }
 
 /* --- экран «Фразы · N» (плитка «Фразы на блокировке» вне Android-приложения; там — родной экран с ★ и 🔊) --- */
+/* значки — рисунками, не эмодзи (Ваше слово 30.11.2026): ★ — контур звезды, залитый жёлтым; 🔊 — динамик словаря (Slovar.SPK) */
+const ZV_SVG = '<svg class="zv" viewBox="0 0 24 24" aria-label="со звёздочкой"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/></svg>';
 const FRS = 'ekmafisi-fraza-novye';  /* порядок: старые сверху (как на телефоне) или новые — на этом устройстве */
 function renderFraza() {
   const novye = (() => { try { return localStorage.getItem(FRS) === '1'; } catch (e) { return false; } })();
   const rows = IST.filter(r => (r.lang || 'el') === (G.lang || 'el')).slice().sort((a, b) => String(a.poslednij).localeCompare(String(b.poslednij)) * (novye ? -1 : 1));
   const b = blokOf(G.lang), st = b ? stateOf(b) : null, C = st ? cardsOf(st) : {}, O = st ? osvOf(st) : {};
   $('frN').textContent = `Фразы · ${rows.length}`;
-  $('frSort').textContent = (novye ? 'новые сверху' : 'старые сверху') + ' ⇅';
+  $('frSub').textContent = novye ? 'Новые сверху' : 'Старые сверху';
+  $('frSort').setAttribute('aria-label', novye ? 'Старые сверху' : 'Новые сверху');
   const dt = t => t ? new Date(t).toLocaleString('ru-RU', { day: 'numeric', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(',', '') : '';
   $('frList').innerHTML = rows.length ? rows.map(r => {
     const c = C['b' + r.id], sost = osvNow(O['b' + r.id]) ? ' · освоена' : c ? ' · в тренировке' : '';
-    return `<div class="fr-row"><div class="fr-f el">${r.zvezda ? '<span class="fr-star" aria-label="со звёздочкой">★</span> ' : ''}${esc(r.f)}</div><div>${esc(r.ru)}</div>
-      <div class="small muted"><span class="fl-in">${FLAG[r.lang] || ''}</span>${dt(r.poslednij)}${r.pokazov > 1 ? ` · показана ${r.pokazov} ${plural(r.pokazov, 'раз', 'раза', 'раз')}` : ''}${r.zvukov ? ` · 🔊 ${r.zvukov}` : ''}${sost}</div></div>`;
+    return `<div class="fr-row"><div class="el">${r.zvezda ? ZV_SVG + ' ' : ''}${esc(r.f)}</div><div class="ru">${esc(r.ru)}</div>
+      <div class="small muted"><span class="fl-in">${FLAG[r.lang] || ''}</span>${dt(r.poslednij)}${r.pokazov > 1 ? ` · показана ${r.pokazov} ${plural(r.pokazov, 'раз', 'раза', 'раз')}` : ''}${r.zvukov ? ` · <span class="nw">${Slovar.SPK} ${r.zvukov}</span>` : ''}${sost}</div></div>`;
   }).join('') : `<p class="muted">Пока пусто. Фразы приходят с телефона: Android-приложение Экмафиси, «Фраза на экране блокировки» — после первого открытия плитки «Фразы на блокировке» на телефоне.</p>`;
   if (!novye) requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));  /* старые сверху — открыть у свежих */
 }

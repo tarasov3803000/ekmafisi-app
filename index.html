@@ -143,13 +143,16 @@ table.kr tr.kr-gr th, table.kr tr.kr-gr td { padding-top: 6px; }
 table.kr th span { color: var(--accent); }
 .kr4 { font: var(--t-s)/1.4 var(--f-el); color: var(--ink); }
 .kr:empty { display: none; }
-.fr-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--s3); margin: 4px 0 12px; }
-.fr-top h2 { margin: 0; font-size: var(--t-xl); }
+/* «Фразы · N»: шапка как у всех экранов (.bar + .back), порядок — значком справа, строкой .sub под шапкой (30.11.2026) */
+.fr-sort { width: 44px; height: 44px; display: inline-grid; place-items: center; color: var(--accent); margin-right: -10px; flex: none; }
 .fr-list { display: grid; gap: 0; }
-.fr-row { display: grid; gap: 2px; padding: 12px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+.fr-row { display: grid; gap: var(--s1); padding: 10px 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
 .fr-row:first-child { border-top: 0; }
-.fr-f { font-weight: 600; font-size: var(--t-l); }
-.fr-star { color: #e0a800; }
+.fr-row .el { font-size: var(--t-l); }
+.fr-row .ru { font-size: var(--t-l); color: var(--muted); }
+.fr-row .nw { white-space: nowrap; }
+.fr-row .nw > svg { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
+.zv { width: 1em; height: 1em; vertical-align: -.12em; fill: var(--y); stroke: var(--y); stroke-width: 2; stroke-linejoin: round; }  /* ★ — рисунком, не знаком */
 .kr-v { display: grid; gap: 2px; font: var(--t-s)/1.35 var(--f-el); }
 .kr-v p { margin: 0; }
 .kr-v b { font: 600 var(--t-xs) var(--f-ui); color: var(--muted); margin-right: 4px; }
@@ -860,7 +863,8 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 
 <!-- «Фразы · N» — история фраз экрана блокировки (с телефона, через сервер); 27.11.2026 -->
 <main id="fraza" class="hidden">
-  <div class="fr-top"><h2 id="frN">Фразы</h2><button class="link" id="frSort"></button></div>
+  <div class="bar"><button class="back" data-back="" aria-label="Назад на полку"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="frN">Фразы</span></button><button class="link fr-sort" id="frSort"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg></button></div>
+  <p class="sub" id="frSub"></p>
   <section class="card fr-list" id="frList"></section>
 </main>
 
