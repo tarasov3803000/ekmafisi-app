@@ -505,35 +505,35 @@ const sozdat = LANG => {
   const CSS = `
 .slv { display: grid; gap: 14px; }
 .slv > *, .slv-lev > *, .slv-art > *, .slv-art li, .slv-ph > div { min-width: 0; }  /* ни одно длинное слово не делает страницу шире экрана: сетка ужимается, слово переносится */
-.slv-q { width: 100%; font: calc(18px + var(--up, 0px)) var(--f-ui); padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); }
+.slv-q { width: 100%; font: var(--t-l) var(--f-ui); padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--card); color: var(--ink); }
 .slv-q:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
-.slv-st { font-size: calc(14px + var(--up, 0px)); color: var(--muted); margin: 0; }
+.slv-st { font-size: var(--t-s); color: var(--muted); margin: 0; }
 .slv-st:empty { display: none; }
 .slv-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
 .slv-bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .2s; }
-.slv-list { display: grid; background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.slv-list { display: grid; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); overflow: hidden; }
 .slv-list:empty { display: none; }
-.slv-list h3 { margin: 0; padding: 10px 14px 4px; font-size: calc(12px + var(--up, 0px)); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.slv-list h3 { margin: 0; padding: 10px 14px 4px; font-size: var(--t-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .slv-list button { display: grid; gap: 1px; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); padding: 10px 14px; font: inherit; cursor: pointer; }
 .slv-list h3 + button { border-top: 0; }
 .slv-list button:active { background: var(--accent-soft); }
-.slv-list .w { font: calc(19px + var(--up, 0px))/1.25 var(--f-el); }
-.slv-list .t { font-size: calc(14px + var(--up, 0px)); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.slv-list .w { font: var(--t-l)/1.25 var(--f-el); }
+.slv-list .t { font-size: var(--t-s); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slv-list .more { text-align: center; color: var(--accent); font-weight: 600; }
-.slv-art { overflow-wrap: break-word; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: grid; gap: 12px; }
+.slv-art { overflow-wrap: break-word; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); padding: 16px; display: grid; gap: 12px; }
 .slv.android .slv-back { display: none; }  /* на Android — системный жест «назад» */
 .slv-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
-.slv-back { justify-self: start; border: 0; background: none; color: var(--accent); font: 600 calc(15px + var(--up, 0px)) var(--f-ui); padding: 0; cursor: pointer; }
+.slv-back { justify-self: start; border: 0; background: none; color: var(--accent); font: 600 var(--t-s) var(--f-ui); padding: 0; cursor: pointer; }
 .slv-row { display: flex; gap: 8px; align-items: center; }
 .slv-etytop { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-.slv-etytop .slv-hist { margin-left: auto; border: 0; background: none; color: var(--muted); padding: 8px; margin-right: -8px; display: inline-flex; border-radius: 10px; cursor: pointer; }
+.slv-etytop .slv-hist { margin-left: auto; border: 0; background: none; color: var(--muted); padding: 8px; margin-right: -8px; display: inline-flex; border-radius: var(--r-m); cursor: pointer; }
 .slv-etytop .slv-hist svg { width: 22px; height: 22px; }
-.slv-hh { margin: 0; font: 700 calc(20px + var(--up, 0px))/1.2 var(--f-ui); }
+.slv-hh { margin: 0; font: 700 var(--t-xl)/1.2 var(--f-ui); }
 .slv-art .slv-hl { border: 0; border-radius: 0; background: none; }
 .slv-hl button { padding: 10px 0; }
 .slv-hl button:first-child { border-top: 0; }
 .slv-hl .w { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.slv-hl .w .r { font: calc(15px + var(--up, 0px)) var(--f-ui); color: var(--muted); }
+.slv-hl .w .r { font: var(--t-s) var(--f-ui); color: var(--muted); }
 .slv-hl .t { white-space: normal; }
 .slv-hl p { margin: 0; padding: 12px 14px; color: var(--muted); }
 .slv-row .slv-q { flex: 1; min-width: 0; }
@@ -541,7 +541,7 @@ const sozdat = LANG => {
    кегль слова растёт с масштабом, пока влезает, дальше его ужимает fitHead — не мельче основного текста.
    min-width: 0 и contain: inline-size — иначе слово в одну строку распирает сетку страницы шире экрана (на 375 px с шрифтом +5
    было 457–581 px), и Chrome показывает её «увеличенной». То же у строки под словом (.slv-meta) */
-.slv-head { contain: inline-size; display: flex; align-items: center; gap: .3em; font: 600 calc(32px + var(--up, 0px))/1.15 var(--f-el); }
+.slv-head { contain: inline-size; display: flex; align-items: center; gap: .3em; font: 600 var(--t-3xl)/1.15 var(--f-el); }
 .slv-head h1 { flex: 0 1 auto; min-width: 0; margin: 0; font: inherit; white-space: nowrap; overflow: hidden; }
 .slv-head h1.wrap { white-space: normal; overflow-wrap: break-word; }  /* сначала по пробелу после артикля */
 /* слово с таблицами — нажимается: тонкий пунктир под ним; на экране таблиц — цвет и сплошная черта (касание — назад к статье) */
@@ -553,14 +553,14 @@ const sozdat = LANG => {
 .slv-say svg { width: 62%; height: 62%; }
 .slv-say.on { background: var(--accent); color: var(--accent-ink); }
 /* строка под словом — всегда одна: часть речи (цветная подложка), транскрипция, частота; не влезает — кегль не растёт */
-.slv-meta { contain: inline-size; margin: -10px 0 -6px; padding: 6px 6px 6px 0; font-size: calc(14px + var(--up, 0px)); color: var(--muted); display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; }
+.slv-meta { contain: inline-size; margin: -10px 0 -6px; padding: 6px 6px 6px 0; font-size: var(--t-s); color: var(--muted); display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; }
 .slv-meta.fit { font-size: 14px; }
 .slv-meta > * { flex: none; }
 .slv-meta.cut .ipa { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .slv-meta .ipa { font-family: var(--f-el); }
 .slv-meta .fr { display: inline-flex; align-items: center; gap: 4px; font-variant-numeric: tabular-nums; }
 .slv-meta .fr svg { width: 1.05em; height: 1.05em; }
-.slv-pos { border-radius: 6px; padding: 1px 7px; font-weight: 700; background: var(--paper); color: var(--ink); }
+.slv-pos { border-radius: var(--r-s); padding: 1px 7px; font-weight: 700; background: var(--paper); color: var(--ink); }
 .slv-pos[data-c=v] { background: light-dark(#dcf1e3, #173a28); color: light-dark(#1c6a3a, #86dca8); }
 .slv-pos[data-c=n] { background: light-dark(#fbe1de, #42201d); color: light-dark(#a8322a, #f4a097); }
 .slv-pos[data-c=a] { background: light-dark(#fbefc4, #3f3413); color: light-dark(#6e5100, #f0cd5c); }
@@ -574,7 +574,7 @@ const sozdat = LANG => {
 .slv-pos[data-c=i] { background: light-dark(#fbe1ee, #43202f); color: light-dark(#9a2b62, #f2a3c8); }
 .slv-pos[data-c=pp] { background: light-dark(#ecf0d8, #2f3519); color: light-dark(#56651a, #c6d886); }
 /* подсказка по долгому нажатию на значок («История просмотров», «В избранное») */
-.slv-tip { position: fixed; z-index: 30; max-width: 70vw; background: var(--ink); color: var(--paper); font: 600 calc(14px + var(--up, 0px)) var(--f-ui); padding: 6px 10px; border-radius: 8px; pointer-events: none; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
+.slv-tip { position: fixed; z-index: 30; max-width: 70vw; background: var(--ink); color: var(--paper); font: 600 var(--t-s) var(--f-ui); padding: 6px 10px; border-radius: var(--r-m); pointer-events: none; box-shadow: 0 4px 16px rgb(0 0 0 / .25); }
 /* греческое в статье и списке — без выделения: касание не зовёт подсказки Google (Touch to Search), как .w в Экмафиси */
 .slv-art [lang="el"], .slv-art [lang="en"], .slv-list .w { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* греческое слово в примере и выражении — касание открывает его статью (решение 17.11.2026); без подчёркивания, нажатие — подложкой */
@@ -585,15 +585,15 @@ const sozdat = LANG => {
    у глагола русское — только на широком (на телефоне не влезало, 25.11.2026); не влезает в строку — переносится целиком */
 .slv-tbs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); container-type: inline-size; }
 .slv-tbs h2.slv-voice { grid-column: 1 / -1; margin: 8px 0 -4px; }
-.slv-tb { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; overflow-x: auto; }
-.slv-tb h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6em; font: 700 calc(16px + var(--up, 0px))/1.3 var(--f-el); }
-.slv-tb h3 .ru { font: 400 calc(16px + var(--up, 0px))/1.3 var(--f-ui); color: var(--muted); }
+.slv-tb { border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; overflow-x: auto; }
+.slv-tb h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6em; font: 700 var(--t-m)/1.3 var(--f-el); }
+.slv-tb h3 .ru { font: 400 var(--t-m)/1.3 var(--f-ui); color: var(--muted); }
 @container (max-width: 439px) { .slv-tbg h3 .ru { display: none; } }
 .slv-tbp thead th { font-weight: 600; }
 .slv-tbstr { grid-column: 1 / -1; display: grid; gap: 4px; padding: 2px 2px 0; }
-.slv-tbstr p { margin: 0; font-size: calc(16px + var(--up, 0px)); }
+.slv-tbstr p { margin: 0; font-size: var(--t-m); }
 .slv-tbstr .k { color: var(--muted); }
-.slv-tbstr [lang="el"] { font: calc(17px + var(--up, 0px)) var(--f-el); }
+.slv-tbstr [lang="el"] { font: var(--t-l) var(--f-el); }
 .slv-tbstr small { font-size: .8em; color: var(--muted); }
 /* переключатель залога Е/П — рядом с 🔊, оба в высоту строки заголовка (27.11.2026) */
 .slv-zal { flex: none; width: 1.15em; height: 1.15em; border: 0; border-radius: .26em; background: var(--accent-soft); color: var(--accent); padding: 0; cursor: pointer; display: inline-grid; place-items: center; font-size: inherit; -webkit-tap-highlight-color: transparent; }
@@ -603,17 +603,17 @@ const sozdat = LANG => {
 .slv-up { position: fixed; z-index: 6; top: calc(10px + env(safe-area-inset-top)); left: 50%; transform: translate(-50%, -6px); width: 44px; height: 44px; border: 0; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; padding: 0; cursor: pointer; box-shadow: 0 3px 12px rgb(0 0 0 / .16); opacity: 0; pointer-events: none; transition: opacity .18s, transform .18s; -webkit-tap-highlight-color: transparent; }
 .slv-up.on { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
 .slv-up svg { width: 22px; height: 22px; }
-.slv-tb table { border-collapse: collapse; width: 100%; font: calc(16px + var(--up, 0px))/1.35 var(--f-el); }
-.slv-tb th { text-align: left; font: 600 calc(12px + var(--up, 0px)) var(--f-ui); color: var(--muted); padding: 5px 8px 3px 0; white-space: nowrap; vertical-align: top; }
+.slv-tb table { border-collapse: collapse; width: 100%; font: var(--t-m)/1.35 var(--f-el); }
+.slv-tb th { text-align: left; font: 600 var(--t-xs) var(--f-ui); color: var(--muted); padding: 5px 8px 3px 0; white-space: nowrap; vertical-align: top; }
 .slv-tb tbody th { width: 5.6em; }  /* столбец форм — на одном месте во всех блоках */
 .slv-tb thead th { font-weight: 700; }
 .slv-tb td { padding: 3px 8px 3px 0; vertical-align: top; }
 .slv-tb small { font-size: .8em; color: var(--muted); }
 .slv-tbwait { color: var(--muted); }
-.slv-tbnote { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: calc(14px + var(--up, 0px)); }
+.slv-tbnote { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--t-s); }
 .slv-nota { display: grid; gap: 8px; }
 .slv-nota:empty { display: none; }
-.slv-note.slv-f4 { font: calc(17px + var(--up, 0px))/1.45 var(--f-el); }
+.slv-note.slv-f4 { font: var(--t-l)/1.45 var(--f-el); }
 /* звезда избранного — в строке под словом, справа, кеглем строки (25.11.2026); касание шире самой звезды */
 .slv-star { flex: none; margin: -6px -6px -6px auto; width: calc(1.2em + 12px); height: calc(1.2em + 12px); border: 0; background: none; color: var(--muted); display: inline-grid; place-items: center; padding: 0; cursor: pointer; font-size: inherit; -webkit-tap-highlight-color: transparent; }
 .slv-star svg { width: 1.2em; height: 1.2em; }
@@ -623,52 +623,52 @@ const sozdat = LANG => {
    и поле пустое (с набранным словом справа — крестик очистки); поле ужимается под неё. Нажата — под строкой избранные, ещё раз — история */
 .slv-qw { position: relative; flex: 1; min-width: 0; display: flex; }
 .slv-qw.iz .slv-q { padding-right: calc(1.4em + 20px); }
-.slv-izq { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: calc(1.4em + 14px); height: calc(1.4em + 14px); font-size: calc(18px + var(--up, 0px)); border: 0; border-radius: 10px; background: none; color: var(--muted); display: none; place-items: center; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.slv-izq { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: calc(1.4em + 14px); height: calc(1.4em + 14px); font-size: var(--t-l); border: 0; border-radius: var(--r-m); background: none; color: var(--muted); display: none; place-items: center; padding: 0; cursor: pointer; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .slv-qw.iz .slv-izq { display: grid; }
 .slv-izq svg { width: 1.15em; height: 1.15em; }
 .slv-izq[aria-pressed="true"] { color: var(--accent); }
 .slv-izq[aria-pressed="true"] svg { fill: currentColor; }
 .slv-izq:active { background: var(--accent-soft); }
-.slv-var { margin: -6px 0 0; font-size: calc(14px + var(--up, 0px)); color: var(--muted); }
-.slv-note { margin: 0; font-size: calc(15px + var(--up, 0px)); background: var(--paper); border-radius: 10px; padding: 8px 12px; }
+.slv-var { margin: -6px 0 0; font-size: var(--t-s); color: var(--muted); }
+.slv-note { margin: 0; font-size: var(--t-s); background: var(--paper); border-radius: var(--r-m); padding: 8px 12px; }
 .slv-z { margin: 0; padding-left: 24px; display: grid; gap: 12px; }
-.slv-z .ru { font-size: calc(17px + var(--up, 0px)); font-weight: 600; }
+.slv-z .ru { font-size: var(--t-l); font-weight: 600; }
 .slv-z .lb { font-style: italic; color: var(--muted); font-weight: 400; margin-right: 4px; }
 .slv-ex { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
 .slv-ex li { padding-left: 10px; border-left: 2px solid var(--line); }
-.slv-ex .e { font: calc(16px + var(--up, 0px))/1.4 var(--f-el); }
-.slv-exsay { border: 0; background: var(--accent-soft); color: var(--accent); width: 1.6em; height: 1.6em; border-radius: .35em; padding: 0; margin-left: .35em; display: inline-grid; place-items: center; vertical-align: -.4em; cursor: pointer; font-size: calc(16px + var(--up, 0px)); }
+.slv-ex .e { font: var(--t-m)/1.4 var(--f-el); }
+.slv-exsay { border: 0; background: var(--accent-soft); color: var(--accent); width: 1.6em; height: 1.6em; border-radius: .35em; padding: 0; margin-left: .35em; display: inline-grid; place-items: center; vertical-align: -.4em; cursor: pointer; font-size: var(--t-m); }
 .slv-exsay svg { width: 62%; height: 62%; }
 .slv-exsay.on { background: var(--accent); color: var(--accent-ink); }
-.slv-ex .r { display: block; color: var(--muted); font-size: calc(15px + var(--up, 0px)); }
-.slv-src { font-size: calc(11px + var(--up, 0px)); font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
-.slv-art h2 { margin: 6px 0 0; font-size: calc(13px + var(--up, 0px)); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+.slv-ex .r { display: block; color: var(--muted); font-size: var(--t-s); }
+.slv-src { font-size: var(--t-xs); font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.slv-art h2 { margin: 6px 0 0; font-size: var(--t-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .slv-ph { display: grid; gap: 6px; }
-.slv-ph div { font-size: calc(15px + var(--up, 0px)); }
-.slv-ph .e { font: calc(16px + var(--up, 0px)) var(--f-el); }
+.slv-ph div { font-size: var(--t-s); }
+.slv-ph .e { font: var(--t-m) var(--f-el); }
 .slv-ph .lb { font-style: italic; color: var(--muted); }
 .slv-zamb { display: grid; gap: 12px; }
 .slv-zamb:empty { display: none; }
-.slv-zam { margin: 0; font-size: calc(15px + var(--up, 0px)); line-height: 1.5; }
+.slv-zam { margin: 0; font-size: var(--t-s); line-height: 1.5; }
 .slv-zam .slv-w { font-family: var(--f-el); }
-.slv-forms { font: calc(16px + var(--up, 0px))/1.5 var(--f-el); color: var(--muted); }
+.slv-forms { font: var(--t-m)/1.5 var(--f-el); color: var(--muted); }
 /* --- происхождение: та же палитра, что у всего приложения (--paper, --card, --ink, --muted, --line, --accent, --accent-soft;
    решение 25.11.2026, было — свои токены --ety-* и бумажный фон страницы-образца 18.11.2026); греческое — --f-el, текст — --f-ui */
-.ety { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 16px;
-  display: grid; gap: 14px; min-width: 0; overflow-wrap: break-word; font-size: calc(16px + var(--up, 0px)); line-height: 1.55; text-align: left; }
+.ety { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: var(--r-l); padding: 16px;
+  display: grid; gap: 14px; min-width: 0; overflow-wrap: break-word; font-size: var(--t-m); line-height: 1.55; text-align: left; }
 .ety p, .ety ul, .ety ol { margin: 0; }
 .ety-shapka { display: grid; gap: 4px; }
-.ety h2 { font: 600 calc(32px + var(--up, 0px))/1.15 var(--f-el); margin: 0; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.ety h2 { font: 600 var(--t-3xl)/1.15 var(--f-el); margin: 0; letter-spacing: 0; text-transform: none; color: var(--ink); }
 .ety-pos { color: var(--muted); font-size: .9em; margin-right: 4px; }
-.ety h3 { font: 700 calc(13px + var(--up, 0px))/1.3 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-.ety-conf { justify-self: start; font-size: calc(12.5px + var(--up, 0px)); padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; }
+.ety h3 { font: 700 var(--t-xs)/1.3 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+.ety-conf { justify-self: start; font-size: var(--t-xs); padding: 1px 8px; border-radius: var(--r-full); border: 1px solid currentColor; }
 .ety-conf.hi { color: var(--g); } .ety-conf.mid { color: var(--y); } .ety-conf.lo { color: var(--r); }
-.ety-razbor { font-size: calc(17px + var(--up, 0px)); line-height: 1.55; }
+.ety-razbor { font-size: var(--t-l); line-height: 1.55; }
 .ety-alt { font-size: .95em; background: var(--paper); border-left: 3px solid var(--line); padding: 6px 10px; border-radius: 0 8px 8px 0; }
 .ety-fam { padding-left: 1.1em; columns: 2; column-gap: 24px; } .ety-fam li { break-inside: avoid; }
 @media (max-width: 520px) { .ety-fam { columns: 1; } }
 .ety-lng { color: var(--muted); font-size: .88em; }
-.ety-hook { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; }
+.ety-hook { background: var(--accent-soft); border-radius: var(--r-m); padding: 10px 12px; }
 .ety-ist { font-size: .88em; color: var(--muted); } .ety-ist summary { cursor: pointer; }
 .ety-ist ol { margin: 6px 0 0; padding-left: 1.4em; overflow-wrap: anywhere; } .ety-ist p { margin-top: 6px; } .ety a { color: var(--accent); }
 .ety-net { color: var(--muted); }
@@ -678,8 +678,8 @@ const sozdat = LANG => {
 .ety-w:active, .ety-w.on { background: var(--accent-soft); }
 /* строка «Происхождение ›» с выжимкой: в статье словаря и в карточке слова Экмафиси */
 .ety-row { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); padding: 10px 0 0; font: inherit; cursor: pointer; }
-.ety-row .k { color: var(--accent); font-weight: 600; font-size: calc(15px + var(--up, 0px)); }
-.ety-row .g { font: calc(15px + var(--up, 0px))/1.45 var(--f-el); color: var(--muted); }
+.ety-row .k { color: var(--accent); font-weight: 600; font-size: var(--t-s); }
+.ety-row .g { font: var(--t-s)/1.45 var(--f-el); color: var(--muted); }
 .slv-art.ety-on { background: none; border: 0; padding: 0; }
 .slv-w.hold, .slv-head h1.hold, .slv-list button.hold, .ety-w.hold { background: var(--accent-soft); }
 /* --- широкий экран (решение 27.11.2026). Левая панель (поиск, список) на узком — как её нет (display: contents): телефон прежний.
@@ -689,10 +689,10 @@ const sozdat = LANG => {
    одним кеглем, разным начертанием */
 .slv-lev { display: contents; }
 .slv-tbm { grid-column: 1 / -1; }
-.slv-tbm table { width: 100%; max-width: 720px; font-size: calc(15px + var(--up, 0px)); }  /* столбец — по самому длинному слову, переносы — по словам */
+.slv-tbm table { width: 100%; max-width: 720px; font-size: var(--t-s); }  /* столбец — по самому длинному слову, переносы — по словам */
 .slv-tbm td, .slv-tbm thead th { overflow-wrap: break-word; }
-.slv-tbm thead th { white-space: normal; vertical-align: bottom; padding: 0 10px 6px 0; font: 700 calc(14px + var(--up, 0px))/1.3 var(--f-el); color: var(--ink); }
-.slv-tbm thead th .ru { display: block; font: 400 calc(14px + var(--up, 0px))/1.3 var(--f-ui); color: var(--muted); }
+.slv-tbm thead th { white-space: normal; vertical-align: bottom; padding: 0 10px 6px 0; font: 700 var(--t-s)/1.3 var(--f-el); color: var(--ink); }
+.slv-tbm thead th .ru { display: block; font: 400 var(--t-s)/1.3 var(--f-ui); color: var(--muted); }
 .slv-tbm tbody th { width: 3.6em; }
 .slv-tbm td { padding: 4px 10px 4px 0; }
 .slv-tbm tbody tr + tr > * { border-top: 1px solid var(--line); }

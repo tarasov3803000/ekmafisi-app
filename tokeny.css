@@ -1,4 +1,5 @@
-/* токены вида Экмафиси — общие с приложением «Словарь» (slovar-app/): цвета, шрифты, тёмная тема, крупный шрифт (--up) */
+/* токены вида Экмафиси — общие с приложениями «Словарь» и «Dictionary» (slovar-app/): цвета, шрифты, тёмная тема, крупный шрифт (--up),
+   шкала (docs/dizajn.md, решение Б 29.11.2026): 7 кеглей, 4 радиуса, отступы шагом 4; движение и отклик (решение А) */
 :root {
   --paper: #f4f6f8;
   --card: #ffffff;
@@ -15,6 +16,15 @@
   --f-el: "Literata", "Noto Serif", Georgia, serif;
   --f-ui: "Manrope", "Noto Sans", system-ui, sans-serif;
   --up: 0px;  /* «Шрифт» в настройках: +1…+5 px ко всем текстам */
+  /* кегли — уже с --up: «Размер шрифта» из настроек растит всю шкалу */
+  --t-xs: calc(12px + var(--up)); --t-s: calc(14px + var(--up)); --t-m: calc(16px + var(--up)); --t-l: calc(18px + var(--up));
+  --t-xl: calc(21px + var(--up)); --t-2xl: calc(26px + var(--up)); --t-3xl: calc(32px + var(--up));
+  --r-s: 6px; --r-m: 10px; --r-l: 14px; --r-full: 999px;
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  --lift: 0 1px 2px rgb(16 32 48 / .05), 0 8px 24px rgb(16 32 48 / .08);  /* единственный приподнятый предмет экрана */
+  --press: #eef2f6;  /* нажатие поверхности */
+  --wide: 1120px;  /* широкий экран (от 960 px) */
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -23,6 +33,7 @@
     --accent: #7fb0f0; --accent-ink: #0c1420; --accent-soft: #1b2a3d;
     --g: #4cc283; --y: #e8bb3a; --r: #ef7468;
     --g-soft: #173327; --y-soft: #3a3016; --r-soft: #3d1d1b; --aegean: #5fb4e0; --sky: #5d9ad8;
+    --lift: 0 0 0 1px #33435a, 0 8px 24px rgb(0 0 0 / .35); --press: #1f2a36;
     color-scheme: dark;
   }
 }
@@ -31,5 +42,6 @@
   --accent: #7fb0f0; --accent-ink: #0c1420; --accent-soft: #1b2a3d;
   --g: #4cc283; --y: #e8bb3a; --r: #ef7468;
   --g-soft: #173327; --y-soft: #3a3016; --r-soft: #3d1d1b; --aegean: #5fb4e0; --sky: #5d9ad8;
+  --lift: 0 0 0 1px #33435a, 0 8px 24px rgb(0 0 0 / .35); --press: #1f2a36;
   color-scheme: dark;
 }

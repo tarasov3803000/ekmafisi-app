@@ -10,7 +10,13 @@ const LANGS = {
 };
 const LG = m => LANGS[m.lang] || LANGS.el;
 /* флаг языка — на полке и в настройках «Язык изучения»; нажатие — другой язык */
-const FLAG = { el: '🇬🇷', en: '🇬🇧' };
+/* флаги — рисунками (решение В, 29.11.2026): эмодзи в Windows — буквами «GR», и рисуются системой по-разному */
+const FLAG = {
+  el: '<svg viewBox="0 0 27 18" aria-hidden="true"><rect width="27" height="18" fill="#fff"/><path d="M0 0h27v2H0zM0 4h27v2H0zM0 8h27v2H0zM0 12h27v2H0zM0 16h27v2H0z" fill="#0d5eaf"/><rect width="10" height="10" fill="#0d5eaf"/><path d="M4 0h2v10H4zM0 4h10v2H0z" fill="#fff"/></svg>',
+  en: '<svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="12"/><path d="M30 0v40M0 20h60" stroke="#c8102e" stroke-width="7"/></svg>'
+};
+const GLOBE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
+document.querySelectorAll('[data-flag]').forEach(e => e.innerHTML = FLAG[e.dataset.flag]);
 const nextLang = () => { const k = Object.keys(LANGS); return k[(k.indexOf(G.lang) + 1) % k.length]; };
 const SLV_YAZ = ['el', 'en'];  /* языки со своим словарём (app/slovar.js: Slovar — греческий, Slovar.yazyk('en') — английский, 27.11.2026) */
 const TX = p => p.t ?? p.el;
@@ -119,9 +125,9 @@ const paintLrn = paintMarks;
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-lrn]'), y = e.target.closest('[data-self]'); if ((!b && !y) || !M) return;
   e.stopPropagation();
-  if (b) toggleLearned(+b.dataset.lrn);
+  if (b) { const on = toggleLearned(+b.dataset.lrn); click(b); buzz(on ? 14 : 6); }
   else {
-    const i = +y.dataset.self; toggleSelf(i, y.dataset.c);
+    const i = +y.dataset.self; toggleSelf(i, y.dataset.c); click(y); buzz(8);
     if (shown('bt')) {  /* отметку сняли после сверки — в силе снова оценка сверки */
       bt.self[i] = true;
       if (bt.held[i] && !selfOf(S, P[i].id)) { delete bt.held[i]; mark(i, bt.res[i].g, 'bt'); }
@@ -130,6 +136,10 @@ document.addEventListener('click', e => {
   paintMarks();
   if (shown('home')) renderHome();
 });
+/* отклик успеха (решение А): короткий «щелчок» значка и лёгкая вибрация телефона; при «меньше движения» — без щелчка */
+const buzz = ms => { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} };
+const click = el => { if (el && el.animate && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.78)' }, { transform: 'scale(1.22)' }, { transform: 'scale(1)' }], { duration: 380, easing: 'cubic-bezier(.2,.8,.2,1)' }); };
+const buzzGrade = gs => buzz(gs.every(g => g === 'g') ? 14 : gs.includes('r') ? [18, 70, 18] : 10);  /* сверка: всё верно — щелчок; ошибка — двойной */
 function mark(i, c, mode) {  /* c — g/y/r; null — без цвета («выучено» снято, а цвета до него не было) */
   if (c) S.colors[P[i].id] = c; else delete S.colors[P[i].id];
   touch(M, S, P[i].id);
@@ -160,10 +170,16 @@ const ICO_PAUSE = ICO('<rect x="6" y="4.5" width="4" height="15" rx="1" fill="cu
 function paintOwner() {
   document.querySelectorAll('.ic.play').forEach(b => {
     const on = b === owner && (stopAt !== null || seqActive) && !paused;
-    if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.innerHTML = playInner(on); }
+    if (b.dataset.on !== String(on)) { b.dataset.on = String(on); b.querySelector('.gl').innerHTML = playInner(on); }
+    if (b !== owner) ring(b, 0);
   });
 }
+/* кольцо вокруг кнопки звука — ход звучащей фразы (решение Б, проба 29.11.2026): доля 0…1 */
+const RING_C = 201;
+const ring = (b, f) => { const c = b && b.querySelector && b.querySelector('.ring circle'); if (c) c.style.strokeDashoffset = RING_C * (1 - Math.max(0, Math.min(1, f))); };
+let curAt = 0;
 function tick() {
+  if (stopAt !== null && isFinite(stopAt) && owner) ring(owner, (audio.currentTime - curAt) / (stopAt - curAt || 1));
   if (stopAt !== null && audio.currentTime >= stopAt) {
     audio.pause(); stopAt = null; const f = onEnd; onEnd = null; f && f();
     if (!seqActive && stopAt === null) owner = null;
@@ -240,7 +256,7 @@ function playOne(i, rate, done, waited) {
   audio.defaultPlaybackRate = rate; audio.playbackRate = rate;
   audio.preservesPitch = true; audio.webkitPreservesPitch = true;
   /* фразы лежат в файле подряд, каждая с затуханием и тишиной после: at — начало фразы в файле */
-  audio.currentTime = P[i].at;
+  audio.currentTime = P[i].at; curAt = P[i].at;
   stopAt = P[i].at + (P[i].end - P[i].start); onEnd = done || null;
   const pr = audio.play();
   if (pr && pr.catch) pr.catch(() => {});
@@ -278,15 +294,42 @@ function counts(m, colors) {
 const squaresHtml = (c, n) => `<span class="sqs">${['g', 'y', 'r'].map(k => `<span class="sq"><i class="${k}"></i>${c[k]}</span>`).join('')}<span class="sq"><i></i>${n - c.g - c.y - c.r}</span></span>`;
 const tallyHtml = (c, n) => ['g', 'y', 'r'].map(k => `<span style="width:${c[k] / n * 100}%;background:var(--${k})"></span>`).join('');
 
+/* смена экрана (решение А, docs/dizajn.md): View Transitions — старый экран уходит, новый въезжает; вглубь — справа, назад
+   (домик, системное «назад», «‹ Режим») — слева; название текста переезжает с карточки полки в заголовок и обратно.
+   Подмена видимости — в обратном вызове перехода (кадром позже): содержимое нового экрана рисуется сразу, пока он скрыт;
+   что требует видимого экрана (фокус в поле), — через afterShow. Без поддержки или при «меньше движения» — сразу, как раньше */
+const SCREENS = ['shelf', 'settings', 'stat', 'about', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza'];
+const CALM = matchMedia('(prefers-reduced-motion: reduce)');
+let vtTo = null, navDir = 'fwd', vtEl = null;  /* vtTo — экран, на который идёт переход; vtEl — нажатая карточка текста */
+const vtQ = [];
+const afterShow = fn => { if (vtTo) vtQ.push(fn); else fn(); };
+function swapTo(id) {
+  SCREENS.forEach(x => $(x).classList.toggle('hidden', x !== id));
+  window.scrollTo(0, 0); topY = 0; $('top').classList.remove('away');
+  /* на полке вместо домика — флаг изучаемого языка (нажатие — другой язык) */
+  $('goHome').classList.toggle('hidden', id === 'shelf'); $('langFlag').classList.toggle('hidden', id !== 'shelf');
+}
 function show(id) {
   vrTick();  /* время — тому экрану, что был */
   stop();
   if (id !== 'skor' && sk.back) { const b = sk.back; sk.back = null; if (M && M.blok) setText(b.id, true); }
   if (id !== 'nasluh') { nsStop(); NS.wasOn = false; nsDict(null); nsPopClose(); }
-  ['shelf', 'settings', 'stat', 'about', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza'].forEach(x => $(x).classList.toggle('hidden', x !== id));
-  window.scrollTo(0, 0); topY = 0; $('top').classList.remove('away');
-  /* на полке вместо домика — флаг изучаемого языка (нажатие — другой язык) */
-  $('goHome').classList.toggle('hidden', id === 'shelf'); $('langFlag').classList.toggle('hidden', id !== 'shelf');
+  const was = vtTo || SCREENS.find(x => !$(x).classList.contains('hidden')), dir = navDir; navDir = 'fwd';
+  let morph = null;
+  if (vtTo) vtTo = id;  /* переход уже идёт — он и покажет последний запрошенный экран */
+  else if (was && was !== id && document.startViewTransition && !CALM.matches && document.visibilityState === 'visible') {
+    vtTo = id; document.documentElement.dataset.dir = dir;
+    if (was === 'shelf' && id === 'home') morph = () => [(vtEl && vtEl.isConnected ? vtEl : document.querySelector(`#shelf [data-id="${M.id}"]`) || {}).querySelector?.('.t'), $('hTitle')];
+    if (was === 'home' && id === 'shelf') morph = () => [$('hTitle'), M && document.querySelector(`#shelf [data-id="${M.id}"] .t`)];
+    /* страховка: кадры не идут (вкладка за другим окном, слабый телефон) — экран меняется сам, без движения, не позже 350 мс */
+    let done = false;
+    const upd = () => { if (done) return; done = true; const to = vtTo; vtTo = null; swapTo(to); vtQ.splice(0).forEach(f => f()); };
+    const vt = document.startViewTransition(upd);
+    vt.ready.catch(() => {}); vt.updateCallbackDone.catch(() => {});  /* пропущенный переход (страховка, новый поверх) — не ошибка */
+    setTimeout(() => { if (!done) { try { vt.skipTransition(); } catch (e) {} upd(); } }, 350);
+    vt.finished.finally(() => document.querySelectorAll('#shelf .t, #hTitle').forEach(e => { e.style.viewTransitionName = ''; }));
+  } else swapTo(id);
+  vtEl = null;
   paintWok();
   if (id === 'shelf') renderShelf();
   if (id === 'home') renderHome();
@@ -295,9 +338,11 @@ function show(id) {
   if (id === 'stat') { ST.lang = G.lang || 'el'; renderStat(); EK.sync(); }  /* свежие занятия с других устройств — сразу */
   if (id === 'fraza') renderFraza();
   if (id === 'nasluh') nsOpen();
+  /* общий предмет перехода — только у двух названий: старое видно в старом снимке, новое — в новом */
+  if (morph) morph().forEach(e => { if (e) e.style.viewTransitionName = 'ttl'; });
   vrTick();  /* сменился режим — кусок времени в журнал сразу */
 }
-const shown = id => !$(id).classList.contains('hidden');
+const shown = id => vtTo ? id === vtTo : !$(id).classList.contains('hidden');
 
 /* --- время занятий (docs/zamysel.md, «Статистика — решено 28 ноября 2026», решение 5): строка журнала kind = 'time' —
    режим (mode), текст (text_id), активные секунды (sec). Активно — экран виден и было касание за последние 60 с или звучит
@@ -354,10 +399,11 @@ const MODES = ['skor', 'bt', 'ves'];
 const urlOf = h => h ? '#' + h : location.pathname + location.search;
 const depth = () => (history.state && history.state.d) || 0;
 const curHash = () => location.hash.slice(1);
-function push(hash, sheet) { history.pushState({ d: depth() + 1, sheet: sheet || null }, '', urlOf(hash)); }
+let lastD = 0;  /* глубина прошлой записи: «назад» по истории — переход влево */
+function push(hash, sheet) { history.pushState({ d: depth() + 1, sheet: sheet || null }, '', urlOf(hash)); lastD = depth(); navDir = 'fwd'; }
 function goBack(fallback) {  /* открыто ссылкой прямо сюда — шага назад в странице нет: подменяем запись на экран выше */
   if (depth() > 0) history.back();
-  else { history.replaceState({ d: 0, sheet: null }, '', urlOf(fallback)); applyLoc(); }
+  else { history.replaceState({ d: 0, sheet: null }, '', urlOf(fallback)); navDir = 'back'; applyLoc(); }
 }
 function parseHash(h) {
   if (['settings', 'stat', 'about', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza'].includes(h)) return { v: h };
@@ -383,49 +429,67 @@ function applyLoc(force) {  /* force — первый вход: экран ри�
   const nsd = sh && sh.k === 'nsd';
   nsDict(nsd ? sh : null);
   sh && !nsd ? openSheet(sh) : closeSheet();
+  navDir = 'fwd';
 }
-window.addEventListener('popstate', () => applyLoc());
+window.addEventListener('popstate', () => { navDir = depth() < lastD ? 'back' : 'fwd'; lastD = depth(); applyLoc(); });
 
 /* --- полка --- */
+const fraz = n => `${n} ${plural(n, 'фраза', 'фразы', 'фраз')}`;
+const CHEV_R = '<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 function renderShelf() {
   /* язык не выбран — сначала выбор; выбран — на полке только его тексты */
   $('langPick').classList.toggle('hidden', !!G.lang);
   $('shelfList').classList.toggle('hidden', !G.lang);
-  const textHtml = (m, top) => {  /* top — карточка сверху полки: самого обычного вида, без рамки «последний» (Ваше слово 27.11.2026) */
-    const pr = progOf(m), c = counts(m, pr.colors), n = m.phrases.length;
-    const done = c.g + c.y + c.r;
-    return `<button class="text${!top && lastId() === m.id ? ' last' : ''}" data-id="${m.id}">
-      <span class="top"><span class="row" style="gap:6px"><span class="chip lang" title="${esc(LG(m).name)}">${esc(LG(m).chip)}</span><span class="chip">${esc(m.level)}</span></span><span class="meta2">${n} ${plural(n, 'фраза', 'фразы', 'фраз')}</span></span>
+  $('shelfSide').classList.toggle('hidden', !G.lang);
+  /* карточка текста: уровень и «N из M» (выучено — зелёные) или «✓ выучен»; название, перевод, источник, полоса цветов */
+  const textHtml = m => {
+    const pr = progOf(m), c = counts(m, pr.colors), n = m.phrases.length, all = c.g === n;
+    return `<button class="card text" data-id="${m.id}">
+      <span class="top"><span class="row" style="gap:6px"><span class="chip lang" title="${esc(LG(m).name)}">${esc(LG(m).chip)}</span><span class="chip">${esc(m.level)}</span></span><span class="meta2${all ? ' okk' : ''}">${all ? '✓ выучен' : c.g ? `${c.g} из ${n}` : fraz(n)}</span></span>
       <span class="t">${esc(TTL(m))}</span>
       <span class="tru">${esc(m.title)}</span>
-      <span class="meta2">${esc(AUTHOR(m))}, «${esc(m.source.channel)}»</span>
-      ${done ? squaresHtml(c, n) : ''}
+      <span class="meta2 src">${esc(AUTHOR(m))}, «${esc(m.source.channel)}»</span>
       <span class="tally" aria-hidden="true">${tallyHtml(c, n)}</span>
     </button>`;
   };
-  /* «Тексты» свёрнуты — список рисуется, только когда раскрыт (по уровням, включённым в настройках: onShelf) */
-  const open = txOpen();
-  $('txFold').setAttribute('aria-expanded', String(open)); $('texts').classList.toggle('hidden', !open);
-  $('texts').innerHTML = open ? LIB.filter(onShelf).map(textHtml).join('') : '';
-  /* сверху — текст, с которым работали последним (Ваше слово 26.11.2026: вместо «Продолжить»); нажатие — сам текст */
+  /* «Тексты» свёрнуты или раскрыты — высотой (по уровням, включённым в настройках: onShelf); на широком экране всегда раскрыты */
+  const open = txOpen(), list = LIB.filter(onShelf);
+  $('txFold').setAttribute('aria-expanded', String(open)); $('txWrap').classList.toggle('open', open);
+  $('txN').textContent = list.length || '';
+  $('texts').innerHTML = list.map(textHtml).join('');
+  /* ведущая карточка «Продолжить» — текст, с которым работали последним (единственный приподнятый предмет полки); нажатие — сам текст */
   const last = G.lang && LIB.find(m => m.id === lastId() && (m.lang || 'el') === G.lang);
   $('lastText').classList.toggle('hidden', !last);
-  $('lastText').innerHTML = last ? textHtml(last, true) : '';
-  document.querySelectorAll('#texts .text, #lastText .text').forEach(b => b.onclick = () => openText(b.dataset.id));
-  /* плитки — одним шрифтом, только название (26.11.2026); «Проверка · N» — фразы, которым подошёл срок */
+  if (last) {
+    const c = counts(last, progOf(last).colors), n = last.phrases.length;
+    $('lastText').innerHTML = `<button class="card lead" data-id="${last.id}">
+      <span class="row1"><span class="eyebrow">Продолжить</span><span class="chip">${esc(last.level)}</span></span>
+      <span class="t el">${esc(TTL(last))}</span><span class="tru">${esc(last.title)}</span>
+      <span class="tally" aria-hidden="true">${tallyHtml(c, n)}</span>
+      <span class="foot"><span>${c.g ? `выучено ${c.g} из ${n}` : fraz(n)}</span>${CHEV_R}</span></button>`;
+  } else $('lastText').innerHTML = '';
+  document.querySelectorAll('#texts .text, #lastText .lead').forEach(b => b.onclick = () => openText(b.dataset.id, b));
+  /* плитки: значок и настоящая строка состояния (решение Б); «Проверка» без фраз на сегодня — не первой */
   $('shelfTools').classList.toggle('hidden', !G.lang);
   if (G.lang) {
-    const n = dueList().length;
-    $('chkOpen').textContent = `Проверка · ${n}`;
-    $('chkOpen').disabled = !n;
+    const n = dueList().length, tools = $('shelfTools'), chk = $('chkOpen');
+    const begun = n || LIB.some(m => m.lang === G.lang && Object.keys(progOf(m).colors).length);
+    $('chkSt').textContent = n ? `${fraz(n)} на сегодня` : begun ? 'на сегодня всё' : 'появится после первых фраз';
+    $('chkSt').classList.toggle('on', !!n);
+    chk.disabled = !n;
+    if (n && tools.firstElementChild !== chk) tools.prepend(chk);
+    if (!n && tools.lastElementChild !== chk) tools.append(chk);
+    if (SB_YAZ.includes(G.lang)) { const k = sbStep(G.lang), x = ladder(G.lang).find(y => y.k === k); $('sbSt').textContent = `ступень ${k}${x ? ' · ' + x.t.split(/[:,(]/)[0].trim() : ''}`; }
+    $('nsSt').textContent = (nsSrcOk(G.nsSrc) && (G.nsSrc || 'slovar') === 'slovar' ? 'из словаря' : 'из обучения') + (G.nsHard ? ' · сложные' : '');
+    const fn = IST.filter(r => (r.lang || 'el') === G.lang).length;
+    $('frSt').textContent = fn ? `показано ${fraz(fn)}` : 'история показанных';
   }
   /* «Фразы на блокировке» — история показанных на экране блокировки (27.11.2026 — и на компьютере): в Android-приложении —
      родной экран (★, 🔊), иначе — экран «Фразы · N» из истории на сервере */
   $('frazaOpen').classList.toggle('hidden', !G.lang || EK.guest);
   $('frazaOpen').href = isAndr() ? andrUrl('fraza/istoriya') : '#fraza';
-  $('langFlag').textContent = FLAG[G.lang] || '🌐';
-  $('langFlag').setAttribute('aria-label', 'Язык: ' + (G.lang ? LANGS[G.lang].name : 'не выбран') + '. Сменить');
-  /* «Собрать фразу» (режим «Собери») — у греческого и английского (28.11.2026); «Словарь» — у греческого и английского (27.11.2026); плитка — без ступени (26.11.2026) */
+  paintLangFlag();
+  /* «Собрать фразу» (режим «Собери») — у греческого и английского (28.11.2026); «Словарь» — у греческого и английского (27.11.2026) */
   const sbOn = SB_YAZ.includes(G.lang) && !EK.guest;  /* гость: «Собери» нет (ИИ — только своим), «Словарь» есть */
   $('slvOpen').classList.toggle('hidden', !SLV_YAZ.includes(G.lang));
   $('sbCard').classList.toggle('hidden', !sbOn);
@@ -435,6 +499,10 @@ function renderShelf() {
   if (gn) $('guestNote').textContent = (LIB.some(onShelf) ? 'Остальные тексты' : 'Тексты') + ' — по чужим роликам и фильмам, они открыты только своим. Войти — в настройках.';
   paintWok();
 }
+function paintLangFlag() {
+  $('langFlag').innerHTML = FLAG[G.lang] || GLOBE;
+  $('langFlag').setAttribute('aria-label', 'Язык: ' + (G.lang ? LANGS[G.lang].name : 'не выбран') + '. Сменить');
+}
 const TXF = 'ekmafisi-teksty';  /* «Тексты» раскрыты или свёрнуты — как оставили, на этом устройстве */
 const txOpen = () => { try { return localStorage.getItem(TXF) === '1'; } catch (e) { return false; } };
 $('txFold').onclick = () => {
@@ -443,12 +511,25 @@ $('txFold').onclick = () => {
   if (on) requestAnimationFrame(() => $('txFold').scrollIntoView({ block: 'start', behavior: 'smooth' }));
 };
 /* число освоенных слов — в верхней строке рядом с темой, на всех экранах (26.11.2026; плитка «Слова» убрана) */
+/* выросло — число перекатывается снизу вверх и рамка вспыхивает зелёным (решение А, 29.11.2026); иначе — просто новое число */
+let wokN = null, wokLang = null;
 function paintWok() {
   const on = !!G.lang && (!!LIB.length), w = on ? wordStats() : null, n = w ? w.ok : 0, d = w ? wordsToday(G.lang, w) : 0;
-  $('wOk').classList.toggle('hidden', !on);
+  const b = $('wOk'), roll = b.querySelector('.roll'), up = on && roll && wokLang === G.lang && wokN !== null && n > wokN && !b.classList.contains('hidden');
+  b.classList.toggle('hidden', !on || !n);  /* «0» в зелёном кольце — скрыт до первого слова (решение В) */
   /* «+N» — слова, вошедшие сегодня (до полуночи), по текущему языку */
-  $('wOk').innerHTML = n + (d ? `<span class="plus"> · +${d}</span>` : '');
-  $('wOk').setAttribute('aria-label', `Освоено ${n} ${plural(n, 'слово', 'слова', 'слов')}` + (d ? `, сегодня +${d}` : ''));
+  const plus = d ? ` · +${d}` : '';
+  if (up && !CALM.matches) {
+    roll.innerHTML = `<span>${wokN}</span>`;  /* прошлый перекат не доиграл (вкладка в фоне) — начать с чистого */
+    const old = roll.firstElementChild, nu = document.createElement('span'), D = { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' };
+    nu.className = 'nu'; nu.textContent = n; roll.appendChild(nu);
+    old.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateY(-100%)', opacity: 0 }], D);
+    nu.animate([{ transform: 'translateY(100%)', opacity: 0 }, { transform: 'none', opacity: 1 }], D).finished.then(() => { if (!nu.isConnected) return; old.remove(); nu.className = ''; }, () => {});
+    b.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.14)', backgroundColor: 'var(--g-soft)' }, { transform: 'scale(1)' }], { duration: 520, easing: 'ease-out' });
+    b.querySelector('.plus').textContent = plus;
+  } else if (!roll || wokN !== n || b.querySelector('.plus').textContent !== plus) b.innerHTML = `<span class="roll"><span>${n}</span></span><span class="plus">${plus}</span>`;
+  wokN = n; wokLang = G.lang;
+  b.setAttribute('aria-label', `Освоено ${n} ${plural(n, 'слово', 'слова', 'слов')}` + (d ? `, сегодня +${d}` : ''));
 }
 $('wOk').onclick = () => { if (!shown('words')) { push('words'); show('words'); } };
 document.querySelectorAll('#langPick [data-lang]').forEach(b => b.onclick = () => { G.lang = b.dataset.lang; saveG(); renderShelf(); });
@@ -525,7 +606,7 @@ $('setBtN').oninput = () => { G.btN = +$('setBtN').value; $('setBtNV').textConte
 $('setBtN').onchange = () => { G.btN = +$('setBtN').value; saveG(); };
 /* «Язык изучения» — флагом справа, тем же, что на полке; нажатие — другой язык (Ваше слово 28.11.2026) */
 function paintFlag() {
-  $('setLang').textContent = FLAG[G.lang] || '🌐';
+  $('setLang').innerHTML = FLAG[G.lang] || GLOBE;
   $('setLang').setAttribute('aria-label', `Язык изучения: ${G.lang ? LANGS[G.lang].name : 'не выбран'}. Нажмите — ${LANGS[nextLang()].name}`);
 }
 $('setLang').onclick = () => { G.lang = nextLang(); saveG(); renderSettings(); };
@@ -565,7 +646,7 @@ function setText(id, quiet) {  /* quiet — для «Проверки»: тек�
   if (!quiet) { G['last.' + (m.lang || 'el')] = m.id; saveG(); }
   loadAudio(m); loadLex(m);
 }
-function openText(id) { setText(id); push(id); show('home'); }
+function openText(id, el) { setText(id); push(id); vtEl = el || null; show('home'); }
 
 /* --- текст --- */
 function renderHome() {
@@ -589,7 +670,7 @@ function renderHome() {
 /* «Фразы» свёрнуты или развёрнуты — как оставили (на этом устройстве, для всех текстов) */
 const FOLD = 'ekmafisi-phrases';
 const foldOpen = () => { try { return localStorage.getItem(FOLD) === '1'; } catch (e) { return false; } };
-function paintFold() { const on = foldOpen(); $('phFold').setAttribute('aria-expanded', String(on)); $('phBody').classList.toggle('hidden', !on); }
+function paintFold() { const on = foldOpen(); $('phFold').setAttribute('aria-expanded', String(on)); $('phWrap').classList.toggle('open', on); }
 $('phFold').onclick = () => { try { localStorage.setItem(FOLD, foldOpen() ? '0' : '1'); } catch (e) {} paintFold(); };
 document.querySelectorAll('.mode[data-mode]').forEach(b => b.onclick = () => start(b.dataset.mode));
 function start(mode, i) {  /* i — с какой фразы; без него — с того места, где остановились */
@@ -862,15 +943,25 @@ document.addEventListener('contextmenu', e => { if (e.target.closest('.w')) e.pr
 const CHEV = d => `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 const CH_L = 'M15 5l-7 7 7 7', CH_R = 'M9 5l7 7-7 7';
 const RATE_IN = r => (r === 1 || r === 2 ? r.toFixed(1) : String(r)).replace('.', ',');
-document.querySelectorAll('.ic.slower').forEach(b => b.innerHTML = CHEV(CH_L));
-document.querySelectorAll('.ic.faster').forEach(b => b.innerHTML = CHEV(CH_R));
+/* скорость — «−» и «+» (Ваш ответ 30.11.2026: стрелки «‹ ›» читались как «предыдущая / следующая фраза») */
+const SVG_I = (d, px) => `<svg class="i" width="${px}" height="${px}" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const MINUS = '<path d="M6 12h12"/>', PLUS = '<path d="M6 12h12M12 6v12"/>';
+document.querySelectorAll('.ic.slower').forEach(b => b.innerHTML = SVG_I(MINUS, 30));
+document.querySelectorAll('.ic.faster').forEach(b => b.innerHTML = SVG_I(PLUS, 30));
 document.querySelectorAll('.speed').forEach(el => el.innerHTML =
-  `<button class="slower" aria-label="Медленнее">${CHEV(CH_L).replace(/40/g, '22')}</button><b aria-live="polite"></b><button class="faster" aria-label="Быстрее">${CHEV(CH_R).replace(/40/g, '22')}</button>`);
+  `<button class="slower" aria-label="Медленнее">${SVG_I(MINUS, 22)}</button><b aria-live="polite"></b><button class="faster" aria-label="Быстрее">${SVG_I(PLUS, 22)}</button>`);
+/* кнопка звука — залитый круг, вокруг кольцо хода фразы; скорость — подписью под кнопкой */
+document.querySelectorAll('.ic.play').forEach(b => {
+  b.innerHTML = `<svg class="ring" viewBox="0 0 68 68" aria-hidden="true"><circle cx="34" cy="34" r="32"/></svg><span class="gl"></span>`;
+  const w = document.createElement('span'); w.className = 'playw'; b.replaceWith(w); w.append(b);
+  const r = document.createElement('span'); r.className = 'rate'; w.append(r);
+});
 function paintSpeed() {
   const k = RATES.indexOf(G.rate);
   document.querySelectorAll('.slower').forEach(b => b.disabled = k <= 0);
   document.querySelectorAll('.faster').forEach(b => b.disabled = k >= RATES.length - 1);
-  document.querySelectorAll('.speed b, .ic.play .rt').forEach(e => e.textContent = RATE_IN(G.rate));
+  document.querySelectorAll('.speed b').forEach(e => e.textContent = RATE_IN(G.rate));
+  document.querySelectorAll('.playw .rate').forEach(e => { const t = RATE_IN(G.rate) + '×'; if (e.textContent && e.textContent !== t && !CALM.matches) e.animate([{ transform: 'scale(1.25)', color: 'var(--accent)' }, { transform: 'none' }], { duration: 260, easing: 'ease-out' }); e.textContent = t; });
   document.querySelectorAll('.speed b').forEach(e => e.setAttribute('aria-label', 'Скорость ' + RATE_LBL(G.rate)));
 }
 function setRate(d) {
@@ -881,15 +972,18 @@ function setRate(d) {
 document.querySelectorAll('.slower').forEach(b => b.onclick = () => setRate(-1));
 document.querySelectorAll('.faster').forEach(b => b.onclick = () => setRate(1));
 /* кнопка звука: значок + скорость под ним; paintOwner меняет только значок */
-const playInner = on => (on ? ICO_PAUSE : ICO_PLAY).replace(/40/g, '34') + `<span class="rt">${RATE_IN(G.rate)}</span>`;
+const playInner = on => on ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.5" y="5.5" width="4" height="13" rx="1"/><rect x="13.5" y="5.5" width="4" height="13" rx="1"/></svg>'
+  : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>';
 const EYE = '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>';
 const EYE_OFF = '<path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/>';
-const eyeSvg = d => `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const eyeSvg = d => SVG_I(d, 30);
 /* глаз — переключатель: открыт — текст виден (нажать — скрыть), перечёркнут — скрыт (нажать — показать) */
 function paintEye(b, hidden, what) { b.innerHTML = eyeSvg(hidden ? EYE_OFF : EYE); b.setAttribute('aria-pressed', String(hidden)); b.setAttribute('aria-label', (hidden ? 'Показать ' : 'Скрыть ') + what); }
-$('sDone').innerHTML = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>';
+$('sDone').innerHTML = SVG_I('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 3 5-6"/>', 30);
 $('sLrn').innerHTML = ICO_LRN;
 
+/* заголовок экрана занятия — кнопка «назад»: к тексту, на полку или к ступеням «Собери» (Ваш ответ 30.11.2026) */
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => goBack(b.dataset.back === 'text' ? (M ? M.id : '') : b.dataset.back));
 /* --- Повторение: один экран; ряд кнопок ✓ · < · ▶ · > · глаз; оценки нет — первая проверка письмом на следующий день --- */
 let sk = { i: 0, hide: false };
 /* следующая фраза, которую не пропускаем («выучено»); все выучены — просто следующая */
@@ -908,6 +1002,11 @@ function skorRender() {
   $('sRu').textContent = p.ru;
   $('sGloss').classList.add('hidden');
   $('sLrn').dataset.lrn = sk.i; paintLrn();
+  /* полоска делений: пройдено сегодня — синим, выучено — зелёным, текущая — тёмная и выше (больше 80 фраз — без полоски) */
+  const t0 = dayOf(Date.now()).getTime(), seg = P.length <= 80 && !M.blok;
+  const today = new Set(seg ? S.log.filter(x => x.m === 'povt' && x.t && tOf(x) >= t0).map(x => x.p) : []);
+  $('sSegs').classList.toggle('hidden', !seg);
+  $('sSegs').innerHTML = seg ? P.map((q, j) => `<i class="${isLearned(S, q.id) || S.colors[q.id] === 'g' ? 'g' : today.has(q.id) ? 'done' : ''}${j === sk.i ? ' cur' : ''}"></i>`).join('') : '';
   document.querySelectorAll('#sText .w').forEach(e => e.onclick = () => {
     if (sk.hide) return;
     const g = $('sGloss'); g.innerHTML = glossHtml(p.words[+e.dataset.k], p, +e.dataset.k); g.classList.remove('hidden'); pickWord($('sText'), e, p);
@@ -930,16 +1029,51 @@ function onSwipe(el, fn) {
   }, { passive: true });
 }
 const slideIn = (el, d) => { el.classList.remove('sw-n', 'sw-p'); void el.offsetWidth; el.classList.add(d > 0 ? 'sw-n' : 'sw-p'); };
-onSwipe($('skor'), d => {
-  if (sk.back) { stop(); return blokBack(); }  /* со фразы с блокировки свайп — назад к блоку */
-  stop(); sk.i = nextIdx(sk.i, d); S.skorAt = sk.i; save();
-  skorRender(); slideIn(document.querySelector('#skor .pcard'), d);
-});
+/* к соседней фразе (решение А): карточка уезжает в сторону жеста, новая въезжает с другой стороны */
+let skBusy = false;
+async function skStep(d, from = 0) {
+  const c = document.querySelector('#skor .pcard');
+  if (skBusy) return;
+  if (sk.back) { stop(); c.style.transform = ''; return blokBack(); }  /* со фразы с блокировки свайп — назад к блоку */
+  skBusy = true; stop();
+  try {
+    const w = c.offsetWidth, t = ms => CALM.matches ? 1 : ms;
+    await c.animate([{ transform: `translateX(${from}px)`, opacity: 1 }, { transform: `translateX(${-d * w * .6}px)`, opacity: 0 }], { duration: t(140), easing: 'ease-in', fill: 'forwards' }).finished;
+    sk.i = nextIdx(sk.i, d); S.skorAt = sk.i; save(); skorRender();
+    c.style.transform = ''; c.getAnimations().forEach(a => a.cancel());
+    await c.animate([{ transform: `translateX(${d * w * .35}px)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: t(260), easing: 'cubic-bezier(.2,.8,.2,1)' }).finished;
+  } finally { skBusy = false; }
+}
+/* жест: карточка идёт за пальцем; отпустили дальше 64 px — к соседней, ближе — упруго на место. Жест — не нажатие на слово */
+(() => {
+  const c = document.querySelector('#skor .pcard'); let x0 = null, y0 = 0, dx = 0, moved = false;
+  c.addEventListener('pointerdown', e => { if (skBusy || e.button > 0 || e.target.closest('button, textarea') || e.clientX < 20 || e.clientX > innerWidth - 20) return; x0 = e.clientX; y0 = e.clientY; dx = 0; moved = false; });
+  c.addEventListener('pointermove', e => {
+    if (x0 == null) return; dx = e.clientX - x0;
+    if (!moved) { if (Math.abs(e.clientY - y0) > 12 && Math.abs(e.clientY - y0) > Math.abs(dx)) { x0 = null; return; } if (Math.abs(dx) > 8) { moved = true; c.setPointerCapture(e.pointerId); } }
+    if (moved) { c.style.transform = `translateX(${dx}px)`; c.style.opacity = 1 - Math.min(Math.abs(dx) / 500, .4); }
+  });
+  const up = () => {
+    if (x0 == null) return; x0 = null; c.style.opacity = '';
+    if (!moved) return;
+    if (Math.abs(dx) > 64) skStep(dx < 0 ? 1 : -1, dx);
+    else { c.style.transform = ''; if (!CALM.matches) c.animate([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.2,.8,.2,1)' }); }
+    c.addEventListener('click', ev => ev.stopPropagation(), { capture: true, once: true });
+  };
+  c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+})();
 onSwipe($('bt'), d => {
   const K = btPieces(); let c = bt.c;
   for (let k = 0; k < K.length; k++) { c = (c + d + K.length) % K.length; if (!K[c].every(i => skipped(S, P[i].id))) break; }
   S.btI = K[c][0]; S.btAt = Math.max(0, CHUNKS.findIndex(ch => ch.includes(S.btI))); save();
   btOpen(c, true); slideIn(document.querySelector('#bt .card'), d);
+});
+$('sPrev').onclick = () => skStep(-1); $('sNext').onclick = () => skStep(1);
+/* клавиши «Повторения» (широкий экран): пробел — слушать, ← → — фразы, ↑ — выучено, Enter — пройдено */
+addEventListener('keydown', e => {
+  if (!shown('skor') || sheetNow || e.ctrlKey || e.metaKey || e.altKey || (e.target.closest && e.target.closest('input, textarea, select, [contenteditable]'))) return;
+  const k = { ' ': () => $('sPlay').click(), ArrowLeft: () => skStep(-1), ArrowRight: () => skStep(1), ArrowUp: () => $('sLrn').click(), Enter: () => $('sDone').click() }[e.key];
+  if (k && !((e.key === ' ' || e.key === 'Enter') && e.target.closest && e.target.closest('button, a'))) { e.preventDefault(); k(); }
 });
 $('sEye').onclick = () => { sk.hide = !sk.hide; $('sText').classList.toggle('vh', sk.hide); paintEye($('sEye'), sk.hide, 'текст'); if (sk.hide) $('sGloss').classList.add('hidden'); };
 $('sDone').onclick = () => {
@@ -949,6 +1083,7 @@ $('sDone').onclick = () => {
   sk.i = S.skorAt;
   if (blokTurn()) return;
   skorRender(); window.scrollTo(0, 0);
+  if (!CALM.matches) document.querySelector('#skor .pcard').animate([{ transform: 'translateX(35%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, easing: 'cubic-bezier(.2,.8,.2,1)' });
 };
 
 /* --- Обратный перевод: один экран — шаг 2 (поле на каждую фразу), шаг 3 — сверка; шага 1 (читать оригинал) нет — сразу русский и пустое поле (Ваше слово, 28.11.2026) ---
@@ -987,9 +1122,9 @@ function btOpen(c, exact) {  /* exact — открыт «›» у фразы: к
   if (!exact) for (let k = 0; k < K.length && K[c].every(i => skipped(S, P[i].id)); k++) c = (c + 1) % K.length;
   bt = { c, step: 2, hid: {}, tries: 0, res: {}, self: {}, held: {} };
   btIdx().forEach(i => bt.hid[i] = true);
-  $('bCnt').textContent = `${(G.btN || 3) === 1 ? 'фраза' : 'кусок'} ${c + 1} / ${K.length}`;
+  $('bCnt').textContent = `${c + 1} / ${K.length}`;
   $('bLines').innerHTML = K[c].map(i => `<div class="line has-mk" data-i="${i}"><div class="slot"></div><span class="ru-line">${esc(P[i].ru)}</span>${marksHtml(i)}<div class="gloss hidden"></div></div>`).join('');
-  btRender(); window.scrollTo(0, 0); btFocus();
+  btRender(); window.scrollTo(0, 0); afterShow(btFocus);
   if (!btIdx().length) $('bCheck').click();  /* весь кусок «выучено» — сверять нечего */
 }
 /* верное из сверки — со словами, на которые можно нажать (карточка слова, статья) */
@@ -1059,6 +1194,7 @@ $('bCheck').onclick = () => {
   });
   bt.tries++; save();
   bt.step = 3; btRender(); window.scrollTo(0, 0);
+  const gs = btIdx().map(i => bt.res[i].g); if (gs.length) buzzGrade(gs);
 };
 /* «Ещё раз»: поля фраз с ошибками пустеют, верные («знаю») остаются заполненными */
 $('bAgain').onclick = () => {
@@ -1469,7 +1605,7 @@ function renderFraza() {
   $('frList').innerHTML = rows.length ? rows.map(r => {
     const c = C['b' + r.id], sost = osvNow(O['b' + r.id]) ? ' · освоена' : c ? ' · в тренировке' : '';
     return `<div class="fr-row"><div class="fr-f el">${r.zvezda ? '<span class="fr-star" aria-label="со звёздочкой">★</span> ' : ''}${esc(r.f)}</div><div>${esc(r.ru)}</div>
-      <div class="small muted">${{ el: '🇬🇷', en: '🇬🇧' }[r.lang] || ''} · ${dt(r.poslednij)}${r.pokazov > 1 ? ` · показана ${r.pokazov} ${plural(r.pokazov, 'раз', 'раза', 'раз')}` : ''}${r.zvukov ? ` · 🔊 ${r.zvukov}` : ''}${sost}</div></div>`;
+      <div class="small muted"><span class="fl-in">${FLAG[r.lang] || ''}</span>${dt(r.poslednij)}${r.pokazov > 1 ? ` · показана ${r.pokazov} ${plural(r.pokazov, 'раз', 'раза', 'раз')}` : ''}${r.zvukov ? ` · 🔊 ${r.zvukov}` : ''}${sost}</div></div>`;
   }).join('') : `<p class="muted">Пока пусто. Фразы приходят с телефона: Android-приложение Экмафиси, «Фраза на экране блокировки» — после первого открытия плитки «Фразы на блокировке» на телефоне.</p>`;
   if (!novye) requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));  /* старые сверху — открыть у свежих */
 }
@@ -1507,7 +1643,7 @@ $('cCheck').onclick = () => {
   const d = a ? diffN(a, TX(p), M.lang) : null;
   ck.res = { a, d, g: d ? d.g : 'r' };
   if (!ck.tries) { if (a) S.written[p.id] = a; mark(it.i, ck.res.g, 'check'); }  /* оценка — по первой попытке */
-  ck.tries++; ck.keep = null; checkRender();
+  ck.tries++; ck.keep = null; checkRender(); buzzGrade([ck.res.g]);
 };
 /* «Моё верно» (29.11.2026): сверка не узнала верное (другое слово, другой порядок) — Вы сами ставите «знаю»; оценка сверки снимается
    (unchk), в расчёт FSRS идёт «знаю». Без ИИ: цвет ставит человек */
@@ -1539,7 +1675,7 @@ function slvPokaz() {
   [...$('slvBox').children].forEach(b => b.classList.toggle('hidden', b.dataset.lang !== lang));
   return api;
 }
-$('slvOpen').onclick = () => { const a = slvPokaz(); push('slovar'); show('slovar'); a.show(null); a.focus(); a.ready.then(() => shown('slovar') && a.focus()); };
+$('slvOpen').onclick = () => { const a = slvPokaz(); push('slovar'); show('slovar'); a.show(null); afterShow(() => a.focus()); a.ready.then(() => shown('slovar') && afterShow(() => a.focus())); };
 
 /* --- «Слова»: сверху — сколько освоено; ниже первая тысяча частотных лемм языка (material/<lang>/chastoty) --- */
 let FREQ = {};
@@ -1649,12 +1785,15 @@ function renderStat() {
   /* 2. сегодня: минуты всегда, «+N слов» и «повторено M фраз» — если больше нуля */
   const today = dayOf(Date.now()).getTime(), plus = wordsToday(lang, w), rep = new Set();
   langAll(lang).forEach(m => { const s = stateOf(m), before = new Set(); s.log.forEach(x => { if (!x.p || !x.t || UNDO[x.m] || x.m === 'learned') return; if (tOf(x) < today) before.add(x.p); else if (before.has(x.p)) rep.add(m.id + '/' + x.p); }); });
-  $('stDay').innerHTML = `<h2>Сегодня</h2><p class="st-big">${[fmtMin((D.get(today) || { all: 0 }).all), plus && `+${nf(plus)} ${plural(plus, 'слово', 'слова', 'слов')}`, rep.size && `повторено ${nf(rep.size)} ${plural(rep.size, 'фраза', 'фразы', 'фраз')}`].filter(Boolean).join(' · ')}</p>`;
+  const tdSec = (D.get(today) || { all: 0 }).all;
+  $('stDay').innerHTML = `<h2>Сегодня</h2>` + (tdSec >= 30 || plus || rep.size ? `<p class="st-big">${[fmtMin(tdSec), plus && `+${nf(plus)} ${plural(plus, 'слово', 'слова', 'слов')}`, rep.size && `повторено ${nf(rep.size)} ${plural(rep.size, 'фраза', 'фразы', 'фраз')}`].filter(Boolean).join(' · ')}</p>`
+    : '<p class="empty">Сегодня ещё не занимались — время появится здесь само.</p>');
   /* 3. по дням: столбики минут за 28 дней, под ними — за неделю */
   const days = [...Array(28)].map((_, j) => addDays(today, j - 27)), sec = days.map(d => (D.get(d) || { all: 0 }).all), mx = Math.max(60, ...sec);
   const wk = sec.slice(-7).reduce((a, x) => a + x, 0);
   const dm = d => new Date(d).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' }).replace('.', '');
-  $('stDni').innerHTML = `<div class="st-h"><h2>По дням</h2><span class="small muted">за неделю ${fmtMin(wk)}</span></div>
+  const any = sec.some(x => x >= 30);
+  $('stDni').innerHTML = !any ? '<h2>По дням</h2><p class="empty">Здесь будут минуты по дням — за четыре недели, после первых занятий.</p>' : `<div class="st-h"><h2>По дням</h2><span class="small muted">за неделю ${fmtMin(wk)}</span></div>
     <div class="st-dni" aria-hidden="true">${sec.map((s, j) => `<i class="${s < 30 ? 'z' : ''}" style="height:${s < 30 ? 2 : Math.max(6, s / mx * 100)}%" title="${dm(days[j])}: ${fmtMin(s)}"></i>`).join('')}</div>
     <div class="st-dax small muted"><span>${dm(days[0])}</span><span>сегодня</span></div>`;
   /* 4. по режимам: минуты за 28 дней и своё число; без минут — не показываются */
@@ -1974,7 +2113,7 @@ $('gCheck').onclick = () => {
   go.res = { a, d: b.d, v: b.v, alt: !!b.alt, g: a ? b.d.g : 'r' };
   if (go.tries === 1 && go.res.g === 'g') sbMark(k, 'g', a);
   else if (go.tries === 2) sbMark(k, go.res.g === 'g' ? 'y' : 'r', a);
-  goRender();
+  goRender(); buzzGrade([go.res.g]);
 };
 function sbMark(k, c, a) {
   if (go.grades[k]) return;  /* повтор «не знаю» в конце цепочки оценку не меняет */
@@ -2564,7 +2703,7 @@ addEventListener('scroll', () => {
   topY = y;
 }, { passive: true });
 /* домик — на полку: шаги истории назад до неё (системное «назад» потом не вернёт в занятие) */
-$('goHome').onclick = () => { const n = depth(); if (n > 0) history.go(-n); else { history.replaceState({ d: 0, sheet: null }, '', urlOf('')); applyLoc(); } };
+$('goHome').onclick = () => { const n = depth(); if (n > 0) history.go(-n); else { history.replaceState({ d: 0, sheet: null }, '', urlOf('')); navDir = 'back'; applyLoc(); } };
 
 /* --- вход: ссылка прямо на текст или режим (#id, #id-skor) — достраиваем шаги назад: полка ← текст ← режим --- */
 if (!history.state || history.state.d === undefined) {
@@ -2573,6 +2712,7 @@ if (!history.state || history.state.d === undefined) {
   if (t.v !== 'shelf') push(t.id);
   if (MODES.includes(t.v)) push(t.id + '-' + t.v);
 }
+lastD = depth();
 applyLoc(true);
 EK.sync();
 blokLoad();  /* фразы с блокировки: из кэша сразу, с сервера — следом */
