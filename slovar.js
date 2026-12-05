@@ -1257,9 +1257,15 @@ const sozdat = LANG => {
     };
     drawList();
     const bar = $('.slv-bar'), slow = setTimeout(() => { if (!D) st.textContent = 'Открываю словарь…'; }, 400);  /* из кэша — доли секунды, надпись не мелькает */
-    api.ready = load(f => { bar.classList.remove('hidden'); bar.firstElementChild.style.width = Math.min(100, f * 100).toFixed(0) + '%'; st.textContent = `Загружаю словарь — один раз, дальше без сети · ${Math.min(99, Math.round(f * 100))} %`; })
-      .then(() => { clearTimeout(slow); bar.classList.add('hidden'); status(); if (q.value.trim()) run(); api.show(want, wantM); etimLoad().catch(e => console.warn('slovar: этимология', e)); })
-      .catch(e => { clearTimeout(slow); bar.classList.add('hidden'); st.textContent = e.message || String(e); });
+    /* поиск готов раньше, чем докачаны статьи (они идут следом, тем же счётом байтов): полоса и надпись живут, пока не скачано всё,
+       и убираются по концу статей — иначе докачка статей снова зажигала полосу и она оставалась на «99 %» (Ваше слово 05.12.2026) */
+    let konec = false;
+    const hod = f => { if (konec) return; bar.classList.remove('hidden'); bar.firstElementChild.style.width = Math.min(100, f * 100).toFixed(0) + '%'; st.textContent = `Загружаю словарь — один раз, дальше без сети · ${Math.min(99, Math.round(f * 100))} %`; };
+    const zakryt = msg => { konec = true; bar.classList.add('hidden'); if (msg) st.textContent = msg; else status(); };
+    api.ready = load(hod)
+      .then(d => { clearTimeout(slow); d.s ? zakryt() : d.sP.then(() => zakryt(), e => zakryt(navigator.onLine ? 'Статьи словаря не догрузились — откройте словарь ещё раз.' : 'Статьи словаря не догрузились: пропала связь. Откройте словарь ещё раз со связью.'));
+        if (q.value.trim()) run(); api.show(want, wantM); etimLoad().catch(e => console.warn('slovar: этимология', e)); })
+      .catch(e => { clearTimeout(slow); zakryt(e.message || String(e)); });
     return api;
   }
 
