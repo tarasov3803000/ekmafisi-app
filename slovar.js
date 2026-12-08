@@ -292,9 +292,49 @@ const sozdat = LANG => {
      Греческое слово, у которого есть своя статья, — ссылка data-ety (хозяин открывает её статью). */
   const ECONF = { 'высокая': 'hi', 'средняя': 'mid', 'спорно': 'lo' };
   const GRWS = /[\u0370-\u03ff\u1f00-\u1fff]+(?:\([\u0370-\u03ff\u1f00-\u1fff]+\)[\u0370-\u03ff\u1f00-\u1fff]*)?/g;  /* и «στολ(ίζω)» — одним словом */
+  /* слово статьи → лемма своего словаря (Ваше слово 8.12.2026): заголовок или форма, как у слова примера (slovoLemma);
+     древнее слово (с придыханием, ἀ-ῼ) — только когда оно же заголовок без знаков: ἄγγελος → άγγελος, а ἔστειλα — не к στέλνω */
+  const POLI = /[\u1f00-\u1fff]/;
+  const eSlovar = w => { if (!D) return null; const l = slovoLemma(w); return l && (!POLI.test(w.normalize('NFC')) || gr(l) === gr(w)) ? l : null; };
   function eSlova(t, own) {
-    /* часть слова («κειμ-», «-ήλιος») — не ссылка: суффикс -ήλιος не слово ήλιος «солнце» */
-    return esc(t).replace(GRWS, (w, i, s) => { const k = s[i - 1] !== '-' && s[i + w.length] !== '-' && eSsylka(w.replace(/[()]/g, '')); return k && k !== own ? `<span class="ety-w" data-ety="${esc(k)}">${w}</span>` : `<span lang="el">${w}</span>`; });
+    /* часть слова («κειμ-», «-ήλιος») — не ссылка: суффикс -ήλιος не слово ήλιος «солнце».
+       Ссылка: data-slv — статья словаря (нажатие), data-ety — своя статья о происхождении (удержание; словарной нет — и нажатие) */
+    return esc(t).replace(GRWS, (w, i, s) => {
+      if (s[i - 1] === '-' || s[i + w.length] === '-') return `<span lang="el">${w}</span>`;
+      const c = w.replace(/[()]/g, ''), ke = eSsylka(c), kd = eSlovar(c), e = ke && ke !== own && ke, d = kd && kd !== own && kd;
+      return e || d ? `<span class="ety-w" lang="el"${d ? ` data-slv="${esc(d)}"` : ''}${e ? ` data-ety="${esc(e)}"` : ''}>${w}</span>` : `<span lang="el">${w}</span>`;
+    });
+  }
+  /* подсказка при наведении мыши на слово статьи (Ваше слово 8.12.2026): слово и часть речи, до трёх значений, выжимка
+     происхождения — строк пять-шесть. Только мышь: на телефоне нажатие и так открывает статью */
+  let tipEl = null, tipW = null, tipT = 0;
+  function tipHtml(el) {
+    const d = el.dataset.slv, i = d && D ? by(d) : undefined, r = i !== undefined ? row(i) : null;
+    const e = (d && etimSync(d)) || (el.dataset.ety && etimSync(el.dataset.ety)) || null;
+    const s = r ? r.s : e && (e.s || el.dataset.ety), z = r ? r.z : e && e.z ? e.z.split(/;\s*/) : [];
+    if (!s) return '';
+    return `<div class="w"><b lang="el">${esc(s)}</b><span class="p">${e && e.p && !r ? esc(e.p) : ''}</span></div>`
+      + z.slice(0, 3).map(x => `<div class="z">${esc(x)}</div>`).join('') + (e && e.g ? `<div class="g">${esc(e.g)}</div>` : '');
+  }
+  function tipShow(el) {
+    const h = tipHtml(el); if (!h || !el.isConnected) return;
+    if (!tipEl) tipEl = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'ety-tip', role: 'tooltip' }));
+    tipEl.innerHTML = h; tipEl.classList.remove('hidden');
+    const d = el.dataset.slv, i = d && D ? by(d) : undefined;
+    if (i !== undefined) stat(i).then(x => { const p = tipW === el && x && x.p && tipEl.querySelector('.p'); if (p) p.textContent = x.p; }).catch(() => {});
+    const b = el.getBoundingClientRect(), w = tipEl.offsetWidth, hh = tipEl.offsetHeight;
+    tipEl.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.left)) + 'px';
+    tipEl.style.top = (b.bottom + 6 + hh < innerHeight - 8 ? b.bottom + 6 : Math.max(8, b.top - hh - 6)) + 'px';
+  }
+  function tipHide() { clearTimeout(tipT); tipW = null; if (tipEl) tipEl.classList.add('hidden'); }
+  if (EL) {
+    document.addEventListener('pointerover', e => {
+      if (e.pointerType !== 'mouse') return;
+      const el = e.target.closest && e.target.closest('.ety-w'); if (el === tipW) return;
+      tipHide(); if (!el) return;
+      tipW = el; tipT = setTimeout(() => tipW === el && tipShow(el), 300);
+    });
+    ['pointerdown', 'scroll', 'keydown'].forEach(ev => addEventListener(ev, tipHide, true));
   }
   function eIst(s) {  /* «en.wiktionary: στολίζω (Greek)» → ссылка на статью Викисловаря */
     const m = s.match(/^(en|el)\.wiktionary: (.+?)(?: \([^)]*\))?$/);
@@ -304,7 +344,7 @@ const sozdat = LANG => {
   function etimHtml(l, e, slovo) {  /* slovo — заголовок, когда статьи нет (слово с артиклем из словаря) */
     if (!e) return `<article class="ety"><header class="ety-shapka"><h2 lang="el">${esc(slovo || l)}</h2></header><p class="ety-net">Статьи пока нет.</p></article>`;
     const sec = (t, body) => body ? `<section><h3>${t}</h3>${body}</section>` : '';
-    return `<article class="ety"><header class="ety-shapka"><h2 lang="el">${esc(e.s || l)}</h2>
+    return `<article class="ety"><header class="ety-shapka"><div class="ety-h"><h2 lang="el">${esc(e.s || l)}</h2>${kopBtn(l)}</div>
         ${e.z ? `<p class="ety-znach">${e.p ? `<span class="ety-pos">${esc(e.p)}</span> ` : ''}${esc(e.z)}</p>` : ''}
         ${e.d ? `<span class="ety-conf ${ECONF[e.d] || 'mid'}">достоверность: ${esc(e.d)}</span>` : ''}</header>
       ${e.r ? `<p class="ety-razbor">${eSlova(e.r, l)}</p>` : ''}
@@ -551,6 +591,12 @@ const sozdat = LANG => {
 .slv-head h1 + button { margin-left: auto; }  /* значки (Е/П, 🔊) — к правому краю */
 .slv-say { flex: none; width: 1.15em; height: 1.15em; border: 0; border-radius: .26em; background: var(--accent-soft); color: var(--accent); display: inline-grid; place-items: center; padding: 0; cursor: pointer; font-size: inherit; }
 .slv-say svg { width: 62%; height: 62%; }
+.slv-kop { flex: none; width: 1.15em; height: 1.15em; border: 0; border-radius: .26em; background: none; color: var(--muted); display: inline-grid; place-items: center; padding: 0; cursor: pointer; font-size: inherit; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; user-select: none; }
+.slv-kop svg { width: 54%; height: 54%; }
+.slv-kop:active { background: var(--accent-soft); } .slv-kop.ok { color: var(--g); }
+@media (hover: hover) { .slv-kop:hover { background: var(--accent-soft); } }
+.ety-h { display: flex; align-items: center; gap: .3em; font-size: var(--t-3xl); }
+.ety-h .slv-kop { margin-left: auto; }
 .slv-say.on { background: var(--accent); color: var(--accent-ink); }
 /* строка под словом — всегда одна: часть речи (цветная подложка), транскрипция, частота; не влезает — кегль не растёт */
 .slv-meta { contain: inline-size; margin: -10px 0 -6px; padding: 6px 6px 6px 0; font-size: var(--t-s); color: var(--muted); display: flex; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; }
@@ -640,6 +686,10 @@ const sozdat = LANG => {
 .slv-exsay { border: 0; background: var(--accent-soft); color: var(--accent); width: 1.6em; height: 1.6em; border-radius: .35em; padding: 0; margin-left: .35em; display: inline-grid; place-items: center; vertical-align: -.4em; cursor: pointer; font-size: var(--t-m); }
 .slv-exsay svg { width: 62%; height: 62%; }
 .slv-exsay.on { background: var(--accent); color: var(--accent-ink); }
+.slv-exstar { border: 0; background: none; color: var(--muted); width: 1.6em; height: 1.6em; padding: 0; margin-left: .15em; display: inline-grid; place-items: center; vertical-align: -.4em; cursor: pointer; font-size: var(--t-m); -webkit-tap-highlight-color: transparent; }
+.slv-exstar svg { width: 80%; height: 80%; }
+.slv-exstar.on { color: var(--y); }
+.slv-exstar.on svg { fill: currentColor; }
 .slv-ex .r { display: block; color: var(--muted); font-size: var(--t-s); }
 .slv-src { font-size: var(--t-xs); font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
 .slv-art h2 { margin: 6px 0 0; font-size: var(--t-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
@@ -676,6 +726,16 @@ const sozdat = LANG => {
 .ety-razbor [lang="el"], .ety-alt [lang="el"], .ety-hook [lang="el"], .ety p [lang="el"], .ety li [lang="el"], .ety-w { font-family: var(--f-el); }
 .ety-w { color: var(--accent); cursor: pointer; border-radius: 3px; -webkit-tap-highlight-color: transparent; }
 .ety-w:active, .ety-w.on { background: var(--accent-soft); }
+/* компьютер: слова статей выделяются мышью — Cmd/Ctrl+C (на телефоне выделение выключено: с ним меню с поиском) */
+@media (hover: hover) and (pointer: fine) { .slv-art [lang="el"], .slv-art [lang="en"], .ety [lang="el"], .ety-w { -webkit-user-select: text; user-select: text; } }
+.ety-tip { position: fixed; z-index: 30; width: max-content; max-width: min(340px, calc(100vw - 16px)); background: var(--card, var(--paper)); color: var(--ink);
+  border: 1px solid var(--line); border-radius: var(--r-m); padding: 8px 12px; box-shadow: 0 6px 24px rgb(0 0 0 / .16); pointer-events: none;
+  font: var(--t-s)/1.4 var(--f-ui); display: grid; gap: 1px; }
+.ety-tip.hidden { display: none; }
+.ety-tip .w b { font: 600 var(--t-m, 1.05em)/1.3 var(--f-el); }
+.ety-tip .p { color: var(--muted); margin-left: 6px; font-size: .9em; }
+.ety-tip .z { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ety-tip .g { color: var(--muted); font-family: var(--f-el); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin-top: 3px; }
 /* строка «Происхождение ›» с выжимкой: в статье словаря и в карточке слова Экмафиси */
 .ety-row { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); padding: 10px 0 0; font: inherit; cursor: pointer; }
 .ety-row .k { color: var(--accent); font-weight: 600; font-size: var(--t-s); }
@@ -715,6 +775,34 @@ const sozdat = LANG => {
 `;
   const ANDROID = /android/i.test((navigator.userAgentData && navigator.userAgentData.platform) || navigator.userAgent);
   const SPK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
+  /* копировать слово (Ваше слово 8.12.2026: «копировать греческие слова, без гугла — только копирование»): значок у слова
+     в шапке статьи словаря, статьи о происхождении и карточки слова Экмафиси; копируется лемма, без артикля. Системное
+     выделение на телефоне не включаем — с ним вылезает меню с поиском; на компьютере слова выделяются мышью (CSS ниже) */
+  const KOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
+  const KOP_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>';
+  const kopBtn = (t, kl) => `<button class="${kl || 'slv-kop'}" data-kop="${esc(t)}" aria-label="Копировать ${esc(t)}" data-tip="Копировать">${KOP}</button>`;
+  if (!window.ekKop) {  /* один слушатель на страницу (модуль создаётся на каждый язык) */
+    window.ekKop = true;
+    const vBufer = t => navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(t) : new Promise((ok, no) => {
+      const a = document.body.appendChild(Object.assign(document.createElement('textarea'), { value: t, readOnly: true }));
+      a.style.cssText = 'position:fixed;opacity:0;top:0'; a.select(); const r = document.execCommand('copy'); a.remove(); r ? ok() : no(new Error('copy')); });
+    document.addEventListener('click', e => {
+      const b = e.target.closest && e.target.closest('[data-kop]'); if (!b) return;
+      e.stopPropagation(); e.preventDefault();
+      vBufer(b.dataset.kop).then(() => {
+        if (!b.dataset.ikon) b.dataset.ikon = b.innerHTML;
+        b.innerHTML = KOP_OK; b.classList.add('ok'); clearTimeout(b.kopT);
+        b.kopT = setTimeout(() => { b.innerHTML = b.dataset.ikon; b.classList.remove('ok'); }, 1200);
+      }, err => console.warn('копирование:', err));
+    }, true);
+    /* мышью выделили текст в слове-ссылке — это не нажатие: ссылка не срабатывает */
+    let md = null;
+    document.addEventListener('mousedown', e => { md = [e.clientX, e.clientY]; }, true);
+    document.addEventListener('click', e => {
+      if (!md || e.pointerType === 'touch' || Math.hypot(e.clientX - md[0], e.clientY - md[1]) < 5) return;
+      const s = getSelection(); if (s && !s.isCollapsed && String(s).trim()) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+  }
   const tbName = s => (s.p || '').startsWith('глагол') ? 'Спряжение' : 'Склонение';
   /* спряжение (Ваше слово 27.11.2026): без повторов — длительное будущее (θα + настоящее), сослагательные (να + настоящее/аорист;
      однократное = однократное будущее без θα), перфектные (έχω/είχα/θα έχω/να έχω + инфинитив) не показываются; повелительное —
@@ -868,15 +956,25 @@ const sozdat = LANG => {
   const IZ = EL ? 'izbr' : 'izbr-' + LANG;
   const ikey = () => 'ekmafisi.' + ((window.EK && EK.uid) || 'anon') + '.' + IZ;
   const izbr = () => readJ(ikey()) || [];
-  function izbrSet(v) {
-    try { localStorage.setItem(ikey(), JSON.stringify(v)); } catch (e) {}
-    const t = new Date().toISOString(), tk = ikey().slice(0, -IZ.length) + 'settings.t', T = readJ(tk) || {};  /* отметки времени настроек Экмафиси (app.js, TKEY) */
-    T[IZ] = { v, t }; try { localStorage.setItem(tk, JSON.stringify(T)); } catch (e) {}
-    if (window.EK && EK.queueSettings && EK.uid) EK.queueSettings(IZ, v, t);
+  function nastrSet(name, v) {  /* список на устройстве и настройкой — на сервер (как izbr) */
+    const k = 'ekmafisi.' + ((window.EK && EK.uid) || 'anon') + '.';
+    try { localStorage.setItem(k + name, JSON.stringify(v)); } catch (e) {}
+    const t = new Date().toISOString(), tk = k + 'settings.t', T = readJ(tk) || {};  /* отметки времени настроек Экмафиси (app.js, TKEY) */
+    T[name] = { v, t }; try { localStorage.setItem(tk, JSON.stringify(T)); } catch (e) {}
+    if (window.EK && EK.queueSettings && EK.uid) EK.queueSettings(name, v, t);
   }
+  const izbrSet = v => nastrSet(IZ, v);
+  /* примеры со звёздочкой (Ваше слово 8.12.2026): ★ у примера статьи — фраза идёт на экран блокировки (вперемежку с набором,
+     телефон берёт список функцией fraza_moi) и в «Проверку» Экмафиси (своя доля до половины, первыми — app.js, dueList).
+     Список — ekmafisi.<id>.primery (у английского primery-en), строки { f, ru, l — слово, z — значение, a — звук примера, t },
+     новые сверху; на сервер — настройкой, как избранное. Экмафиси узнаёт о смене событием ekmafisi-primery */
+  const PR = EL ? 'primery' : 'primery-' + LANG;
+  const primery = () => readJ('ekmafisi.' + ((window.EK && EK.uid) || 'anon') + '.' + PR) || [];
   const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
   const starHtml = l => { const on = izbr().some(x => x.l === l), t = on ? 'Убрать из избранного' : 'В избранное';
     return `<button class="slv-star${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${t}" data-tip="${t}">${STAR}</button>`; };
+  const exStarHtml = (f, zi, xi, P = primery()) => { const on = P.some(x => x.f === f), t = on ? 'Убрать из своих фраз' : 'На блокировку и в проверку';
+    return `<button class="slv-exstar${on ? ' on' : ''}" data-z="${zi}" data-x="${xi}" aria-pressed="${on}" aria-label="${t}" data-tip="${t}">${STAR}</button>`; };
   const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const FR = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1.5" y="9" width="3" height="5.5" rx="1"/><rect x="6.5" y="5.5" width="3" height="9" rx="1"/><rect x="11.5" y="2" width="3" height="12.5" rx="1"/></svg>';
   const POS = [['глагол', 'v'], ['гл.', 'v'], ['фраз', 'v'], ['сущ', 'n'], ['выраж', 'c'], ['идиом', 'c'], ['прил', 'a'], ['нареч', 'd'], ['местоим', 'p'], ['предлог', 'r'], ['союз', 'c'], ['частица', 'q'],
@@ -1051,7 +1149,7 @@ const sozdat = LANG => {
     /* долгое нажатие на слово (≈ 450 мс) — сразу его статья о происхождении (решение 5.11.2026, как в Экмафиси): заголовок
        статьи, греческое слово примера или выражения, строка списка; обычное нажатие — как прежде. Палец сдвинулся — не в счёт */
     let wl = null;
-    const wLemma = el => el.matches('.slv-list button') ? el.dataset.l : el.matches('h1') ? cur : el.matches('.ety-w') ? el.dataset.ety : slovoLemma(el.textContent);
+    const wLemma = el => el.matches('.slv-list button') ? el.dataset.l : el.matches('h1') ? cur : el.matches('.ety-w') ? el.dataset.ety || el.dataset.slv : slovoLemma(el.textContent);
     root.addEventListener('pointerdown', e => {
       const el = e.target.closest('.slv-w, .slv-head h1, .slv-list button[data-l], .ety-w'); if (!el || e.button > 0) return;
       el.classList.add('hold');
@@ -1074,6 +1172,8 @@ const sozdat = LANG => {
       if (e.target.closest('.slv-back')) { opts.onBack ? opts.onBack() : api.show(null); return; }
       if (e.target.closest('.slv-hist')) { pick('', 'hist'); return; }
       const hb = e.target.closest('.slv-hl button[data-l]'); if (hb) { hb.classList.add('on'); pick(hb.dataset.l, 'etym'); return; }
+      const sw0 = e.target.closest('.ety-w[data-slv]');  /* слово статьи о происхождении → статья словаря */
+      if (sw0) { e.stopPropagation(); sw0.classList.add('on'); setTimeout(() => pick(sw0.dataset.slv), 90); return; }
       const ey = e.target.closest('[data-ety]');
       if (ey) { e.stopPropagation(); ey.classList.add('on'); setTimeout(() => pick(ey.dataset.ety, 'etym'), 90); return; }  /* строка «Происхождение ›» и слова статьи */
       const lk = e.target.closest('.slv-link'); if (lk) { pick(lk.dataset.l); return; }
@@ -1109,6 +1209,16 @@ const sozdat = LANG => {
       }
       const b = e.target.closest('.slv-say');
       if (b) { play(sayText(s.s), s.a && D.zvuk ? D.zvuk + s.a + '.mp4' : null, b); return; }
+      const xs = e.target.closest('.slv-exstar');
+      if (xs) {  /* свой пример: на блокировку и в проверку / убрать; новые сверху */
+        const z = s.z[+xs.dataset.z], ex = z.ex[+xs.dataset.x], on = !xs.classList.contains('on');
+        const v = primery().filter(x => x.f !== ex.el);
+        if (on) v.unshift({ f: ex.el, ru: ex.ru, l: s.s, z: z.ru, a: ex.a || '', t: new Date().toISOString() });
+        nastrSet(PR, v);
+        xs.outerHTML = exStarHtml(ex.el, xs.dataset.z, xs.dataset.x, v);
+        window.dispatchEvent(new CustomEvent('ekmafisi-primery', { detail: { lang: LANG } }));
+        return;
+      }
       const x = e.target.closest('.slv-exsay');
       if (x) { const ex = s.z[+x.dataset.z].ex[+x.dataset.x]; play(sayText(ex.el), ex.a && D.zvukP ? D.zvukP + ex.a + '.mp4' : null, x); }
     });
@@ -1140,7 +1250,7 @@ const sozdat = LANG => {
       if (zal.l !== l || (!tab && !side)) { zal.l = l; zal.v = null; }  /* статья — залог по умолчанию; касание слова — его таблицы */
       const v = (tab || side) && vs.includes(zal.v) ? zal.v : vs[0];
       let h = `<button class="slv-back${tab ? '' : ' slv-bl'}">← ${tab ? 'к статье' : opts.backLbl || (q.value.trim() ? 'к списку' : 'к поиску')}</button>
-        <div class="slv-head">${h1}${zalBtn(vs, v)}<button class="slv-say" aria-label="Произнести">${SPK}</button></div>`;
+        <div class="slv-head">${h1}${zalBtn(vs, v)}<button class="slv-say" aria-label="Произнести">${SPK}</button>${kopBtn(l)}</div>`;
       if (tab) {  /* таблицы — отдельным экраном той же статьи */
         mode = 'tab';
         const t = D.ptr.tablicyN ? tbSync(l) : null;
@@ -1157,8 +1267,9 @@ const sozdat = LANG => {
       const t0 = s.tb && glagol(s) && D.ptr.tablicyN ? tbSync(l) : null;  /* таблицы в памяти — формы сразу; нет — встанут, когда откроются */
       const nr = notaRazbor(s);
       h += `<div class="slv-nota">${notaHtml(s, t0, nr)}</div>`;
+      const PRL = primery();
       h += '<ol class="slv-z">' + s.z.map((z, zi) => `<li><span class="ru">${z.lb ? `<span class="lb">${esc(z.lb)}</span>` : ''}${esc(z.ru)}</span>${z.ex ? '<ul class="slv-ex">' + z.ex.map((x, xi) =>
-        `<li><span class="e" lang="${LANG}">${slova(x.el)}</span><button class="slv-exsay" data-z="${zi}" data-x="${xi}" aria-label="Произнести пример">${SPK}</button>${SRC[x.src] ? `<span class="slv-src">${SRC[x.src]}</span>` : ''}<span class="r">${esc(x.ru)}</span></li>`).join('') + '</ul>' : ''}</li>`).join('') + '</ol>';
+        `<li><span class="e" lang="${LANG}">${slova(x.el)}</span><button class="slv-exsay" data-z="${zi}" data-x="${xi}" aria-label="Произнести пример">${SPK}</button>${exStarHtml(x.el, zi, xi, PRL)}${SRC[x.src] ? `<span class="slv-src">${SRC[x.src]}</span>` : ''}<span class="r">${esc(x.ru)}</span></li>`).join('') + '</ul>' : ''}</li>`).join('') + '</ol>';
       const vyr = [...nr.vyr, ...(s.f || [])];  /* образцы из заметки — первыми */
       if (vyr.length) h += '<h2>Выражения</h2><div class="slv-ph">' + vyr.map(x => `<div>${x.lb ? `<span class="lb">${esc(x.lb)}</span> ` : ''}<span class="e" lang="${LANG}">${slova(x.el)}</span>${x.ru ? ' — ' + esc(x.ru) : ''}</div>`).join('') + '</div>';
       h += `<div class="slv-zamb">${zametkiHtml(s, t0, nr)}</div>`;
@@ -1282,7 +1393,7 @@ const sozdat = LANG => {
     etimLoad, etim, etimSync, etimHtml, etimRow, etimZapis, etimIstoriya, etimProverit: () => etimCheck(true),
     kratko: EL ? kratko : () => Promise.resolve(''), kratkoHtml: EL ? kratkoHtml : () => '',
     /* сказать слово (карточка слова Экмафиси): артикль на выбор — один, как в статье; Azure по запросу (кэш) или голос телефона */
-    skazat: (text, btn) => play(sayText(text), null, btn), SPK,
+    skazat: (text, btn) => play(sayText(text), null, btn), SPK, kopBtn,
     /* звук фразы тем же голосом и кэшем, без проигрывания — «Собери» по-английски играет сам, со своей скоростью (28.11.2026) */
     zvuk: text => azureBlob(sayText(text), null) };
 };

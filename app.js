@@ -746,7 +746,7 @@ function glossHtml(w, p, k) {
   const head = isEl ? [artOf(L.pos), w.l].filter(Boolean).join(' ') : w.l;
   const to = isEl ? `data-slv="${esc(w.l)}"` : D && D.dict.senses.length ? `data-senses="${esc(w.l)}"` : '';
   h += `<div class="gl-head"><${to ? 'button' : 'span'} class="gl-w el" lang="${isEl ? 'el' : 'en'}" ${to}>${esc(head)}</${to ? 'button' : 'span'}>`
-    + `<button class="gl-say" data-say="${esc(head)}" aria-label="Произнести">${Slovar.SPK}</button></div>`;
+    + `<button class="gl-say" data-say="${esc(head)}" aria-label="Произнести">${Slovar.SPK}</button>${Slovar.kopBtn(w.l, 'gl-say')}</div>`;  /* копировать слово (8.12.2026) */
   h += `<div>${esc(cap(L.ru || (D && D.dict.senses[0] && D.dict.senses[0].ru) || ''))}</div>`;
   const g = noteOf(w, L);
   if (g) h += `<div class="small muted">${esc(cap(g))}</div>`;
@@ -883,6 +883,8 @@ function renderEtym(l, inl) {
       write(FKEY, f); setSynced('flags', f); q('eFlagBox').classList.add('hidden'); q('eFlag').textContent = t ? 'Отмечено: неверно — изменить' : 'Неверно?';
     };
   };
+  /* слова статьи ведут в словарь — для ссылок нужен открытый словарь: не открыт — откроется, статья перерисуется со ссылками */
+  if (!Slovar.data) Slovar.load().then(() => { if (etymCur === l && Slovar.etimSync(l) !== undefined && box.isConnected && box.querySelector('.ety')) draw(Slovar.etimSync(l)); }, () => {});
   const e0 = Slovar.etimSync(l);
   if (e0 !== undefined) return draw(e0);
   box.innerHTML = top + '<p class="muted">Открываю статьи о происхождении…</p>';
@@ -925,12 +927,15 @@ document.addEventListener('click', e => {
   document.querySelectorAll('.gloss:not(.hidden)').forEach(g => g.classList.add('hidden'));
   document.querySelectorAll('.w.sel').forEach(x => x.classList.remove('sel'));
 });
-/* долгое нажатие на слово (≈ 450 мс) — сразу статья; обычное — карточка, как прежде */
+/* долгое нажатие на слово (≈ 450 мс) — сразу статья; обычное — карточка, как прежде. Слово статьи о происхождении (.ety-w):
+   нажатие — статья словаря, долгое — его происхождение (8.12.2026); внутри «Словаря» (.slv) — его собственные нажатия */
 let lp = null;
+const lpSlovo = t => t.closest('.w') || (!t.closest('.slv') && t.closest('.ety-w'));
 document.addEventListener('pointerdown', e => {
-  const w = e.target.closest('.w'); if (!w || e.button > 0) return;
+  const w = lpSlovo(e.target); if (!w || e.button > 0) return;
   w.classList.add('hold');
-  lp = { w, x: e.clientX, y: e.clientY, fired: false, t: setTimeout(() => { lp.fired = true; w.classList.remove('hold'); openEtym(w.dataset.l, w); }, 450) };
+  const l = w.dataset.l || w.dataset.ety || w.dataset.slv;
+  lp = { w, x: e.clientX, y: e.clientY, fired: false, t: setTimeout(() => { lp.fired = true; w.classList.remove('hold'); openEtym(l, w); }, 450) };
 });
 const lpCancel = () => {  /* после сработавшего долгого нажатия глотаем только ближайший click: на телефоне его может и не быть */
   if (!lp) return; clearTimeout(lp.t); lp.w.classList.remove('hold');
@@ -940,7 +945,7 @@ document.addEventListener('pointermove', e => { if (lp && !lp.fired && Math.hypo
 document.addEventListener('pointerup', lpCancel);
 document.addEventListener('pointercancel', lpCancel);
 document.addEventListener('click', e => { if (lp && lp.fired) { e.stopPropagation(); e.preventDefault(); lp = null; } }, true);
-document.addEventListener('contextmenu', e => { if (e.target.closest('.w')) e.preventDefault(); });
+document.addEventListener('contextmenu', e => { if (e.target.closest('.w, .ety-w')) e.preventDefault(); });
 
 /* --- скорость: лесенка 0,8 · 1 · 1,5 · 2; «<» и «>» — ступенью ниже и выше; текущая — внутри кнопки звука (и в списке фраз между стрелками) --- */
 const CHEV = d => `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -1423,13 +1428,15 @@ function dueList(lang = G.lang) {
   langTexts(lang).forEach(m => { const C = cardsOf(stateOf(m)); m.phrases.forEach((p, i) => { const c = C[p.id]; if (c && c.due && c.due <= today) out.push({ id: m.id, i, due: c.due }); }); });
   out.sort((a, b) => a.due - b.due);
   /* фразы с блокировки — 10 % очереди (Ваше слово 27.11.2026), вперемежку: сначала подошедшие по сроку, потом новые
-     по порядку тренировки (★, потом 🔊, потом вразброс) */
-  const b = blokOf(lang), k = Math.ceil(out.length * BLOK_DOLYA);
-  if (!b || !k) return out;
-  const add = blokOchered(b).slice(0, k).map(i => ({ id: b.id, i, due: 0 }));
-  const step = out.length / add.length;
+     по порядку тренировки (🔊, потом вразброс). Со ★ (из шторки и из словаря) — своя доля (Ваше слово 8.12.2026): до половины
+     всей «Проверки» (столько же, сколько подошедших фраз текстов; меньше ★ — все, что есть) и первыми */
+  const b = blokOf(lang), n = out.length;
+  if (!b || !n) return out;
+  const q = blokOchered(b), zv = q.filter(i => b.phrases[i].star).slice(0, n).map(i => ({ id: b.id, i, due: 0 }));
+  const add = q.filter(i => !b.phrases[i].star).slice(0, Math.ceil(n * BLOK_DOLYA)).map(i => ({ id: b.id, i, due: 0 }));
+  const step = n / (add.length || 1);
   add.forEach((x, j) => out.splice(Math.round(step * (j + 1)) + j, 0, x));
-  return out;
+  return [...zv, ...out];
 }
 /* --- счётчик «освоено» (docs/zamysel.md, «Статистика — решено 28 ноября 2026», пересмотр): фраза отдаёт слова сразу —
    шапочкой «выучено» или зелёной сверкой письма (Обратный перевод; Проверка — та же сверка); выпадает — красной сверкой
@@ -1563,7 +1570,25 @@ async function blokF2L(lang) {
   try { (await (await EK.content(lang + '/chastoty.json')).json()).lemmas.forEach(x => [x.lemma, ...(x.forms || [])].forEach(f => mp.has(nsNorm(f)) || mp.set(nsNorm(f), x.lemma))); } catch (e) {}
   return (F2L[lang] = mp);
 }
+/* свои примеры из словаря (★ у примера статьи, Ваше слово 8.12.2026; app/slovar.js, настройки primery / primery-en) — к истории
+   с телефона: фраза уже там (отпечаток — как у телефона, Istoriya.id: SHA-1 «язык|фраза», 16 знаков) — та же строка со ★;
+   нет — новой строкой «из словаря», тоже со ★. Снятая ★ из словаря строку истории не трогает (★ шторки — своя) */
+const PRIM = { el: 'primery', en: 'primery-en' };
+const sha16 = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
+let ISTV = [];  /* история с телефона и свои примеры вместе: блоки и экран «Фразы · N» */
+async function istVse(rows) {
+  const out = rows.map(r => ({ ...r })), byId = new Map(out.map(r => [r.id, r]));
+  for (const [lang, k] of Object.entries(PRIM)) for (const x of read('ekmafisi.' + k) || []) {
+    const id = await sha16(lang + '|' + x.f), r = byId.get(id);
+    if (r) { r.zvezda = true; r.moj = true; continue; }
+    const t = x.t || EPOCH, n = { id, lang, f: x.f, ru: x.ru, podpis: x.z ? `${x.l} — ${x.z}` : x.l, ist: 'slovar', zv: x.a || '',
+      pokazov: 0, zvukov: 0, zvezda: true, moj: true, pervyj: t, poslednij: t };
+    out.push(n); byId.set(id, n);
+  }
+  return out;
+}
 async function blokBuild(rows) {
+  rows = ISTV = await istVse(rows);
   const src = new Map();  /* текст фразы → фраза и её текст (на полке) */
   LIB.forEach(m => m.phrases.forEach(p => src.set((m.lang || 'el') + '|' + TX(p), { m, p })));
   for (const b of BLOK) {
@@ -1595,6 +1620,9 @@ async function blokLoad() {
   try { IST = await EK.frazaIst(); await blokBuild(IST); } catch (e) { console.warn('фразы с блокировки', e); }
   if (shown('shelf')) renderShelf(); if (shown('fraza')) renderFraza(); paintWok();
 }
+/* ★ у примера в словаре поставили или сняли (здесь или на другом устройстве) — пересобрать блоки фраз с блокировки */
+const blokPere = () => blokBuild(IST).then(() => { if (shown('shelf')) renderShelf(); if (shown('fraza')) renderFraza(); paintWok(); });
+window.addEventListener('ekmafisi-primery', blokPere);
 
 /* --- экран «Фразы · N» (плитка «Фразы на блокировке» вне Android-приложения; там — родной экран с ★ и 🔊) --- */
 /* значки — рисунками, не эмодзи (Ваше слово 30.11.2026): ★ — контур звезды, залитый жёлтым; 🔊 — динамик словаря (Slovar.SPK) */
@@ -1602,7 +1630,7 @@ const ZV_SVG = '<svg class="zv" viewBox="0 0 24 24" aria-label="со звёзд�
 const FRS = 'ekmafisi-fraza-novye';  /* порядок: старые сверху (как на телефоне) или новые — на этом устройстве */
 function renderFraza() {
   const novye = (() => { try { return localStorage.getItem(FRS) === '1'; } catch (e) { return false; } })();
-  const rows = IST.filter(r => (r.lang || 'el') === (G.lang || 'el')).slice().sort((a, b) => String(a.poslednij).localeCompare(String(b.poslednij)) * (novye ? -1 : 1));
+  const rows = ISTV.filter(r => (r.lang || 'el') === (G.lang || 'el')).slice().sort((a, b) => String(a.poslednij).localeCompare(String(b.poslednij)) * (novye ? -1 : 1));
   const b = blokOf(G.lang), st = b ? stateOf(b) : null, C = st ? cardsOf(st) : {}, O = st ? osvOf(st) : {};
   $('frN').textContent = `Фразы · ${rows.length}`;
   $('frSub').textContent = novye ? 'Новые сверху' : 'Старые сверху';
@@ -1611,7 +1639,7 @@ function renderFraza() {
   $('frList').innerHTML = rows.length ? rows.map(r => {
     const c = C['b' + r.id], sost = osvNow(O['b' + r.id]) ? ' · освоена' : c ? ' · в тренировке' : '';
     return `<div class="fr-row"><div class="el">${r.zvezda ? ZV_SVG + ' ' : ''}${esc(r.f)}</div><div class="ru">${esc(r.ru)}</div>
-      <div class="small muted"><span class="fl-in">${FLAG[r.lang] || ''}</span>${dt(r.poslednij)}${r.pokazov > 1 ? ` · показана ${r.pokazov} ${plural(r.pokazov, 'раз', 'раза', 'раз')}` : ''}${r.zvukov ? ` · <span class="nw">${Slovar.SPK} ${r.zvukov}</span>` : ''}${sost}</div></div>`;
+      <div class="small muted"><span class="fl-in">${FLAG[r.lang] || ''}</span>${dt(r.poslednij)}${r.pokazov > 1 ? ` · показана ${r.pokazov} ${plural(r.pokazov, 'раз', 'раза', 'раз')}` : ''}${r.zvukov ? ` · <span class="nw">${Slovar.SPK} ${r.zvukov}</span>` : ''}${r.moj && !r.pokazov ? ' · из словаря, ещё не показана' : ''}${sost}</div></div>`;
   }).join('') : `<p class="muted">Пока пусто. Фразы приходят с телефона: Android-приложение Экмафиси, «Фраза на экране блокировки» — после первого открытия плитки «Фразы на блокировке» на телефоне.</p>`;
   if (!novye) requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));  /* старые сверху — открыть у свежих */
 }
@@ -2667,6 +2695,7 @@ EK.onRemote = ({ progress, log, settings }) => {
   if (vadd) { vlog.sort((a, b) => a.t.localeCompare(b.t)); write(VKEY, vlog); }
   if (sadd) { slog.sort((a, b) => a.t.localeCompare(b.t)); write(SBLKEY, slog); sbLemLoad(); }
   const T = read(TKEY) || {};
+  let prim = false;
   Object.keys(settings).forEach(k => {
     const r = settings[k]; if (!r || (T[k] && T[k].t >= r.t)) return;
     T[k] = r;
@@ -2675,9 +2704,11 @@ EK.onRemote = ({ progress, log, settings }) => {
     else if (k === 'soberi') { SB = Object.assign(SB, r.v || {}); write(SBKEY, SB); }
     else if (k === 'izbr') write('ekmafisi.izbr', r.v || []);  /* → ekmafisi.<id>.izbr, избранные слова словаря (app/slovar.js) */
     else if (k === 'izbr-en') write('ekmafisi.izbr-en', r.v || []);  /* английский словарь — свой список (27.11.2026) */
+    else if (k === 'primery' || k === 'primery-en') { write('ekmafisi.' + k, r.v || []); prim = true; }  /* ★ у примеров словаря (8.12.2026) */
     else if (k.startsWith('pos.') && byId[k.slice(4)]) Object.assign(progFor(k.slice(4)), r.v || {});
   });
   write(TKEY, T); write(SKEY, G);
+  if (prim) blokPere();
   Object.keys(touched).forEach(id => { touched[id].log.sort((a, b) => a.t.localeCompare(b.t)); writeProg(byId[id], touched[id]); });
   /* перерисовать то, что видно и не мешает занятию: полку и экран текста */
   paintTheme(); paintSpeed(); paintWok();
