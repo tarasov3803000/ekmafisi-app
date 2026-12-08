@@ -296,12 +296,15 @@ const sozdat = LANG => {
      древнее слово (с придыханием, ἀ-ῼ) — только когда оно же заголовок без знаков: ἄγγελος → άγγελος, а ἔστειλα — не к στέλνω */
   const POLI = /[\u1f00-\u1fff]/;
   const eSlovar = w => { if (!D) return null; const l = slovoLemma(w); return l && (!POLI.test(w.normalize('NFC')) || gr(l) === gr(w)) ? l : null; };
-  function eSlova(t, own) {
+  /* слово, которого в словаре нет (τίθημι, ἔργον, νέμω), — отсылкой на живое (θέτω, έργο, νέμομαι): карта статьи e.k
+     (tools/etim_ssylki.py, 8.12.2026); лемма проверена при сборке, здесь — только что она есть в открытом словаре */
+  const eKarta = (k, c) => { const l = k && (k[c] || k[c.normalize('NFC')]); return l && D && by(l) !== undefined ? l : null; };
+  function eSlova(t, own, k) {
     /* часть слова («κειμ-», «-ήλιος») — не ссылка: суффикс -ήλιος не слово ήλιος «солнце».
        Ссылка: data-slv — статья словаря (нажатие), data-ety — своя статья о происхождении (удержание; словарной нет — и нажатие) */
     return esc(t).replace(GRWS, (w, i, s) => {
       if (s[i - 1] === '-' || s[i + w.length] === '-') return `<span lang="el">${w}</span>`;
-      const c = w.replace(/[()]/g, ''), ke = eSsylka(c), kd = eSlovar(c), e = ke && ke !== own && ke, d = kd && kd !== own && kd;
+      const c = w.replace(/[()]/g, ''), ke = eSsylka(c), kd = eSlovar(c) || eKarta(k, c), e = ke && ke !== own && ke, d = kd && kd !== own && kd;
       return e || d ? `<span class="ety-w" lang="el"${d ? ` data-slv="${esc(d)}"` : ''}${e ? ` data-ety="${esc(e)}"` : ''}>${w}</span>` : `<span lang="el">${w}</span>`;
     });
   }
@@ -347,12 +350,12 @@ const sozdat = LANG => {
     return `<article class="ety"><header class="ety-shapka"><div class="ety-h"><h2 lang="el">${esc(e.s || l)}</h2>${kopBtn(l)}</div>
         ${e.z ? `<p class="ety-znach">${e.p ? `<span class="ety-pos">${esc(e.p)}</span> ` : ''}${esc(e.z)}</p>` : ''}
         ${e.d ? `<span class="ety-conf ${ECONF[e.d] || 'mid'}">достоверность: ${esc(e.d)}</span>` : ''}</header>
-      ${e.r ? `<p class="ety-razbor">${eSlova(e.r, l)}</p>` : ''}
-      ${e.a ? `<p class="ety-alt">${eSlova(e.a, l)}</p>` : ''}
-      ${sec('Семья в греческом', e.f && `<ul class="ety-fam">${e.f.map(([w, ru]) => `<li>${eSlova(w, l)}${ru ? ' — ' + esc(ru) : ''}</li>`).join('')}</ul>`)}
+      ${e.r ? `<p class="ety-razbor">${eSlova(e.r, l, e.k)}</p>` : ''}
+      ${e.a ? `<p class="ety-alt">${eSlova(e.a, l, e.k)}</p>` : ''}
+      ${sec('Семья в греческом', e.f && `<ul class="ety-fam">${e.f.map(([w, ru]) => `<li>${eSlova(w, l, e.k)}${ru ? ' — ' + esc(ru) : ''}</li>`).join('')}</ul>`)}
       ${sec('В русском, английском, латыни', e.v && `<ul class="ety-fam">${e.v.map(([w, lg, n]) => `<li><b>${esc(w)}</b> <span class="ety-lng">${esc([lg, n].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>`)}
-      ${sec('В церковном языке', e.c && `<p>${eSlova(e.c, l)}</p>`)}
-      ${e.h ? `<aside class="ety-hook"><h3>Зацепка</h3><p>${eSlova(e.h, l)}</p></aside>` : ''}
+      ${sec('В церковном языке', e.c && `<p>${eSlova(e.c, l, e.k)}</p>`)}
+      ${e.h ? `<aside class="ety-hook"><h3>Зацепка</h3><p>${eSlova(e.h, l, e.k)}</p></aside>` : ''}
       <details class="ety-ist"><summary>Источники</summary>${e.i ? `<ol>${e.i.map(eIst).join('')}</ol>` : ''}
         <p>Написано ИИ (Claude) по материалам Викисловаря (CC BY-SA) и проверено кодом; человеком не проверено.</p></details></article>`;
   }
@@ -1086,7 +1089,21 @@ const sozdat = LANG => {
       if (!res.length) { list.innerHTML = `<h3>Ничего не нашлось</h3>`; return; }
       list.innerHTML = res.slice(0, shown).map(i => rowHtml(rowOf(i))).join('') + (res.length > shown ? `<button class="more" data-more="1">ещё ${num(Math.min(100, res.length - shown))} из ${num(res.length - shown)}</button>` : '');
     }
-    const run = () => { if (!D) return; res = search(q.value); shown = 100; drawList(); };
+    /* искали и не нашли (8.12.2026, docs/slovar.md «Журнал ненайденного»): слово, на котором человек остановился (2,5 с без
+       ввода) и которого в словаре нет, — в журнал на сервер (kind 'iskal', lemma — запрос как набран); по нему пишутся
+       недостающие статьи (так пришло бы αγάπημα). Один раз за открытие страницы на запрос, от трёх букв, без цифр */
+    let nnT = 0; const nnBylo = new Set();
+    function nenajdeno(v) {
+      clearTimeout(nnT);
+      const w = v.trim().toLowerCase();
+      if (w.length < 3 || w.length > 40 || /\d/.test(w) || nnBylo.has(w)) return;
+      nnT = setTimeout(() => {
+        if (q.value.trim().toLowerCase() !== w || res.length) return;
+        nnBylo.add(w);
+        if (window.EK && EK.queueLog && EK.uid) EK.queueLog({ id: uuid(), at: new Date().toISOString(), kind: 'iskal', lang: LANG, lemma: w });
+      }, 2500);
+    }
+    const run = () => { if (!D) return; res = search(q.value); shown = 100; drawList(); if (!res.length) nenajdeno(q.value); else clearTimeout(nnT); };
     /* словарь обновился в фоне (proverit) — номера статей другие: список заново, тихо; открытая статья остаётся */
     window.addEventListener('slovar-novoe', () => { status(); if (!cur) { if (q.value.trim()) { res = search(q.value); drawList(); } else drawList(); } });
     let t = 0;
