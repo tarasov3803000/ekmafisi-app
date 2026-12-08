@@ -451,9 +451,9 @@ const sozdat = LANG => {
     const b = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(golos + '|' + text)));
     return [...b].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
   }
-  /* голоса озвучки по нажатию — те же папки, что смотрит функция golos (YAZ.est), лучший первым: el — ElevenLabs Matilda,
-     прежняя Azure Athina, Google Leda; en — Google Leda (28.11.2026), Matilda — только озвученное заранее (tools/soberi_zvuk.py) */
-  const ZGOLOSA = { el: ['matilda', 'athina', 'leda'], en: ['matilda', 'leda'] }[LANG] || [];
+  /* голоса озвучки по нажатию — те же папки, что смотрит функция golos (YAZ.est), лучший первым: el — ElevenLabs Crhysa
+     (с 08.12.2026) и прежняя Matilda, прежняя Azure Athina, Google Leda; en — Google Leda (28.11.2026), Matilda — только озвученное заранее (tools/soberi_zvuk.py) */
+  const ZGOLOSA = { el: ['crhysa', 'matilda', 'athina', 'leda'], en: ['matilda', 'leda'] }[LANG] || [];
   const zaprosPut = async (golos, text) => `${LANG}/zvuk-zapros/${golos}/${await zaprosKey(golos, text)}.mp3`;
   async function cached(k, get) {  /* из кэша звука; нет — get() из сети и в кэш */
     const c = await caches.open(ZCACHE);
