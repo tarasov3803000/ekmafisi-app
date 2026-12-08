@@ -139,6 +139,26 @@
     if (error) throw error;
     return data;
   };
+  /* Статья о происхождении по нажатию — через Мак (8.12.2026, docs/etimologiya.md): заявка в таблице etim_zayavki.
+     etimProsit(лемма) — попросить (функция etim_prosit: только вошедшим из списка допуска, 30 новых в сутки) → { status, statya, pochemu };
+     etimOpros(лемма) — прочитать заявку → то же или null. status: zhdet | pishetsya | gotovo | ne_vyshlo. Пишет статью служба Мака
+     (tools/etim_mak.py); в ?dev сервера нет — проверка подменяет эти две функции. */
+  EK.etimProsit = async lemma => {
+    if (DEV) throw new Error('dev');
+    if (EK.guest || !EK.uid) throw new Error('только своим');
+    if (!navigator.onLine) throw new Error('нет связи');
+    const { data, error } = await sb.rpc('etim_prosit', { p_lemma: lemma });
+    if (error) throw error;
+    return data;
+  };
+  EK.etimOpros = async lemma => {
+    if (DEV) throw new Error('dev');
+    if (EK.guest || !EK.uid) return null;
+    if (!navigator.onLine) throw new Error('нет связи');
+    const { data, error } = await sb.from('etim_zayavki').select('status,statya,pochemu').eq('lemma', lemma).maybeSingle();
+    if (error) throw error;
+    return data;
+  };
   /* Настройки → «Пользователи» (только у admin в allowed): список допуска с расходом, добавить человека, поправить имя.
      В ?dev — пример, чтобы проверить вёрстку без сервера. */
   EK.admin = false;

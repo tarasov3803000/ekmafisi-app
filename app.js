@@ -730,6 +730,8 @@ function noteOf(w, L) {
   return w.g.split(/;\s*/).filter(s => { const head = s.split(' — ')[0]; return !(s.includes(' — ') && /\p{Script=Greek}/u.test(head) && ru.includes(base(head))); }).join('; ');
 }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
+/* 🔊 у строки форм (Slovar.fsay, 8.12.2026): строка «a · b · c» → кнопка; язык без своего словаря — без кнопки */
+const fsayHtml = (f, lang = 'el') => f && SLV_YAZ.includes(lang) ? Slovar.yazyk(lang).fsay(String(f).split(' · '), 'gl-say') : '';
 const formsOf = (L, D) => L.forms ? LG(M).forms.map(k => (L.forms[k] || '—').replace(/ /g, '\u00a0')).join(' · ') : (D && D.dict.forms) || '';
 /* выражение (idioms материала), куда входит слово k фразы p: at — [фраза, с, по] включительно, номера в p.words от 0 */
 const idiomOf = (p, k) => (M.idioms || []).find(d => (d.at || []).some(([pid, a, b]) => pid === p.id && k >= a && k <= b)) || null;
@@ -754,7 +756,7 @@ function glossHtml(w, p, k) {
   /* греческое имя (у глагола форм L.forms нет — тоже): краткая таблица — три падежа без звательного или четыре формы
      (Ваш ответ 26.11.2026, Slovar.kratko); таблицы нет — формы строкой, как было */
   const f = formsOf(L, D), note = L.note ? `<div class="small muted">${esc(cap(L.note))}</div>` : '';
-  if (f && (L.forms || !isEl)) h += `<div class="el">${esc(f)}</div>` + note;
+  if (f && (L.forms || !isEl)) h += `<div class="el">${esc(f)}${fsayHtml(f, M && M.lang)}</div>` + note;
   else {
     if (isEl) h += `<div class="kr" data-kr="${esc(w.l)}"${f ? ` data-alt="${esc(f)}"` : ''}></div>`;
     if (f) h += note;
@@ -841,7 +843,7 @@ let etymCur = null;  /* чья статья на виду: пока грузит
 function headHtml(l, D) {
   const L = lexOf(l) || {}, p = phraseOf(l), forms = formsOf(L, D);
   return `<div class="e-head"><span class="lem">${esc(l)}</span><span>${esc(cap(L.ru || D.dict.senses[0]?.ru || ''))}</span>
-      ${forms ? `<span class="el muted">${esc(forms)}</span>` : ''}
+      ${forms ? `<span class="el muted">${esc(forms)}${fsayHtml(forms, (M && M.lang) || G.lang || 'el')}</span>` : ''}
       ${p ? `<span class="small muted"><span class="el">${esc(TX(p))}</span></span>` : ''}</div>`;
 }
 /* box — место под фразой (широкий экран); без него — окно поверх */
@@ -1911,7 +1913,7 @@ function renderWord(l) {
       ${L.ru || D ? `<span>${esc(cap(L.ru || D.dict.senses[0]?.ru || ''))}</span>` : ''}
       <span class="small muted">${x.rank ? `№ ${x.rank} по частоте · ` : ''}${esc(POS_RU[x.pos] || '')}${x.pos ? ' · ' : ''}${st}</span>
       ${(G.lang || 'el') === 'el' ? `<div class="kr" data-kr="${esc(l)}"${x.forms ? ` data-alt="${esc(x.forms.join(' · '))}"` : ''}></div>`
-        : x.forms ? `<span class="el muted">${esc(x.forms.join(' · '))}</span>` : ''}
+        : x.forms ? `<span class="el muted">${esc(x.forms.join(' · '))}${fsayHtml(x.forms.join(' · '), G.lang)}</span>` : ''}
       ${p ? `<span class="small muted"><span class="el">${esc(TX(p))}</span><br>${esc(p.ru)}</span>` : ''}</div>
     ${D && D.dict.senses.length ? `<div class="gl-links"><button class="link" data-senses="${esc(l)}">Значения</button></div>` : (G.lang || 'el') !== 'el' ? enSlHtml(l, { ru: L.ru, forms: x.forms }) : ''}
     ${(G.lang || 'el') === 'el' ? Slovar.etimRow(l, Slovar.etimSync(l)) : ''}`;
@@ -2318,7 +2320,7 @@ $('gPlay').onclick = async () => {
    в окне слова экрана «Слова», в подсказке «На слух». Таблицы — части по слову (≈ 0,5 МБ), без всего словаря --- */
 function krFill(el) {
   el.dataset.krd = '1';
-  const alt = () => { if (el.dataset.alt) el.innerHTML = `<span class="${el.dataset.head ? '' : 'el muted'}">${esc(el.dataset.alt)}</span>`; };
+  const alt = () => { if (el.dataset.alt) el.innerHTML = `<span class="${el.dataset.head ? '' : 'el muted'}">${esc(el.dataset.alt)}${el.dataset.head ? '' : fsayHtml(el.dataset.alt, 'el')}</span>`; };
   Slovar.kratko(el.dataset.kr).then(h => {
     if (!h) return alt();
     el.innerHTML = (el.dataset.head ? `<span class="lem" lang="el">${esc(el.dataset.head)}</span>` : '') + h;
@@ -2361,7 +2363,7 @@ function enFill(el) {
     const h = [];
     if (el.dataset.ru === '0' && s.z.length) h.push(`<div>${esc(cap(s.z.slice(0, 3).map(z => z.ru).join('; ')))}</div>`);
     if (s.i) h.push(`<div class="small muted" lang="en">${esc(s.i)}</div>`);
-    if (s.f3 && el.dataset.f3 === '0') h.push(`<div class="el">${esc(s.f3.join(' · '))}</div>`);
+    if (s.f3 && el.dataset.f3 === '0') h.push(`<div class="el">${esc(s.f3.join(' · '))}${fsayHtml(s.f3.join(' · '), 'en')}</div>`);
     /* слово в заголовке карточки — вся статья словаря окном поверх, как у греческого (28.11.2026); в окне «Слово»
        заголовка-кнопки нет — ссылкой «Значения» */
     const hw = el.parentElement.querySelector('.gl-w');

@@ -275,14 +275,84 @@ const sozdat = LANG => {
   }
   const eLemma = l => !E || !l ? null : E.ix.has(l) ? l : E.ix.has(l.normalize('NFC')) ? l.normalize('NFC') : null;
   function etimSync(l) {  /* статья или null (нет); undefined — файл ещё не открыт */
-    if (!E) return eNet ? null : undefined;
-    const k = eLemma(l); if (!k) return null;
+    if (!E) return eLocGet(l) || (eNet ? null : undefined);
+    const k = eLemma(l); if (!k) return eLocGet(l) || null;
     if (E.art.has(k)) return E.art.get(k);
     const [a, b] = E.ix.get(k), x = JSON.parse(dec.decode(E.u8.subarray(a, b)));
     if (E.art.size > 50) E.art.delete(E.art.keys().next().value);
     E.art.set(k, x); return x;
   }
   const etim = l => etimLoad().then(() => etimSync(l), e => { if (eNet) return null; throw e; });
+  /* --- статья по нажатию — через Мак (решение 8.12.2026, docs/etimologiya.md): слово своего словаря без статьи в файле —
+     кнопка «Написать статью»; заявка уходит в таблицу etim_zayavki (EK.etimProsit), статью пишет служба Мака (tools/etim_mak.py),
+     телефон опрашивает заявку раз в 10 с, пока экран открыт. Готовая статья — в localStorage (EZK), дальше как строка файла:
+     etimSync отдаёт её, пока общий файл (со следующей выкладкой) её не включил. Ушёл с экрана — заявка помнится (EZW), опрос
+     продолжится при следующем открытии слова. Через 3 минуты без движения — «Мак сейчас не на связи». */
+  const EZK = 'ekmafisi.etim-zayavki', EZW = 'ekmafisi.etim-zhdu', EZ_MAX = 300, EZ_POZDNO = 180e3, EZ_SHAG = 10e3;
+  let eLoc = null; const eZ = new Map(), eTm = new Map();  /* eZ — ошибка/ход по лемме на этом экране, eTm — таймеры опроса */
+  const nfc = l => String(l || '').normalize('NFC');
+  const eLocAll = () => eLoc || (eLoc = EL ? readJ(EZK) || {} : {});
+  const eLocGet = l => (EL && l && eLocAll()[nfc(l)]) || null;
+  const eLocPut = (l, x) => { const a = eLocAll(); delete a[nfc(l)]; a[nfc(l)] = x; const ks = Object.keys(a); ks.slice(0, Math.max(0, ks.length - EZ_MAX)).forEach(k => delete a[k]);
+    try { localStorage.setItem(EZK, JSON.stringify(a)); } catch (e) {} };
+  const eWait = () => readJ(EZW) || {};
+  const eWaitSet = (l, t) => { const w = eWait(); if (t) w[nfc(l)] = t; else delete w[nfc(l)]; try { localStorage.setItem(EZW, JSON.stringify(w)); } catch (e) {} };
+  const PERO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20l1-4L16.5 4.5a2.1 2.1 0 0 1 3 3L8 19z"/><path d="M14 7l3 3"/></svg>';
+  const KRUG = '<svg class="ety-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9" opacity=".22"/><path d="M12 3a9 9 0 0 1 9 9"/></svg>';
+  const eZonaVid = l => {
+    const z = eZ.get(l) || {}, w = eWait()[nfc(l)];
+    if (z.err) return `<p class="ety-net">${esc(z.err)}</p>${z.again ? `<button class="ety-zakaz" data-ez="${esc(l)}">${PERO}<span>Попробовать ещё раз</span></button>` : ''}`;
+    if (w) {
+      if (!eTm.has(l)) setTimeout(() => ePoll(l, true), 60);  /* слово открыли снова, заявка уже ушла — спросить сразу */
+      return `<p class="ety-net ety-wait">${KRUG}<span>${Date.now() - w > EZ_POZDNO ? 'Мак сейчас не на связи — статья появится, когда он проснётся.' : 'Готовлю статью…'}</span></p>`;
+    }
+    if (!window.EK || !EK.uid) return '<p class="ety-net">Статьи пока нет. Заказать её можно после входа в приложение.</p>';
+    if (EK.guest) return '<p class="ety-net">Статьи пока нет. Заказывать статьи могут только те, кто в списке допуска.</p>';
+    return `<p class="ety-net">Статьи пока нет.</p><button class="ety-zakaz" data-ez="${esc(l)}">${PERO}<span>Написать статью (1–2 мин)</span></button>`;
+  };
+  const eZonaDraw = l => document.querySelectorAll('.ety-zayavka').forEach(z => { if (z.dataset.l === l) z.innerHTML = eZonaVid(l); });
+  const eZonaZhiva = l => [...document.querySelectorAll('.ety-zayavka')].some(z => z.dataset.l === l && z.isConnected);
+  const eZona = l => `<div class="ety-zayavka" data-l="${esc(l)}">${eZonaVid(l)}</div>`;
+  function eStop(l) { clearInterval(eTm.get(l)); eTm.delete(l); }
+  function eOtvet(l, r) {  /* ответ сервера по заявке: готова / не вышла / ещё пишется */
+    if (r && r.status === 'gotovo' && r.statya) {
+      eStop(l); eWaitSet(l, 0); eZ.delete(l); eLocPut(l, r.statya);
+      window.dispatchEvent(new CustomEvent('etim-statya', { detail: { lemma: l } }));
+    } else if (r && r.status === 'ne_vyshlo') {
+      eStop(l); eWaitSet(l, 0); eZ.set(l, { err: 'Статью написать не вышло. Попробуйте ещё раз через час.' }); eZonaDraw(l);
+    } else if (!r) {  /* заявки нет (стёрта) — снова кнопка */
+      eStop(l); eWaitSet(l, 0); eZ.delete(l); eZonaDraw(l);
+    } else eZonaDraw(l);
+  }
+  function ePoll(l, srazu) {
+    const tik = async () => {
+      if (!eZonaZhiva(l)) return eStop(l);  /* экран закрыт — опрос стоит, заявка помнится */
+      try { eOtvet(l, await EK.etimOpros(l)); } catch (e) { eZonaDraw(l); }  /* связи нет — ждём дальше */
+    };
+    if (!eTm.get(l)) eTm.set(l, setInterval(tik, EZ_SHAG));
+    if (srazu) tik();
+  }
+  async function eZakaz(l) {
+    if (eWait()[nfc(l)]) return;
+    eTm.set(l, 0);  /* метка «заявка уходит»: пока ответа нет, опрос не начинать (заявки на сервере ещё нет) */
+    eZ.delete(l); eWaitSet(l, Date.now()); eZonaDraw(l);
+    try {
+      const r = await EK.etimProsit(l);
+      if (r && (r.status === 'gotovo' || r.status === 'ne_vyshlo')) eOtvet(l, r); else ePoll(l);
+    } catch (e) {
+      const m = String((e && (e.message || e.details)) || e);
+      eStop(l); eWaitSet(l, 0);
+      eZ.set(l, /потолок/.test(m) ? { err: 'На сегодня заявок больше нет — завтра можно снова.' }
+        : /только своим|нужен вход/.test(m) ? { err: 'Статьи заказывают только те, кто в списке допуска.' }
+        : { err: /нет связи/.test(m) ? 'Нет связи — попробуйте, когда она появится.' : 'Заявка не ушла. Попробуйте ещё раз.', again: true });
+      eZonaDraw(l);
+    }
+  }
+  if (EL && !window.ekEz) {  /* один слушатель на страницу */
+    window.ekEz = true;
+    document.addEventListener('click', e => { const b = e.target.closest('[data-ez]'); if (b) { e.preventDefault(); eZakaz(b.dataset.ez); } });
+  }
+
   /* слово из статьи → лемма, у которой есть своя статья: точно, иначе без ударений («στολ(ίζω)» → στολίζω) */
   const eSsylka = w => { if (!E) return null; const k = eLemma(w); return k || E.bx.get(gr(w)) || null; };
 
@@ -291,6 +361,14 @@ const sozdat = LANG => {
      другая версия — плашка с полосой слева, зацепка — на --accent-soft. Пустой блок не выводится.
      Греческое слово, у которого есть своя статья, — ссылка data-ety (хозяин открывает её статью). */
   const ECONF = { 'высокая': 'hi', 'средняя': 'mid', 'спорно': 'lo' };
+  /* достоверность — значком в строке слова (8.12.2026, Ваше слово: отдельной строкой пилюля разбивала статью): три столбика,
+     закрашено по степени — высокая 3 зелёным, средняя 2 жёлтым, спорно 1 красным; подпись — при наведении и долгим нажатием */
+  const confHtml = d => {
+    if (!d) return '';
+    const k = ECONF[d] || 'mid', n = { hi: 3, mid: 2, lo: 1 }[k], t = `Достоверность: ${d}`;
+    const bar = (i, x, h) => `<rect x="${x}" y="${20 - h}" width="4.5" height="${h}" rx="1.4"${i < n ? '' : ' class="off"'}/>`;
+    return `<span class="ety-conf ${k}" role="img" aria-label="${esc(t)}" title="${esc(t)}" data-tip="${esc(t)}"><svg viewBox="0 0 24 24" aria-hidden="true">${bar(0, 3, 7)}${bar(1, 9.75, 12)}${bar(2, 16.5, 17)}</svg></span>`;
+  };
   const GRWS = /[\u0370-\u03ff\u1f00-\u1fff]+(?:\([\u0370-\u03ff\u1f00-\u1fff]+\)[\u0370-\u03ff\u1f00-\u1fff]*)?/g;  /* и «στολ(ίζω)» — одним словом */
   /* слово статьи → лемма своего словаря (Ваше слово 8.12.2026): заголовок или форма, как у слова примера (slovoLemma);
      древнее слово (с придыханием, ἀ-ῼ) — только когда оно же заголовок без знаков: ἄγγελος → άγγελος, а ἔστειλα — не к στέλνω */
@@ -344,12 +422,11 @@ const sozdat = LANG => {
     if (!m) return `<li>${/^ru\.wiktionary/.test(s) ? 'ru.wiktionary — русские статьи, где упомянуто слово' : esc(s)}</li>`;
     return `<li><a href="https://${m[1]}.wiktionary.org/wiki/${encodeURIComponent(m[2])}" target="_blank" rel="noopener">${esc(s)}</a></li>`;
   }
-  function etimHtml(l, e, slovo) {  /* slovo — заголовок, когда статьи нет (слово с артиклем из словаря) */
-    if (!e) return `<article class="ety"><header class="ety-shapka"><h2 lang="el">${esc(slovo || l)}</h2></header><p class="ety-net">Статьи пока нет.</p></article>`;
+  function etimHtml(l, e, slovo, zakaz) {  /* slovo — заголовок, когда статьи нет (слово с артиклем из словаря); zakaz — слово своего словаря: можно заказать статью */
+    if (!e) return `<article class="ety"><header class="ety-shapka"><h2 lang="el">${esc(slovo || l)}</h2></header>${zakaz && EL ? eZona(l) : '<p class="ety-net">Статьи пока нет.</p>'}</article>`;
     const sec = (t, body) => body ? `<section><h3>${t}</h3>${body}</section>` : '';
-    return `<article class="ety"><header class="ety-shapka"><div class="ety-h"><h2 lang="el">${esc(e.s || l)}</h2>${kopBtn(l)}</div>
-        ${e.z ? `<p class="ety-znach">${e.p ? `<span class="ety-pos">${esc(e.p)}</span> ` : ''}${esc(e.z)}</p>` : ''}
-        ${e.d ? `<span class="ety-conf ${ECONF[e.d] || 'mid'}">достоверность: ${esc(e.d)}</span>` : ''}</header>
+    return `<article class="ety"><header class="ety-shapka"><div class="ety-h"><h2 lang="el">${esc(e.s || l)}</h2>${confHtml(e.d)}${kopBtn(l)}</div>
+        ${e.z ? `<p class="ety-znach">${e.p ? `<span class="ety-pos">${esc(e.p)}</span> ` : ''}${esc(e.z)}</p>` : ''}</header>
       ${e.r ? `<p class="ety-razbor">${eSlova(e.r, l, e.k)}</p>` : ''}
       ${e.a ? `<p class="ety-alt">${eSlova(e.a, l, e.k)}</p>` : ''}
       ${sec('Семья в греческом', e.f && `<ul class="ety-fam">${e.f.map(([w, ru]) => `<li>${eSlova(w, l, e.k)}${ru ? ' — ' + esc(ru) : ''}</li>`).join('')}</ul>`)}
@@ -714,7 +791,9 @@ const sozdat = LANG => {
 .ety h2 { font: 600 var(--t-3xl)/1.15 var(--f-el); margin: 0; letter-spacing: 0; text-transform: none; color: var(--ink); }
 .ety-pos { color: var(--muted); font-size: .9em; margin-right: 4px; }
 .ety h3 { font: 700 var(--t-xs)/1.3 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
-.ety-conf { justify-self: start; font-size: var(--t-xs); padding: 1px 8px; border-radius: var(--r-full); border: 1px solid currentColor; }
+.ety-conf { flex: none; width: 1.15em; height: 1.15em; display: inline-grid; place-items: center; border-radius: .26em; background: color-mix(in srgb, currentColor 14%, transparent); cursor: default; -webkit-touch-callout: none; user-select: none; }
+.ety-conf svg { width: 64%; height: 64%; fill: currentColor; }
+.ety-conf svg .off { opacity: .28; }
 .ety-conf.hi { color: var(--g); } .ety-conf.mid { color: var(--y); } .ety-conf.lo { color: var(--r); }
 .ety-razbor { font-size: var(--t-l); line-height: 1.55; }
 .ety-alt { font-size: .95em; background: var(--paper); border-left: 3px solid var(--line); padding: 6px 10px; border-radius: 0 8px 8px 0; }
@@ -725,6 +804,12 @@ const sozdat = LANG => {
 .ety-ist { font-size: .88em; color: var(--muted); } .ety-ist summary { cursor: pointer; }
 .ety-ist ol { margin: 6px 0 0; padding-left: 1.4em; overflow-wrap: anywhere; } .ety-ist p { margin-top: 6px; } .ety a { color: var(--accent); }
 .ety-net { color: var(--muted); }
+.ety-zakaz { display: inline-flex; align-items: center; gap: 8px; margin-top: 10px; padding: 10px 16px; border: 1px solid var(--accent); background: var(--accent-soft); color: var(--accent); border-radius: var(--r-m); font: 600 var(--t-s)/1.2 var(--f-ui); cursor: pointer; }
+.ety-zakaz svg { width: 18px; height: 18px; flex: none; }
+.ety-wait { display: flex; align-items: center; gap: 10px; }
+.ety-spin { width: 20px; height: 20px; flex: none; color: var(--accent); animation: ety-vr 1.1s linear infinite; }
+@keyframes ety-vr { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ety-spin { animation: none; } }
 .ety [lang="el"], .ety-w { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .ety-razbor [lang="el"], .ety-alt [lang="el"], .ety-hook [lang="el"], .ety p [lang="el"], .ety li [lang="el"], .ety-w { font-family: var(--f-el); }
 .ety-w { color: var(--accent); cursor: pointer; border-radius: 3px; -webkit-tap-highlight-color: transparent; }
@@ -784,6 +869,10 @@ const sozdat = LANG => {
   const KOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
   const KOP_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>';
   const kopBtn = (t, kl) => `<button class="${kl || 'slv-kop'}" data-kop="${esc(t)}" aria-label="Копировать ${esc(t)}" data-tip="Копировать">${KOP}</button>`;
+  /* 🔊 у строки форм глагола (8.12.2026, Ваше слово «везде»): go · went · gone, ερχόμουν · ήρθα · θα έρθω — читаются через запятую
+     тем же голосом, что слово (по запросу, кэш, иначе голос телефона). kl — вид кнопки: в статье — как у примера, в карточке — gl-say */
+  const fsay = (forms, kl) => { const t = forms.map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(x => x && x !== '—').join(', ');
+    return t ? `<button class="${kl || 'slv-exsay'} fsay" data-fsay="${esc(t)}" data-lang="${LANG}" aria-label="Произнести формы" data-tip="Произнести формы">${SPK}</button>` : ''; };
   if (!window.ekKop) {  /* один слушатель на страницу (модуль создаётся на каждый язык) */
     window.ekKop = true;
     const vBufer = t => navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(t) : new Promise((ok, no) => {
@@ -893,7 +982,7 @@ const sozdat = LANG => {
   function kratkoHtml(t) {
     if (!t) return '';
     const f = formy4(t);
-    if (f) return `<p class="kr4" lang="el">${f.filter(Boolean).map(x => esc(x[0]).replace(/ /g, '\u00a0')).join(' · ')}</p>`;
+    if (f) return `<p class="kr4" lang="el">${f.filter(Boolean).map(x => esc(x[0]).replace(/ /g, '\u00a0')).join(' · ')}${fsay(f.filter(Boolean).map(x => x[0]), 'gl-say')}</p>`;
     const bl = t.filter(b => b[3].some(r => r[0] === 'Ονομ.')).slice(0, 2);
     if (!bl.length) return '';
     const one = c => esc((c.find(x => !x.startsWith('~')) || c[0] || '—').replace(/^~/, ''));
@@ -946,8 +1035,8 @@ const sozdat = LANG => {
   function notaHtml(s, t, nr) {
     const f = formyT(s, t), n = nr.verh && f ? bezForm(nr.verh, f) : nr.verh;
     /* английский неправильный глагол — три формы той же плашкой, все три (go · went · gone): так их и учат */
-    if (s.f3) return (n ? `<p class="slv-note">${esc(n)}</p>` : '') + `<p class="slv-note slv-f4" lang="${LANG}">${s.f3.map(esc).join(' · ')}</p>`;
-    return (n ? `<p class="slv-note">${esc(n)}</p>` : '') + (f ?`<p class="slv-note slv-f4" lang="el">${f.slice(1).filter(Boolean).map(x => esc(x[0]).replace(/ /g, ' ')).join(' · ')}</p>` : '');
+    if (s.f3) return (n ? `<p class="slv-note">${esc(n)}</p>` : '') + `<p class="slv-note slv-f4" lang="${LANG}">${s.f3.map(esc).join(' · ')}${fsay(s.f3)}</p>`;
+    return (n ? `<p class="slv-note">${esc(n)}</p>` : '') + (f ?`<p class="slv-note slv-f4" lang="el">${f.slice(1).filter(Boolean).map(x => esc(x[0]).replace(/ /g, ' ')).join(' · ')}${fsay(f.slice(1).filter(Boolean).map(x => x[0]))}</p>` : '');
   }
   function zametkiHtml(s, t, nr) {
     const f = formyT(s, t), n = nr.ost && f ? bezForm(nr.ost, f) : nr.ost;
@@ -1117,7 +1206,30 @@ const sozdat = LANG => {
       try { localStorage.setItem(VKL, JSON.stringify(vkl() === 'i' ? 'n' : 'i')); } catch (e) {}
       kSpisku(); drawList(); naverh();
     });
-    q.addEventListener('keydown', e => { if (e.key === 'Enter' && res.length) { q.blur(); pick(row(res[0]).l); } });
+    /* Enter — первая статья; поиск, ещё ждущий паузы ввода (120 мс), — сразу: вставили и нажали Enter без паузы */
+    const enter = () => { clearTimeout(t); run(); if (res.length) { q.blur(); pick(row(res[0]).l); } };
+    q.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); enter(); } });
+    /* вставка без фокуса в поле (8.12.2026, Ваше слово): ⌘V / Ctrl+V где угодно на странице словаря — буфер в строку поиска новым
+       запросом; Enter вне поля (не на кнопке и не на ссылке) — поиск и первая статья. Окно поверх открыто — слушает только словарь в нём */
+    const mojno = () => {
+      const a = document.activeElement;
+      if (a && a.matches('input, textarea, select, [contenteditable="true"]')) return false;
+      if (root.offsetParent === null) return false;  /* этот словарь не на виду */
+      return !!root.closest('.sheet') || !document.querySelector('.sheet:not(.hidden)');
+    };
+    document.addEventListener('paste', e => {
+      if (e.defaultPrevented || !mojno()) return;
+      const v = ((e.clipboardData && e.clipboardData.getData('text')) || '').split(/\r?\n/).map(x => x.trim()).find(Boolean);
+      if (!v) return;
+      e.preventDefault();
+      q.value = v.slice(0, 200); q.focus({ preventScroll: true });
+      q.dispatchEvent(new Event('input'));
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key !== 'Enter' || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || !mojno() || !q.value.trim()) return;
+      if (document.activeElement && document.activeElement.closest('button, a, summary')) return;  /* Enter на кнопке — её нажатие */
+      e.preventDefault(); enter();
+    });
     /* клавиатура компьютера (две панели): ↓ из поля — в список, ↑↓ по списку, Enter — статья, Esc — в поле; буква где угодно — в поиск */
     const knopki = () => [...list.querySelectorAll('button[data-l]')];
     q.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && dva()) { const b = knopki()[0]; if (b) { e.preventDefault(); b.focus(); } } });
@@ -1224,6 +1336,7 @@ const sozdat = LANG => {
         drawList();  /* звезда в поле поиска и список избранных (на широком он рядом) */
         return;
       }
+      if (e.target.closest('[data-fsay]')) return;  /* 🔊 форм — общий слушатель ниже */
       const b = e.target.closest('.slv-say');
       if (b) { play(sayText(s.s), s.a && D.zvuk ? D.zvuk + s.a + '.mp4' : null, b); return; }
       const xs = e.target.closest('.slv-exstar');
@@ -1240,6 +1353,9 @@ const sozdat = LANG => {
       if (x) { const ex = s.z[+x.dataset.z].ex[+x.dataset.x]; play(sayText(ex.el), ex.a && D.zvukP ? D.zvukP + ex.a + '.mp4' : null, x); }
     });
 
+    /* заказанная статья пришла (eOtvet): открыта она — перерисовать */
+    window.addEventListener('etim-statya', e => { if (mode === 'etym' && curS && cur === e.detail.lemma) article(cur, 'etym', curS); });
+
     function article(l, m, s) {
       curS = s;
       art.classList.remove('slv-2');
@@ -1247,7 +1363,7 @@ const sozdat = LANG => {
       if (m === 'etym') {  /* статья о происхождении — отдельным экраном той же статьи: «←» — к статье словаря */
         mode = 'etym';
         const top = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`;
-        const draw = e => { art.innerHTML = top + etimHtml(l, e, s.s); };
+        const draw = e => { art.innerHTML = top + etimHtml(l, e, s.s, true); };
         const e0 = etimSync(l);
         if (e0 !== undefined) draw(e0);
         else {
@@ -1410,10 +1526,15 @@ const sozdat = LANG => {
     etimLoad, etim, etimSync, etimHtml, etimRow, etimZapis, etimIstoriya, etimProverit: () => etimCheck(true),
     kratko: EL ? kratko : () => Promise.resolve(''), kratkoHtml: EL ? kratkoHtml : () => '',
     /* сказать слово (карточка слова Экмафиси): артикль на выбор — один, как в статье; Azure по запросу (кэш) или голос телефона */
-    skazat: (text, btn) => play(sayText(text), null, btn), SPK, kopBtn,
+    skazat: (text, btn) => play(sayText(text), null, btn), SPK, kopBtn, fsay,
     /* звук фразы тем же голосом и кэшем, без проигрывания — «Собери» по-английски играет сам, со своей скоростью (28.11.2026) */
     zvuk: text => azureBlob(sayText(text), null) };
 };
 const yazyk = l => VSE[l] || (VSE[l] = sozdat(l));
 window.Slovar = Object.assign(yazyk('el'), { yazyk });
+/* 🔊 у строки форм (fsay) — один слушатель на страницу: в статье, карточке слова, окне «Слово», подсказке «На слух» */
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-fsay]'); if (!b) return;
+  e.stopPropagation(); yazyk(b.dataset.lang || 'el').skazat(b.dataset.fsay, b);
+});
 })();
