@@ -718,7 +718,7 @@ function wordsHtml(p) {  /* слова из words — в настоящем те
   p.words.forEach((w, k) => {
     const pos = TX(p).indexOf(w.t, at);
     if (pos < 0) return;
-    h += esc(TX(p).slice(at, pos)) + (w.l ? `<span class="w" data-k="${k}" data-l="${esc(w.l)}">${esc(w.t)}</span>` : esc(w.t));
+    h += esc(TX(p).slice(at, pos)) + (w.l ? `<span class="w" data-p="${esc(p.id)}" data-k="${k}" data-l="${esc(w.l)}">${esc(w.t)}</span>` : esc(w.t));
     at = pos + w.t.length;
   });
   return h + esc(TX(p).slice(at));
@@ -793,7 +793,7 @@ let sheetNow = null;
 /* на широком экране (от 720 px) статья открывается здесь же, под фразой — в месте карточки слова; на узком — окном поверх */
 const WIDE = matchMedia('(min-width: 720px)');
 function inlineBox(src) {
-  if (!WIDE.matches || !src || src.closest('.sheet')) return null;
+  if (!WIDE.matches || !src || src.closest('.sheet, .wpop')) return null;  /* из всплывающей карточки (wPop) — окном поверх */
   const l = src.closest('.line'); if (l && l.querySelector('.gloss')) return l.querySelector('.gloss');
   return src.closest('.gloss') || (src.closest('#sText') ? $('sGloss') : null);
 }
@@ -869,9 +869,12 @@ function renderEtym(l, inl) {
   const [box, top] = boxOf(inl, 'Происхождение'), q = id => box.querySelector('#' + id);
   etymCur = l;
   if (M && M.lang !== 'el') { box.innerHTML = top + `<div class="e-head"><span class="lem">${esc(l)}</span></div><p class="muted">Статей о происхождении для этого языка пока нет.</p>`; return; }
+  /* заказанная статья пришла (app/slovar.js, «статья по нажатию — через Мак»): открыта она — перерисовать; экран ушёл — слушатель снять */
+  const onNew = ev => { if (!box.isConnected || etymCur !== l) return removeEventListener('etim-statya', onNew); if (ev.detail.lemma === l) draw(Slovar.etimSync(l)); };
+  addEventListener('etim-statya', onNew);
   const draw = e => {
     if (etymCur !== l) return;
-    box.innerHTML = top + Slovar.etimHtml(l, e) + (e ? `<div class="e-sec"><button class="link" id="eFlag" style="justify-self:start">Неверно?</button>
+    box.innerHTML = top + Slovar.etimHtml(l, e, undefined, Slovar.est(l) === true) + (e ? `<div class="e-sec"><button class="link" id="eFlag" style="justify-self:start">Неверно?</button>
       <div id="eFlagBox" class="hidden" style="display:grid;gap:8px"><textarea id="eFlagText" placeholder="Что не так — коротко"></textarea><button class="btn" id="eFlagSave">Сохранить</button></div></div>` : '');
     if (!e) return;
     const flags = read(FKEY) || {};
@@ -946,6 +949,51 @@ document.addEventListener('pointerup', lpCancel);
 document.addEventListener('pointercancel', lpCancel);
 document.addEventListener('click', e => { if (lp && lp.fired) { e.stopPropagation(); e.preventDefault(); lp = null; } }, true);
 document.addEventListener('contextmenu', e => { if (e.target.closest('.w, .ety-w')) e.preventDefault(); });
+
+/* слово фразы с мышью (8.12.2026, Ваше слово: «при наводе мышкой — основное из статьи, по клику — в словарь, оттуда назад»;
+   «во всех режимах, где уместно» — «Повторение», «Обратный перевод», «Проверка»): наведение — карточка слова всплывающей
+   у слова (перевод, формы, происхождение), нажатие — статья «Словаря» окном поверх; «назад» в нём — на тот же экран, ничего
+   не перерисовано. Без мыши (телефон) — как было: нажатие — карточка под фразой; долгое нажатие — происхождение, везде */
+const HOVER = matchMedia('(hover: hover) and (pointer: fine)');
+let wpT = 0, wpW = null;
+const wpLater = (fn, ms) => { clearTimeout(wpT); wpT = setTimeout(fn, ms); };
+const wordOf = w => { const p = P && P.find(x => x.id === w.dataset.p); return p && p.words[+w.dataset.k] ? p : null; };
+const popWord = t => { const w = t.closest && t.closest('.w'); return w && w.dataset.p && !w.closest('.slv, .sheet, .wpop') ? w : null; };
+function wPopHide() {
+  clearTimeout(wpT); if (!wpW) return;
+  wpW = null; $('wPop').classList.add('hidden');
+  document.querySelectorAll('.w.sel').forEach(x => x.classList.remove('sel'));
+}
+function wPopShow(w) {
+  const p = w.isConnected && wordOf(w); if (!p) return;
+  const k = +w.dataset.k, pop = $('wPop');
+  wpW = w; pop.innerHTML = glossHtml(p.words[k], p, k); pop.classList.remove('hidden'); pop.scrollTop = 0;
+  pickWord(w.closest('main') || document, w, p);
+  const r = w.getBoundingClientRect(), W = pop.offsetWidth, H = pop.offsetHeight;
+  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - W - 8)) + 'px';
+  pop.style.top = (r.bottom + 6 + H > innerHeight - 8 && r.top - 6 - H > 8 ? r.top - 6 - H : r.bottom + 6) + 'px';
+}
+function wDict(l) {  /* статья словаря окном поверх: экран под ним остаётся как был */
+  const lang = (M && M.lang) || 'el';
+  if (SLV_YAZ.includes(lang)) push(curHash(), { k: 'slv', l, m: null, lang }); else push(curHash(), { k: 'senses', l });
+  openSheet(history.state.sheet);
+}
+document.addEventListener('mouseover', e => {
+  if (!HOVER.matches) return;
+  if (e.target.closest('#wPop')) return clearTimeout(wpT);
+  const w = popWord(e.target);
+  if (!w) { if (wpW) wpLater(wPopHide, 250); return; }
+  if (w === wpW) return clearTimeout(wpT);
+  wpLater(() => wPopShow(w), wpW ? 0 : 200);  /* первая карточка — с короткой задержкой: не мелькает у проходящей мыши */
+});
+document.addEventListener('click', e => {  /* до обработчиков режимов: с мышью нажатие на слово — словарь, не карточка */
+  if (!HOVER.matches || e.defaultPrevented) return;
+  const w = popWord(e.target); if (!w) return;
+  e.stopPropagation(); wPopHide(); wDict(w.dataset.l);
+}, true);
+$('wPop').addEventListener('click', e => { if (e.target.closest('[data-slv], [data-senses], [data-etym], [data-ety]')) wPopHide(); });
+addEventListener('scroll', () => wpW && wPopHide(), { passive: true });
+addEventListener('popstate', wPopHide);
 
 /* --- скорость: лесенка 0,8 · 1 · 1,5 · 2; «<» и «>» — ступенью ниже и выше; текущая — внутри кнопки звука (и в списке фраз между стрелками) --- */
 const CHEV = d => `<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
@@ -1143,7 +1191,7 @@ function origTap(d, p) {
     const pr = d.pu ? esc(d.pu[k].pre) : '', sf = d.pu ? esc(d.pu[k].suf) : '';
     if (j < 0) return pr + h + sf;
     at = j + 1;
-    return pr + (p.words[j].l ? `<span class="w" data-k="${j}" data-l="${esc(p.words[j].l)}">${h}</span>` : h) + sf;
+    return pr + (p.words[j].l ? `<span class="w" data-p="${esc(p.id)}" data-k="${j}" data-l="${esc(p.words[j].l)}">${h}</span>` : h) + sf;
   }).join(' ');
 }
 function btRender(keep) {  /* keep — что оставить в полях при «Ещё раз»; иначе в полях остаётся написанное */
@@ -1664,7 +1712,8 @@ function checkRender() {
   if (!res) {
     $('cSlot').innerHTML = `<textarea id="cIn" lang="${esc(M.lang || 'el')}" rows="2" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${esc(p.ru)}"></textarea>`;
     if (ck.keep) $('cIn').value = ck.keep;
-  } else $('cSlot').innerHTML = `<div class="cmp">${res.a ? `<span class="el you">${res.d.u}</span>` : ''}<span class="el">${res.a ? res.d.o : `<span class="miss">${esc(TX(p))}</span>`}</span><span class="grade ${res.g}">${GRADE_LBL[res.g]}</span></div>`;
+  } else $('cSlot').innerHTML = `<div class="cmp">${res.a ? `<span class="el you">${res.d.u}</span>` : ''}<span class="el">${res.a ? origTap(res.d, p) : `<span class="miss">${wordsHtml(p)}</span>`}</span><span class="grade ${res.g}">${GRADE_LBL[res.g]}</span></div>`;
+  wPopHide(); $('cGloss').classList.add('hidden');
   $('cCheck').classList.toggle('hidden', !!res);
   $('cPlayRow').classList.toggle('hidden', !res);
   $('cS3').classList.toggle('hidden', !res);
@@ -1689,6 +1738,13 @@ $('cMine').onclick = () => {
 $('cAgain').onclick = () => { stop(); ck.keep = ck.res.g === 'g' ? ck.res.a : ''; ck.res = null; checkRender(); $('cIn').focus({ preventScroll: true }); };
 $('cOn').onclick = () => { stop(); ck.k++; ck.tries = 0; ck.res = null; ck.keep = null; checkRender(); window.scrollTo(0, 0); };
 $('cPlay').onclick = () => toggle($('cPlay'), () => playBy($('cPlay'), ck.q[ck.k].i, G.rate));
+/* «Проверка»: слова верного после сверки — те же слова, что в других режимах (8.12.2026): на телефоне нажатие — карточка
+   под фразой, слово в её заголовке — «Словарь»; с мышью — общая подсказка ниже (wPop) */
+$('cSlot').addEventListener('click', e => {
+  const w = e.target.closest('.el:not(.you) .w'); if (!w || HOVER.matches) return;
+  const p = P[ck.q[ck.k].i], k = +w.dataset.k, g = $('cGloss');
+  g.innerHTML = glossHtml(p.words[k], p, k); g.classList.remove('hidden'); pickWord($('cSlot'), w, p);
+});
 
 /* --- «Словарь»: весь свой словарь, общий модуль с приложением «Словарь» (app/slovar.js); #slovar — поиск, #slovar/<лемма> — статья --- */
 /* у каждого языка — свой словарь (Slovar.yazyk, 27.11.2026) в своём ящике внутри #slvBox: виден словарь языка полки,

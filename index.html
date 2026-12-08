@@ -343,6 +343,8 @@ textarea { width: 100%; min-height: 64px; font: var(--t-l)/1.4 var(--f-el); bord
 .w { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; border-radius: 3px; }
 .w.hold { background: var(--accent-soft); }
 .w.sel { background: var(--accent-soft); box-shadow: inset 0 -2px var(--accent); }  /* слово, чья карточка открыта */
+/* карточка слова по наведению мыши (8.12.2026): всплывает у слова, место — app.js (wPopShow) */
+.wpop { position: fixed; z-index: 7; width: min(360px, calc(100vw - 16px)); max-height: min(60vh, 480px); overflow: auto; background: var(--card); border: 1px solid var(--line); box-shadow: 0 6px 24px rgba(0,0,0,.16); }
 .gl-links { display: flex; gap: var(--s2); align-items: baseline; padding-top: 6px; font-size: var(--t-s); font-weight: 600; }
 .gl-line { display: flex; gap: var(--s2); align-items: baseline; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 8px 0 2px; font-size: var(--t-s); }
 .gl-line b { font-weight: 600; color: var(--accent); white-space: nowrap; }
@@ -848,7 +850,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <p class="sub" id="cSub"></p>
   <section class="card">
     <p class="small muted" id="cSrc"></p>
-    <div class="line"><span class="ru" id="cRu"></span><div class="slot" id="cSlot"></div></div>
+    <div class="line"><span class="ru" id="cRu"></span><div class="slot" id="cSlot"></div><div class="gloss hidden" id="cGloss"></div></div>
     <button class="btn primary wide" id="cCheck">Сверить</button>
     <div class="row hidden" id="cS3"><button class="btn" id="cAgain" style="flex:1">Ещё раз</button><button class="btn primary" id="cOn" style="flex:1">Дальше</button></div>
     <button class="link hidden" id="cMine">Моё верно</button>
@@ -919,6 +921,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   </div></nav>
 </main>
 
+<div class="gloss wpop hidden" id="wPop"></div>
 <section id="etym" class="sheet hidden" role="dialog" aria-label="Происхождение слова">
   <div>
     <div class="bar"><span class="ttl" id="eTtl">Происхождение</span>
