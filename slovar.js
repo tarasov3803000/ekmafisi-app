@@ -710,7 +710,8 @@ const sozdat = LANG => {
 .slv-head button { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 /* название блока: греческое и русское одним кеглем, разным начертанием (27.11.2026; было — русское мелкое, «тулилось» к греческому);
    у глагола русское — только на широком (на телефоне не влезало, 25.11.2026); не влезает в строку — переносится целиком */
-.slv-tbs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); container-type: inline-size; }
+/* auto-fit, не auto-fill: пустые столбцы схлопываются — одна таблица (склонение) во всю ширину, формы в строку (Ваше слово 09.12.2026) */
+.slv-tbs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); container-type: inline-size; }
 .slv-tbs h2.slv-voice { grid-column: 1 / -1; margin: 8px 0 -4px; }
 .slv-tb { border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; overflow-x: auto; }
 .slv-tb h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6em; font: 700 var(--t-m)/1.3 var(--f-el); }
