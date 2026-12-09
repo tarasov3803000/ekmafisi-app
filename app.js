@@ -831,7 +831,7 @@ function openSheet(sh) {
   sheetNow = sh; $('etym').scrollTop = 0;
   const slv = sh.k === 'slv';
   $('eBody').classList.toggle('hidden', slv); $('eSlv').classList.toggle('hidden', !slv); $('eHist').classList.toggle('hidden', slv);
-  $('etym').classList.toggle('slv', slv);  /* статья словаря — без шапки «Словарь» (Ваше слово 09.12.2026) */
+  $('etym').classList.toggle('e-slv', slv);  /* статья словаря — без шапки «Словарь» (Ваше слово 09.12.2026); не «slv»: так зовётся сетка словаря (slovar.js), окно сжималось и вставало посередине */
   if (slv) slvE(sh.lang).show(sh.l, sh.m);
   else sh.k === 'hist' ? renderHist() : sh.k === 'senses' ? renderSenses(sh.l) : sh.k === 'word' ? renderWord(sh.l) : renderEtym(sh.l);
   $('etym').classList.remove('hidden'); document.body.style.overflow = 'hidden';
