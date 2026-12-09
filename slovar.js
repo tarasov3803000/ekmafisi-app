@@ -429,6 +429,7 @@ const sozdat = LANG => {
         ${e.z ? `<p class="ety-znach">${e.p ? `<span class="ety-pos">${esc(e.p)}</span> ` : ''}${esc(e.z)}</p>` : ''}</header>
       ${e.r ? `<p class="ety-razbor">${eSlova(e.r, l, e.k)}</p>` : ''}
       ${e.a ? `<p class="ety-alt">${eSlova(e.a, l, e.k)}</p>` : ''}
+      ${sec('Как пишется [и] и [о]', e.o && `<ul class="ety-pis">${e.o.map(([ch, vid, po]) => `<li><b>${eSlova(ch, l, e.k)}</b>${vid ? ` <span class="ety-lng">${esc(vid)}</span>` : ''}${po ? ' — ' + eSlova(po, l, e.k) : ''}</li>`).join('')}</ul>`)}
       ${sec('Семья в греческом', e.f && `<ul class="ety-fam">${e.f.map(([w, ru]) => `<li>${eSlova(w, l, e.k)}${ru ? ' — ' + esc(ru) : ''}</li>`).join('')}</ul>`)}
       ${sec('В русском, английском, латыни', e.v && `<ul class="ety-fam">${e.v.map(([w, lg, n]) => `<li><b>${esc(w)}</b> <span class="ety-lng">${esc([lg, n].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>`)}
       ${sec('В церковном языке', e.c && `<p>${eSlova(e.c, l, e.k)}</p>`)}
@@ -800,6 +801,7 @@ const sozdat = LANG => {
 .ety-fam { padding-left: 1.1em; columns: 2; column-gap: 24px; } .ety-fam li { break-inside: avoid; }
 @media (max-width: 520px) { .ety-fam { columns: 1; } }
 .ety-lng { color: var(--muted); font-size: .88em; }
+.ety-pis { padding-left: 1.1em; } .ety-pis li + li { margin-top: 4px; }
 .ety-hook { background: var(--accent-soft); border-radius: var(--r-m); padding: 10px 12px; }
 .ety-ist { font-size: .88em; color: var(--muted); } .ety-ist summary { cursor: pointer; }
 .ety-ist ol { margin: 6px 0 0; padding-left: 1.4em; overflow-wrap: anywhere; } .ety-ist p { margin-top: 6px; } .ety a { color: var(--accent); }
