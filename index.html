@@ -191,6 +191,11 @@ table.kr th span { color: var(--accent); }
 .steps .ex { grid-column: 2 / 4; font-family: var(--f-el); color: var(--muted); font-size: var(--t-s); }
 .steps .n { font-size: var(--t-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .blocks { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); font: var(--t-l)/1.4 var(--f-el); color: var(--muted); }
+/* уровень фразы (9.12.2026): слово вне списка человека — с переводом и видно всегда, даже без опоры */
+.blocks .nw { color: var(--ink); }
+.blocks .nw i { font: var(--t-s) var(--f-ui); font-style: normal; color: var(--muted); margin-left: .35em; }
+.sb-lv { border-top: 0; min-height: 0; padding: 0 0 var(--s2); }
+.sb-lv > span { display: grid; } .sb-lv small { font-size: var(--t-xs); }
 .und { text-decoration: underline wavy var(--r); text-underline-offset: 4px; }
 .sbhint { display: grid; gap: var(--s1); font-size: var(--t-s); }
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
@@ -891,6 +896,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <main id="soberi" class="hidden">
   <div class="bar"><button class="back" data-back="" aria-label="Назад на полку"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Собери</button></div>
   <p class="sub">Соберите фразу из знакомых слов — окончания, артикль и порядок слов строите сами</p>
+  <div class="srow sb-lv"><span>Уровень фразы<small class="muted" id="sbLvTxt"></small></span><div class="seg" id="sbLevel" role="group" aria-label="Уровень фразы"></div></div>
   <div class="steps" id="sbSteps"></div>
   <p class="small muted" id="sbStock"></p>
 </main>

@@ -119,7 +119,7 @@
   /* «Собери»: цепочки человека (таблица soberi_chains) и функция soberi — пополнить запас, «Моё тоже верно?» */
   EK.chains = async () => {
     if (DEV || EK.guest || !navigator.onLine) return null;
-    const { data, error } = await sb.from('soberi_chains').select('id,lang,step,chain,state,created_at').eq('state', 'ready').order('created_at').limit(200);
+    const { data, error } = await sb.from('soberi_chains').select('id,lang,step,level,chain,state,created_at').eq('state', 'ready').order('created_at').limit(200);
     if (error) throw error;
     return data;
   };

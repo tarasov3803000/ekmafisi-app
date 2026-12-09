@@ -1937,7 +1937,7 @@ function renderStat() {
   const fr = n => `${nf(n)} ${plural(n, 'фраза', 'фразы', 'фраз')}`, due = dueList(lang).length;
   const R = [
     ['skor', 'Повторение', `пройдено ${fr(cnt.povt.size)}`], ['bt', 'Обратный перевод', `проверено ${fr(cnt.bt.size)}`],
-    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', `ступень ${sbStep(lang)}`],
+    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', `ступень ${sbStep(lang)} · ${sbLevel(lang)}`],
     ['nasluh', 'На слух', ''], ['ves', 'Весь текст', ''], ['home', 'Список фраз', '']
   ].filter(r => (per[r[0]] || 0) >= 30);
   $('stRezh').classList.toggle('hidden', !R.length);
@@ -1967,7 +1967,10 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-word
    Оценка: верно с первой попытки — «знаю»; со второй, после подсказки, — «с трудом»; иначе — «не знаю» (шаг повторяется в конце цепочки).
    Строка progress: text_id «soberi», phrase_id «цепочка:шаг»; отметка в log с режимом soberi. Настройки — ключ soberi.
    Языки (28.11.2026): греческий и английский — своя лестница (docs/grammatika.md), свой первый пакет (<язык>/soberi-start.json),
-   своя выбранная ступень (SB.step — греческий, SB.steps[язык] — прочие); цепочки и отметки — с языком. */
+   своя выбранная ступень (SB.step — греческий, SB.steps[язык] — прочие); цепочки и отметки — с языком.
+   Уровень фразы (9.12.2026, docs/soberi.md «Уровень фразы: A1 · A2 · B1»): у каждого языка свой, SB.level[язык]; по умолчанию —
+   греческий A1, английский A2. Ступень — какая грамматика, уровень — в какой фразе. Запас, «Повторить пройденную» и счётчик — по
+   уровню; цепочка без пометки уровня — уровня языка по умолчанию. Слова опоры вне списка человека (chain.gloss) — с переводом, всегда. */
 const SB_YAZ = ['el', 'en'];
 const LADDER_EL = [
   { k: 'И1', t: 'имена: именительный и винительный, ед. ч.', ex: 'ο μεγάλος σκύλος → τον μεγάλο σκύλο' },
@@ -2018,7 +2021,12 @@ const LADDERS = { el: LADDER_EL, en: LADDER_EN };
 const sbLang = () => SB_YAZ.includes(G.lang) ? G.lang : 'el';
 const ladder = (l = sbLang()) => LADDERS[l] || LADDER_EL;
 const SBKEY = 'ekmafisi.soberi', SBCKEY = 'ekmafisi.soberi.chains';
-let SB = Object.assign({ step: 'И1', steps: {}, opora: true, played: [], flags: {}, mine: {} }, read(SBKEY) || {});
+let SB = Object.assign({ step: 'И1', steps: {}, level: {}, opora: true, played: [], flags: {}, mine: {} }, read(SBKEY) || {});
+const SB_LV = ['A1', 'A2', 'B1'], SB_LV_DEF = { el: 'A1', en: 'A2' };
+const SB_LV_TXT = { A1: 'короткие фразы из Ваших слов', A2: 'длиннее, с «когда», «где», «с кем»; + 1 000 частых слов', B1: 'с придаточными; + 3 000 частых слов' };
+const sbLevel = (l = sbLang()) => { const v = (SB.level || {})[l]; return SB_LV.includes(v) ? v : SB_LV_DEF[l] || 'A1'; };
+const sbSetLevel = (v, l = sbLang()) => { (SB.level = SB.level || {})[l] = v; saveSB(); };
+const sbLv = (c, l) => c.level || SB_LV_DEF[l] || 'A1';  /* цепочка без пометки — уровня языка по умолчанию */
 /* выбранная ступень языка: греческая — прежний ключ step, прочие — steps[язык]; первый раз — первая ступень лестницы */
 const sbStep = (l = sbLang()) => { const k = l === 'el' ? SB.step : (SB.steps || {})[l]; return ladder(l).some(x => x.k === k) ? k : ladder(l)[0].k; };
 const sbSetStep = (k, l = sbLang()) => { if (l === 'el') SB.step = k; else (SB.steps = SB.steps || {})[l] = k; saveSB(); };
@@ -2028,14 +2036,15 @@ const SBSTART = {};  /* первый пакет по языку */
 let SBC = (read(SBCKEY) || []).map(r => Object.assign({ lang: 'el' }, r));  /* запас с сервера: [{ id, lang, step, chain }] */
 async function sbLoad(l = sbLang()) {
   if (!SBSTART[l]) try { SBSTART[l] = (await (await EK.content(l + '/soberi-start.json', navigator.onLine)).json()).chains; } catch (e) { SBSTART[l] = []; }
-  try { const rows = await EK.chains(); if (rows) { SBC = rows.filter(r => SB_YAZ.includes(r.lang)).map(r => ({ id: r.id, lang: r.lang, step: r.step, chain: Object.assign({}, r.chain, { id: r.id, step: r.step }) })); write(SBCKEY, SBC); } } catch (e) { console.warn('chains', e); }
+  try { const rows = await EK.chains(); if (rows) { SBC = rows.filter(r => SB_YAZ.includes(r.lang)).map(r => ({ id: r.id, lang: r.lang, step: r.step, level: r.level, chain: Object.assign({}, r.chain, { id: r.id, step: r.step, level: r.level || SB_LV_DEF[r.lang] }) })); write(SBCKEY, SBC); } } catch (e) { console.warn('chains', e); }
 }
-const sbStock = (step, l = sbLang()) => [...(SBSTART[l] || []).filter(c => c.step === step), ...SBC.filter(r => r.lang === l && r.step === step).map(r => r.chain)].filter(c => !SB.played.includes(c.id));
+const sbStock = (step, l = sbLang(), lv = sbLevel(l)) => [...(SBSTART[l] || []).filter(c => c.step === step), ...SBC.filter(r => r.lang === l && r.step === step).map(r => r.chain)]
+  .filter(c => !SB.played.includes(c.id) && sbLv(c, l) === lv);
 /* пополнить запас ступени в фоне: слова — из зелёных и жёлтых фраз текстов языка, первый шаг — фраза из текста */
 let sbAsked = {};
-function sbRefill(step, l = sbLang()) {
-  const key = l + ':' + step;
-  if (EK.DEV || !navigator.onLine || sbAsked[key] || sbStock(step, l).length >= 2) return;
+function sbRefill(step, l = sbLang(), lv = sbLevel(l)) {
+  const key = l + ':' + step + ':' + lv;
+  if (EK.DEV || !navigator.onLine || sbAsked[key] || sbStock(step, l, lv).length >= 2) return;
   sbAsked[key] = true;
   const words = {}, phrases = [];
   LIB.filter(m => m.lang === l).forEach(m => {
@@ -2046,7 +2055,7 @@ function sbRefill(step, l = sbLang()) {
       p.words.forEach(w => { if (w.l && !words[w.l]) { const L = m.lexicon[w.l] || {}; words[w.l] = { l: w.l, ru: L.ru || '', pos: L.pos || '' }; } });
     });
   });
-  EK.fn({ action: 'refill', lang: l, step, words: Object.values(words), phrases: phrases.slice(-60) })
+  EK.fn({ action: 'refill', lang: l, step, level: lv, words: Object.values(words), phrases: phrases.slice(-60) })
     .then(() => sbLoad(l)).catch(e => { console.warn('refill', e); setTimeout(() => { sbAsked[key] = false; }, 600000); });
 }
 $('sbCard').onclick = () => { push('soberi'); soberiOpen(); };
@@ -2056,9 +2065,12 @@ async function soberiOpen() {
   renderSteps(); await sbLoad(); if (shown('soberi')) renderSteps();
 }
 function renderSteps() {
-  const l = sbLang(), cur = sbStep(l), ok = !!SBSTART[l];
+  const l = sbLang(), cur = sbStep(l), ok = !!SBSTART[l], lv = sbLevel(l);
+  $('sbLevel').innerHTML = SB_LV.map(v => `<button data-lv="${v}" aria-pressed="${v === lv}">${v}</button>`).join('');
+  $('sbLvTxt').textContent = SB_LV_TXT[lv];
+  document.querySelectorAll('#sbLevel button').forEach(b => b.onclick = () => { sbSetLevel(b.dataset.lv, l); renderSteps(); });
   $('sbSteps').innerHTML = ladder(l).map(x => `<button data-step="${x.k}" aria-pressed="${x.k === cur}"><b>${x.k}</b><span>${esc(x.t)}</span><span class="n">${ok ? sbStock(x.k, l).length : ''}</span><span class="ex" lang="${l}">${esc(x.ex)}</span></button>`).join('');
-  $('sbStock').textContent = ok ? 'Число справа — сколько готовых цепочек в запасе.' : 'Загружаю цепочки…';
+  $('sbStock').textContent = ok ? `Число справа — сколько готовых цепочек уровня ${lv} в запасе.` : 'Загружаю цепочки…';
   document.querySelectorAll('#sbSteps button').forEach(b => b.onclick = () => { sbSetStep(b.dataset.step, l); push('sbgo'); sbGo(b.dataset.step); });
 }
 /* --- шаг --- */
@@ -2067,9 +2079,9 @@ const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i-
 /* пройденные цепочки — на устройстве (последние 40): сервер отдаёт только непройденные, а повторить хочется сразу
    (28.11.2026, Ваше слово: «прошли с ребёнком на 50 % — хотим тут же повторить») */
 const SBDKEY = 'ekmafisi.soberi.done';
-const sbDone = (step, l) => {
-  const own = (read(SBDKEY) || []).filter(c => c.lang === l && c.step === step).reverse(), seen = new Set(own.map(c => c.id));
-  const st = (SBSTART[l] || []).filter(c => c.step === step && SB.played.includes(c.id) && !seen.has(c.id));
+const sbDone = (step, l, lv = sbLevel(l)) => {
+  const own = (read(SBDKEY) || []).filter(c => c.lang === l && c.step === step && sbLv(c, l) === lv).reverse(), seen = new Set(own.map(c => c.id));
+  const st = (SBSTART[l] || []).filter(c => c.step === step && sbLv(c, l) === lv && SB.played.includes(c.id) && !seen.has(c.id));
   return [...own, ...st.sort((a, b) => SB.played.indexOf(b.id) - SB.played.indexOf(a.id))];
 };
 async function sbGo(step, again = null) {
@@ -2077,7 +2089,8 @@ async function sbGo(step, again = null) {
   const l = sbLang();
   if (!SBSTART[l]) await sbLoad(l);
   const chain = again || sbStock(step, l)[0];
-  $('gTtl').textContent = `Собери · ${step}`;
+  const lv = again ? sbLv(again, l) : sbLevel(l), ttl = `Собери · ${step} · ${lv}`;
+  $('gTtl').textContent = ttl;
   $('gEnd').classList.add('hidden');
   document.querySelector('#sbgo .card').classList.toggle('hidden', !chain);
   if (!chain) {
@@ -2089,12 +2102,12 @@ async function sbGo(step, again = null) {
        и следующий заход просит заново (29.11.2026: И1 по-английски висела на «минуту-другую» без конца) */
     sbRefill(step, l);
     const t0 = Date.now(), wait = () => setTimeout(async () => {
-      if (!shown('sbgo') || go !== null || $('gTtl').textContent !== `Собери · ${step}`) return;
+      if (!shown('sbgo') || go !== null || $('gTtl').textContent !== ttl) return;
       await sbLoad(l).catch(() => {});
       if (!shown('sbgo') || go !== null) return;
       if (sbStock(step, l).length) return sbGo(step);
       if (Date.now() - t0 < 300000) return wait();
-      sbAsked[l + ':' + step] = false;
+      sbAsked[l + ':' + step + ':' + lv] = false;
       $('gEndTxt').textContent = 'Пока не вышло приготовить цепочку этой ступени. Можно выбрать другую ступень или зайти сюда позже.' + (old ? ' А пока — повторить пройденную.' : '');
     }, 30000);
     wait();
@@ -2110,8 +2123,10 @@ function goRender() {
   $('gCnt').textContent = `${go.k + 1} / ${go.q.length}`;
   $('gRu').textContent = it.ru;
   if (SB.opora) go.opora.add(go.q[go.k]);  /* опору видели — шаг уже не «без опоры» */
-  $('gBlocks').innerHTML = SB.opora ? shuffle(it.blocks || []).map(b => `<span>${esc(b)}</span>`).join('') : '';
-  $('gBlocks').classList.toggle('hidden', !SB.opora);
+  /* слово вне списка человека (частотное уровня A2 / B1) — с переводом и видно всегда: упражнение тренирует формы, не вспоминание */
+  const gl = go.chain.gloss || {}, bl = (it.blocks || []).filter(b => SB.opora || gl[b]);
+  $('gBlocks').innerHTML = shuffle(bl).map(b => gl[b] ? `<span class="nw">${esc(b)}<i>${esc(gl[b])}</i></span>` : `<span>${esc(b)}</span>`).join('');
+  $('gBlocks').classList.toggle('hidden', !bl.length);
   $('gOpora').textContent = SB.opora ? 'без опоры' : 'показать опору';
   const r = go.res, final = r && (r.g === 'g' || go.tries >= 2);
   if (!r) {
@@ -2257,7 +2272,8 @@ function sbMark(k, c, a) {
   const mode = go.opora.has(k) ? 'soberi' : 'soberi-bez';
   EK.queueProgress({ lang: go.lang, text_id: 'soberi', phrase_id: pid, cut: 1, color: c, written: a || null, updated_at: at });
   EK.queueLog({ id, at, kind: 'mark', lang: go.lang, text_id: 'soberi', phrase_id: pid, mode, color: c });
-  const L = read(SBLKEY) || []; L.push({ id, l: go.lang, p: pid, c, m: mode, t: at.slice(0, 16), lem: it.blocks || [] }); write(SBLKEY, L);
+  /* слова с переводом (gloss) видны всегда — в освоенные не идут */
+  const L = read(SBLKEY) || []; L.push({ id, l: go.lang, p: pid, c, m: mode, t: at.slice(0, 16), lem: (it.blocks || []).filter(b => !(go.chain.gloss || {})[b]) }); write(SBLKEY, L);
   paintWok();
 }
 $('gAgain').onclick = () => {
@@ -2275,7 +2291,7 @@ $('gOn').onclick = () => {
 };
 function sbEnd() {
   SB.played = [...SB.played.filter(id => id !== go.chain.id), go.chain.id].slice(-500); saveSB();
-  write(SBDKEY, [...(read(SBDKEY) || []).filter(c => c.id !== go.chain.id), Object.assign({}, go.chain, { lang: go.lang, step: go.step })].slice(-40));
+  write(SBDKEY, [...(read(SBDKEY) || []).filter(c => c.id !== go.chain.id), Object.assign({}, go.chain, { lang: go.lang, step: go.step, level: sbLv(go.chain, go.lang) })].slice(-40));
   if (!String(go.chain.id).startsWith('start-')) EK.chainState(go.chain.id, 'played').catch(() => {});
   document.querySelector('#sbgo .card').classList.add('hidden');
   const c = Object.values(go.grades), n = x => c.filter(y => y === x).length;
