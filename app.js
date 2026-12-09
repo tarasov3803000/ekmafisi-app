@@ -831,13 +831,16 @@ function openSheet(sh) {
   sheetNow = sh; $('etym').scrollTop = 0;
   const slv = sh.k === 'slv';
   $('eBody').classList.toggle('hidden', slv); $('eSlv').classList.toggle('hidden', !slv); $('eHist').classList.toggle('hidden', slv);
-  if (slv) { $('eTtl').textContent = 'Словарь'; slvE(sh.lang).show(sh.l, sh.m); }
+  $('etym').classList.toggle('slv', slv);  /* статья словаря — без шапки «Словарь» (Ваше слово 09.12.2026) */
+  if (slv) slvE(sh.lang).show(sh.l, sh.m);
   else sh.k === 'hist' ? renderHist() : sh.k === 'senses' ? renderSenses(sh.l) : sh.k === 'word' ? renderWord(sh.l) : renderEtym(sh.l);
   $('etym').classList.remove('hidden'); document.body.style.overflow = 'hidden';
 }
 function closeSheet() { sheetNow = null; $('etym').classList.add('hidden'); document.body.style.overflow = ''; }
 /* от 1000 px окно поверх — панель справа (27.11.2026): нажатие на затемнённую часть слева закрывает его, как «назад» */
 $('etym').addEventListener('click', e => { if (e.target === $('etym') && e.clientX < $('etym').getBoundingClientRect().left) history.back(); });
+/* Esc — окно поверх закрывается, как «назад» (09.12.2026): на компьютере кнопки «← назад» у статьи словаря нет */
+addEventListener('keydown', e => { if (e.key === 'Escape' && sheetNow && !e.defaultPrevented) { e.preventDefault(); history.back(); } });
 $('eHist').onclick = () => { if (!sheetNow || sheetNow.k !== 'hist') { push(curHash(), { k: 'hist' }); openSheet(history.state.sheet); } };
 let etymCur = null;  /* чья статья на виду: пока грузится, могли открыть другую */
 function headHtml(l, D) {
