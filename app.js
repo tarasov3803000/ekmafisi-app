@@ -402,10 +402,13 @@ const depth = () => (history.state && history.state.d) || 0;
 const curHash = () => location.hash.slice(1);
 let lastD = 0;  /* глубина прошлой записи: «назад» по истории — переход влево */
 function push(hash, sheet) { history.pushState({ d: depth() + 1, sheet: sheet || null }, '', urlOf(hash)); lastD = depth(); navDir = 'fwd'; }
+function goTo(fallback) { history.replaceState({ d: 0, sheet: null }, '', urlOf(fallback)); navDir = 'back'; applyLoc(); }
+/* шаг истории не сдвинулся (запись потеряна при перезапуске окна, назад — тот же экран): кнопка не молчит, ведёт на fallback (09.12.2026) */
+function backOr(n, fallback) { const from = location.href, d0 = depth(); history.go(-n); setTimeout(() => { if (location.href === from && depth() === d0) goTo(fallback); }, 400); }
 function goBack(fallback) {  /* открыто ссылкой прямо сюда — шага назад в странице нет: подменяем запись на экран выше */
-  if (depth() > 0) history.back();
-  else { history.replaceState({ d: 0, sheet: null }, '', urlOf(fallback)); navDir = 'back'; applyLoc(); }
+  if (depth() > 0) backOr(1, fallback); else goTo(fallback);
 }
+function goShelf() { const n = depth(); if (n > 0) backOr(n, ''); else goTo(''); }  /* на полку: все шаги назад до неё — системное «назад» потом не вернёт в занятие */
 function parseHash(h) {
   if (['settings', 'stat', 'about', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza'].includes(h)) return { v: h };
   if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym] — статья, её таблицы или происхождение */
@@ -841,6 +844,19 @@ function closeSheet() { sheetNow = null; $('etym').classList.add('hidden'); docu
 $('etym').addEventListener('click', e => { if (e.target === $('etym') && e.clientX < $('etym').getBoundingClientRect().left) history.back(); });
 /* Esc — окно поверх закрывается, как «назад» (09.12.2026): на компьютере кнопки «← назад» у статьи словаря нет */
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheetNow && !e.defaultPrevented) { e.preventDefault(); history.back(); } });
+/* ⌘← / ⌘→ (на Windows и Linux Alt+← / Alt+→), ⌘[ / ⌘] — назад и вперёд, как в Chrome, на всех экранах (09.12.2026).
+   В поле с текстом стрелки — курсору (⌘← — в начало строки); в пустом поле — назад. В «Проверке» — сперва по пройденным фразам */
+const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+addEventListener('keydown', e => {
+  if (e.defaultPrevented || e.shiftKey || e.ctrlKey || (MAC ? (!e.metaKey || e.altKey) : (!e.altKey || e.metaKey))) return;
+  const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight', dir = e.key === 'ArrowLeft' || e.code === 'BracketLeft' ? -1 : e.key === 'ArrowRight' || e.code === 'BracketRight' ? 1 : 0;
+  if (!dir || (!MAC && !arrow)) return;
+  const f = document.activeElement;
+  if (arrow && f && (f.isContentEditable || (/^(INPUT|TEXTAREA)$/.test(f.tagName) && f.value))) return;
+  e.preventDefault();
+  if (!sheetNow && shown('check') && ckStep(dir)) return;
+  if (dir > 0) history.forward(); else if (depth() > 0 || sheetNow) history.back(); else if (curHash()) goTo('');
+});
 $('eHist').onclick = () => { if (!sheetNow || sheetNow.k !== 'hist') { push(curHash(), { k: 'hist' }); openSheet(history.state.sheet); } };
 let etymCur = null;  /* чья статья на виду: пока грузится, могли открыть другую */
 function headHtml(l, D) {
@@ -1044,7 +1060,7 @@ $('sDone').innerHTML = SVG_I('<circle cx="12" cy="12" r="9"/><path d="m8 12.5 3 
 $('sLrn').innerHTML = ICO_LRN;
 
 /* заголовок экрана занятия — кнопка «назад»: к тексту, на полку или к ступеням «Собери» (Ваш ответ 30.11.2026) */
-document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => goBack(b.dataset.back === 'text' ? (M ? M.id : '') : b.dataset.back));
+document.querySelectorAll('[data-back]').forEach(b => b.onclick = () => b.dataset.back === '' ? goShelf() : goBack(b.dataset.back === 'text' ? (M ? M.id : '') : b.dataset.back));  /* «‹ Проверка» и др. с полки — на главную (09.12.2026) */
 /* --- Повторение: один экран; ряд кнопок ✓ · < · ▶ · > · глаз; оценки нет — первая проверка письмом на следующий день --- */
 let sk = { i: 0, hide: false };
 /* следующая фраза, которую не пропускаем («выучено»); все выучены — просто следующая */
@@ -1701,7 +1717,7 @@ $('frSort').onclick = () => { try { localStorage.setItem(FRS, localStorage.getIt
 /* --- «Проверка · N»: русский → поле → «Сверить»; оценка и кнопки — как в «Обратном переводе» --- */
 let ck = { q: [], k: 0, tries: 0, res: null };
 $('chkOpen').onclick = () => { push('check'); checkOpen(); };
-function checkOpen() { show('check'); ck = { q: dueList(), k: 0, tries: 0, res: null }; checkRender(); }
+function checkOpen() { show('check'); ck = { q: dueList(), k: 0, tries: 0, res: null, was: [], max: 0 }; checkRender(); }
 function checkRender() {
   const done = ck.k >= ck.q.length;
   $('cDone').classList.toggle('hidden', !done);
@@ -1741,7 +1757,18 @@ $('cMine').onclick = () => {
   ck.res = { ...ck.res, d: diff(ck.res.a, ck.res.a, M.lang), g: 'g' }; checkRender();
 };
 $('cAgain').onclick = () => { stop(); ck.keep = ck.res.g === 'g' ? ck.res.a : ''; ck.res = null; checkRender(); $('cIn').focus({ preventScroll: true }); };
-$('cOn').onclick = () => { stop(); ck.k++; ck.tries = 0; ck.res = null; ck.keep = null; checkRender(); window.scrollTo(0, 0); };
+$('cOn').onclick = () => ckStep(1, true);
+/* к пройденной фразе и обратно (⌘← / ⌘→, 09.12.2026: «Следующая» нажата случайно): фраза — как её оставили (сверка, оценка);
+   оценка ставится по первой попытке, повторно не ставится (tries). Дальше пройденного — только «Следующая» */
+function ckStep(dir, btn) {
+  const to = ck.k + dir;
+  if (to < 0 || to > ck.q.length || (!btn && to > ck.max)) return false;
+  stop();
+  ck.was[ck.k] = { res: ck.res, tries: ck.tries, keep: ck.res ? null : ($('cIn') ? $('cIn').value : ck.keep) };
+  const w = ck.was[to] || { res: null, tries: 0, keep: null };
+  ck.k = to; ck.res = w.res; ck.tries = w.tries; ck.keep = w.keep; ck.max = Math.max(ck.max, to);
+  checkRender(); window.scrollTo(0, 0); return true;
+}
 $('cPlay').onclick = () => toggle($('cPlay'), () => playBy($('cPlay'), ck.q[ck.k].i, G.rate));
 /* «Проверка»: слова верного после сверки — те же слова, что в других режимах (8.12.2026): на телефоне нажатие — карточка
    под фразой, слово в её заголовке — «Словарь»; с мышью — общая подсказка ниже (wPop) */
@@ -2802,13 +2829,13 @@ addEventListener('scroll', () => {
   topY = y;
 }, { passive: true });
 /* домик — на полку: шаги истории назад до неё (системное «назад» потом не вернёт в занятие) */
-$('goHome').onclick = () => { const n = depth(); if (n > 0) history.go(-n); else { history.replaceState({ d: 0, sheet: null }, '', urlOf('')); navDir = 'back'; applyLoc(); } };
+$('goHome').onclick = goShelf;
 
 /* --- вход: ссылка прямо на текст или режим (#id, #id-skor) — достраиваем шаги назад: полка ← текст ← режим --- */
 if (!history.state || history.state.d === undefined) {
-  const t = parseHash(curHash());
+  const h0 = curHash(), t = parseHash(h0);
   history.replaceState({ d: 0, sheet: null }, '', urlOf(''));
-  if (t.v !== 'shelf') push(t.id);
+  if (t.v !== 'shelf') push(t.id !== undefined ? t.id : h0);  /* экран без текста (#check, #slovar/…, #settings) — сам он, не пустой шаг (09.12.2026) */
   if (MODES.includes(t.v)) push(t.id + '-' + t.v);
 }
 lastD = depth();
