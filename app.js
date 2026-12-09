@@ -2,7 +2,7 @@
    EK.lib — тексты, EK.uid — кто вошёл, EK.content(путь) — файл из закрытого хранилища (с кэшем), EK.queue* — отправка. */
 const LIB = EK.lib;
 const LEVELS = { A1: 1, A2: 2, B1: 3, B2: 4, C1: 5, C2: 6 };
-const MODE_NAME = { skor: 'Повторение', bt: 'Обратный перевод', ves: 'Весь текст', soberi: 'Собери' };  /* ключ skor — прежнее имя «Скороговорки»: так в настройках и адресах */
+const MODE_NAME = { skor: 'Повторение', bt: 'Обратный перевод', ves: 'Весь текст', soberi: 'Собери', glagoly: 'Неправильные глаголы' };  /* ключ skor — прежнее имя «Скороговорки»: так в настройках и адресах */
 /* язык материала: текст фразы — поле t (прежние греческие материалы — el), порядок форм глагола и надписи — по языку */
 const LANGS = {
   el: { name: 'греческий', chip: 'ΕΛ', say: 'по-гречески', to: 'на греческий', forms: ['present', 'imperfect', 'aorist', 'future'] },
@@ -299,7 +299,7 @@ const tallyHtml = (c, n) => ['g', 'y', 'r'].map(k => `<span style="width:${c[k] 
    (домик, системное «назад», «‹ Режим») — слева; название текста переезжает с карточки полки в заголовок и обратно.
    Подмена видимости — в обратном вызове перехода (кадром позже): содержимое нового экрана рисуется сразу, пока он скрыт;
    что требует видимого экрана (фокус в поле), — через afterShow. Без поддержки или при «меньше движения» — сразу, как раньше */
-const SCREENS = ['shelf', 'settings', 'stat', 'about', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'frazy'];
+const SCREENS = ['shelf', 'settings', 'stat', 'about', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'frazy', 'glagoly', 'glgo'];
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 let vtTo = null, navDir = 'fwd', vtEl = null;  /* vtTo — экран, на который идёт переход; vtEl — нажатая карточка текста */
 const vtQ = [];
@@ -372,6 +372,7 @@ function vrState() {  /* что идёт сейчас: { lang, m — режим,
   if (Date.now() - lastTouch > 60000 && !(stopAt !== null && !paused) && !seqActive) return null;
   if (shown('check')) return { lang: G.lang || 'el', m: 'check', x: null };
   if (shown('sbgo')) return { lang: (go && go.lang) || G.lang || 'el', m: 'soberi', x: null };
+  if (shown('glgo')) return { lang: 'en', m: 'glagoly', x: null };
   const md = ['home', 'skor', 'bt', 'ves', 'frazy'].find(shown);
   return md && M ? { lang: M.lang || 'el', m: md === 'frazy' ? 'home' : md, x: M.id } : null;  /* «Фразы» — в статистике «Список фраз», как раньше */
 }
@@ -410,7 +411,7 @@ function goBack(fallback) {  /* открыто ссылкой прямо сюд�
 }
 function goShelf() { const n = depth(); if (n > 0) backOr(n, ''); else goTo(''); }  /* на полку: все шаги назад до неё — системное «назад» потом не вернёт в занятие */
 function parseHash(h) {
-  if (['settings', 'stat', 'about', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza'].includes(h)) return { v: h };
+  if (['settings', 'stat', 'about', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'glagoly', 'glgo'].includes(h)) return { v: h };
   if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym] — статья, её таблицы или происхождение */
     const r = h.length > 7 ? decodeURIComponent(h.slice(7)) : null, m = r && r.match(/\/(tab|etym|hist)$/);
     return { v: 'slovar', l: m ? r.slice(0, -m[0].length) : r, m: m ? m[1] : null };
@@ -425,6 +426,8 @@ function applyLoc(force) {  /* force — первый вход: экран ри�
   else if (t.v === 'slovar') { if (force || !shown('slovar')) show('slovar'); slvPokaz().show(t.l, t.m); }
   else if (t.v === 'soberi') { if (force || !shown('soberi')) soberiOpen(); }
   else if (t.v === 'sbgo') { if (force || !shown('sbgo')) sbGo(sbStep()); }
+  else if (t.v === 'glagoly') { if (force || !shown('glagoly')) glOpen(); }
+  else if (t.v === 'glgo') { if (force || !shown('glgo')) glGo(GL.lv || 0); }
   else {
     const fresh = (!M || M.id !== t.id) && !(t.v === 'skor' && sk.back && sk.back.id === t.id && shown('skor'));  /* открыта фраза с блокировки внутри «Повторения» */
     if (fresh) setText(t.id);
@@ -497,6 +500,7 @@ function renderShelf() {
   const sbOn = SB_YAZ.includes(G.lang) && !EK.guest;  /* гость: «Собери» нет (ИИ — только своим), «Словарь» есть */
   $('slvOpen').classList.toggle('hidden', !SLV_YAZ.includes(G.lang));
   $('sbCard').classList.toggle('hidden', !sbOn);
+  glPaintTile();  /* «Неправильные глаголы» — у английского (9.12.2026) */
   /* гость: открыто своё (пересказы, своя озвучка); прочие тексты — по ролику или фильму — только своим, после входа */
   const gn = EK.guest && G.lang;
   $('guestNote').classList.toggle('hidden', !gn);
@@ -734,7 +738,9 @@ function noteOf(w, L) {
 }
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
 /* 🔊 у строки форм (Slovar.fsay, 8.12.2026): строка «a · b · c» → кнопка; язык без своего словаря — без кнопки */
-const fsayHtml = (f, lang = 'el') => f && SLV_YAZ.includes(lang) ? Slovar.yazyk(lang).fsay(String(f).split(' · '), 'gl-say') : '';
+/* английский неправильный глагол — три формы голосом ElevenLabs из «Неправильных глаголов», если они загружены (9.12.2026) */
+const fsayHtml = (f, lang = 'el') => { if (!f || !SLV_YAZ.includes(lang)) return ''; const p = String(f).split(' · '), v = lang === 'en' && GLD && GLD.by[p[0]];
+  return Slovar.yazyk(lang).fsay(p, 'gl-say', v && v.z); };
 const formsOf = (L, D) => L.forms ? LG(M).forms.map(k => (L.forms[k] || '—').replace(/ /g, '\u00a0')).join(' · ') : (D && D.dict.forms) || '';
 /* выражение (idioms материала), куда входит слово k фразы p: at — [фраза, с, по] включительно, номера в p.words от 0 */
 const idiomOf = (p, k) => (M.idioms || []).find(d => (d.at || []).some(([pid, a, b]) => pid === p.id && k >= a && k <= b)) || null;
@@ -2373,6 +2379,174 @@ $('gPlay').onclick = async () => {
   a.play().catch(() => { sbAudio = null; btn.classList.remove('on'); sbPhone(text, go.lang); });
 };
 
+/* --- «Неправильные глаголы» английского (9.12.2026, docs/glagoly.md; данные — tools/glagoly_en.py → en/slovar2-glagoly.json).
+   Список (193, американская норма): по алфавиту, вразброс, по образцу; 🔊 — три формы голосом ElevenLabs (основные; read — reed, red, red).
+   Тренировка — только вторая форма, ввод с клавиатуры: 8 уровней по 12. Круг уровня — 12 карточек «форма» (читать · read → ?),
+   потом 12 «во фразе» (русская фраза целиком, в английской пропуск); ошибка — карточка вернётся через три. Глагол прошёл круг
+   без ошибки — освоен (коробка 1). Своё повторение (не FSRS текстов): освоенные возвращаются через 1, 3, 7, 16, 35, 70 дней,
+   «во фразе», с новой фразой; ошибка — снова через день. Фраза — с наименьшим числом слов, которых нет в пройденных блоках,
+   из равных — давно не бывшая. Состояние — на устройстве и настройкой glagoly на сервер (как soberi) */
+const GLKEY = 'ekmafisi.glagoly', GL_INT = [0, 1, 3, 7, 16, 35, 70];
+let GL = Object.assign({ v: {}, u: {}, tab: 'tr', sort: 'a', lv: 0 }, read(GLKEY) || {});
+const saveGL = () => { write(GLKEY, GL); setSynced('glagoly', GL); };
+setSynced('glagoly', GL);
+let GLD = null, glLoading = null;
+function glLoad() {
+  if (GLD) return Promise.resolve(GLD);
+  return glLoading || (glLoading = EK.content('en/slovar2-glagoly.json', navigator.onLine).then(r => r.json()).then(d => {
+    d.by = Object.fromEntries(d.verbs.map(v => [v.b, v])); return GLD = d;
+  }).catch(e => { glLoading = null; throw e; }));
+}
+const glDay = (plus = 0) => { const d = new Date(); d.setDate(d.getDate() + plus); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const glBox = b => (GL.v[b] || [0])[0];
+const glVse = () => GLD ? GLD.urovni.flat() : [];
+const glOsv = () => glVse().filter(b => glBox(b) >= 1).length;
+const glDue = () => glVse().filter(b => glBox(b) >= 1 && GL.v[b][1] <= glDay()).sort((a, b) => GL.v[a][1].localeCompare(GL.v[b][1]));
+const glNorm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[.,!?;:"«»]/g, ' ').replace(/\s+/g, ' ').trim();
+function glPaintTile() {
+  $('glCard').classList.toggle('hidden', G.lang !== 'en');
+  if (G.lang !== 'en') return;
+  if (!GLD) { $('glSt').textContent = '8 уровней по 12'; glLoad().then(glPaintTile, () => {}); return; }
+  const n = glOsv(), d = glDue().length;
+  $('glSt').textContent = n ? `освоено ${n} из ${glVse().length}${d ? ` · повторить ${d}` : ''}` : '8 уровней по 12';
+  $('glSt').classList.toggle('on', !!d);
+}
+$('glCard').onclick = () => { push('glagoly'); glOpen(); };
+let glAudio = null;
+async function glPlay(src, btn) {  /* src — { z: путь файла трёх форм } или { t: текст фразы } */
+  if (glAudio) { glAudio.pause(); glAudio = null; document.querySelectorAll('.gl-say.on').forEach(x => x.classList.remove('on')); }
+  btn && btn.classList.add('on');
+  const off = () => btn && btn.classList.remove('on');
+  let b = null;
+  try { b = src.z ? await Slovar.yazyk('en').fail(src.z) : await Slovar.yazyk('en').zvuk(src.t); } catch (e) { console.warn('glagoly: звук', e); }
+  if (!b) { off(); if (src.t) sbPhone(src.t, 'en'); return; }
+  const a = glAudio = new Audio(URL.createObjectURL(b));
+  a.preservesPitch = a.webkitPreservesPitch = true;
+  if (src.t) a.defaultPlaybackRate = a.playbackRate = G.rate;
+  a.onended = a.onerror = () => { if (glAudio === a) glAudio = null; off(); };
+  a.play().catch(off);
+}
+const glSayBtn = (src, lbl) => `<button class="slv-exsay gl-say" ${src.z ? `data-glz="${esc(src.z)}"` : `data-glt="${esc(src.t)}"`} aria-label="${lbl}">${Slovar.yazyk('en').SPK}</button>`;
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-glz], [data-glt]'); if (!b) return;
+  e.stopPropagation(); glPlay(b.dataset.glz ? { z: b.dataset.glz } : { t: b.dataset.glt }, b);
+});
+async function glOpen() {
+  show('glagoly'); G.mode = 'glagoly'; saveG();
+  glRender();
+  if (!GLD) { $('glSum').textContent = 'Загружаю глаголы…'; try { await glLoad(); } catch (e) { $('glSum').textContent = navigator.onLine ? 'Не вышло загрузить глаголы — попробуйте позже.' : 'Глаголы ещё не загружались на это устройство — откройте один раз со связью.'; return; } if (shown('glagoly')) glRender(); }
+}
+function glRender() {
+  document.querySelectorAll('#glTabs button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.t === GL.tab); b.onclick = () => { GL.tab = b.dataset.t; saveGL(); glRender(); }; });
+  $('glTr').classList.toggle('hidden', GL.tab !== 'tr'); $('glSp').classList.toggle('hidden', GL.tab !== 'sp');
+  if (!GLD) return;
+  if (GL.tab === 'sp') return glList();
+  const n = glOsv(), d = glDue(), U = GLD.urovni;
+  $('glSum').textContent = `Освоено ${n} из ${glVse().length}`;
+  $('glPovt').classList.toggle('hidden', !d.length);
+  $('glPovt').textContent = `Повторить · ${Math.min(d.length, 12)}${d.length > 12 ? ' из ' + d.length : ''}`;
+  $('glPovt').onclick = () => { push('glgo'); glGo('p'); };
+  const cur = Math.min(GL.lv, U.length - 1);
+  $('glLv').innerHTML = U.map((vs, i) => { const k = vs.filter(b => glBox(b) >= 1).length;
+    return `<button data-i="${i}" aria-pressed="${i === cur}" class="${k === vs.length ? 'gl-done' : ''}"><b>${i + 1}</b><span>${k === vs.length ? 'Пройден' : k ? `Освоено ${k} из ${vs.length}` : 'Уровень ' + (i + 1)}</span><span class="n">${k && k < vs.length ? `${k}/${vs.length}` : ''}</span><span class="ex" lang="en">${vs.map(esc).join(', ')}</span></button>`; }).join('');
+  document.querySelectorAll('#glLv button').forEach(b => b.onclick = () => { GL.lv = +b.dataset.i; saveGL(); push('glgo'); glGo(+b.dataset.i); });
+}
+function glList() {
+  document.querySelectorAll('#glSort button').forEach(b => { b.setAttribute('aria-pressed', b.dataset.s === GL.sort); b.onclick = () => { GL.sort = b.dataset.s; saveGL(); glList(); }; });
+  const row = v => `<div class="gl-row${glBox(v.b) >= 1 ? ' ok' : ''}"><span class="gl-f"><b>${esc(v.b)}</b> <i>·</i> ${v.p.map(esc).join('/')} <i>·</i> ${v.pp.map(esc).join('/')}</span>${v.z ? glSayBtn({ z: v.z }, 'Произнести формы') : '<span></span>'}<span class="gl-r" lang="ru">${esc(v.ru)}</span></div>`;
+  const V = GLD.verbs;
+  if (GL.sort === 'g') $('glList').innerHTML = GLD.obrazcy.map(o => { const vs = V.filter(v => v.g === o.g); return vs.length ? `<h3 lang="ru">${esc(o.t)}<span lang="en">${esc(o.e)}</span></h3>` + vs.map(row).join('') : ''; }).join('');
+  else $('glList').innerHTML = (GL.sort === 'r' ? shuffle(V) : V).map(row).join('');
+}
+/* --- круг --- */
+let gk = null;
+function glKnown() {  /* леммы пройденных блоков (встречались в занятиях) и освоенные — для отбора фраз */
+  try { const w = wordStats('en'); return new Set([...w.seen, ...w.ok].map(x => String(x).toLowerCase())); } catch (e) { return new Set(); }
+}
+function glFraza(b) {
+  const F = (GLD.frazy[b] || []); if (!F.length) return null;
+  const u = GL.u[b] || [], miss = f => f.l.filter(l => !gk.known.has(l) && !GLD.by[l]).length;
+  const best = F.map((f, i) => ({ i, m: gk.known.size ? miss(f) : 0, r: u.includes(i) ? u.indexOf(i) + 1 : 0 }))
+    .sort((a, c) => a.m - c.m || a.r - c.r || Math.random() - .5)[0];
+  GL.u[b] = [...u.filter(i => i !== best.i), best.i].slice(-Math.max(1, F.length - 1));
+  return best.i;
+}
+async function glGo(mode) {  /* mode — номер уровня или 'p' (повторение) */
+  show('glgo'); G.mode = 'glagoly'; saveG();
+  if (!GLD) try { await glLoad(); } catch (e) { return goBack('glagoly'); }
+  const vs = mode === 'p' ? glDue().slice(0, 12) : GLD.urovni[mode];
+  if (!vs || !vs.length) return goBack('glagoly');
+  gk = { mode, vs, known: glKnown(), q: [], i: 0, bad: new Set(), done: 0, tot: 0 };
+  if (mode !== 'p') gk.q.push(...shuffle(vs).map(b => ({ k: 'f', b })));
+  gk.q.push(...shuffle(vs).map(b => ({ k: 'p', b, f: glFraza(b) })));
+  gk.tot = gk.q.length; saveGL();
+  $('glTtl').textContent = mode === 'p' ? 'Повторение' : `Уровень ${mode + 1}`;
+  $('glEnd').classList.add('hidden'); $('glBox').classList.remove('hidden');
+  glCard();
+}
+function glCard() {
+  const c = gk.q[gk.i]; if (!c) return glFinish();
+  const v = GLD.by[c.b], F = c.k === 'p' && c.f !== null && c.f !== undefined ? GLD.frazy[c.b][c.f] : null;
+  c.res = null;
+  $('glCnt').textContent = `${Math.min(gk.done + 1, gk.tot)} / ${gk.tot}`;
+  const inp = `<input class="gl-in" id="glIn" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Вторая форма глагола ${esc(v.b)}">`;
+  if (F) { $('glRu').textContent = F.ru; $('glEn').innerHTML = `${esc(F.en.slice(0, F.a))}${inp}${esc(F.en.slice(F.a + F.f.length))} <span class="gl-hint">(${esc(v.b)})</span>`; }
+  else { $('glRu').textContent = v.ru; $('glEn').innerHTML = `${esc(v.b)} → ${inp}`; }
+  $('glRes').classList.add('hidden'); $('glRes').innerHTML = '';
+  $('glCheck').classList.remove('hidden'); $('glOn').classList.add('hidden');
+  const el = $('glIn');
+  el.onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); glCheck(); } };
+  afterShow(() => el.focus({ preventScroll: true }));
+}
+function glCheck() {
+  const c = gk.q[gk.i]; if (!c || c.res) return;
+  const v = GLD.by[c.b], F = c.k === 'p' && c.f !== null && c.f !== undefined ? GLD.frazy[c.b][c.f] : null;
+  const a = glNorm($('glIn').value); if (!a) return $('glIn').focus();
+  const ok = F ? [F.f, ...(v.b === 'be' ? [] : v.p)] : [...v.p, v.p.join('/'), v.p.join(' ')];
+  const good = ok.some(x => glNorm(x) === a);
+  c.res = good ? 'g' : 'r';
+  if (!good) { gk.bad.add(c.b); gk.q.splice(Math.min(gk.i + 4, gk.q.length), 0, { k: c.k, b: c.b, f: c.f }); gk.tot++; }
+  const need = F ? F.f : v.p.join(' / ');
+  const tri = `${esc(v.b)} · ${v.p.map(esc).join('/')} · ${v.pp.map(esc).join('/')}`;
+  if (F) $('glEn').innerHTML = `${esc(F.en.slice(0, F.a))}<span class="gl-ans ${c.res}">${esc(F.en.slice(F.a, F.a + F.f.length))}</span>${esc(F.en.slice(F.a + F.f.length))}${glSayBtn({ t: F.en }, 'Слушать фразу')}`;
+  else $('glEn').innerHTML = `${esc(v.b)} → <span class="gl-ans ${c.res}">${v.p.map(esc).join(' / ')}</span>`;
+  $('glRes').innerHTML = (good ? '<span class="grade g">Верно</span>' : `<span class="grade r">Нужно: ${esc(need)}</span><span class="gl-you" lang="en">${esc($('glIn') ? $('glIn').value : a)}</span>`)
+    + `<span class="gl-tri" lang="en">${tri}</span>${v.z ? glSayBtn({ z: v.z }, 'Произнести формы') : ''}`;
+  $('glRes').classList.remove('hidden');
+  $('glCheck').classList.add('hidden'); $('glOn').classList.remove('hidden');
+  afterShow(() => $('glOn').focus({ preventScroll: true }));
+  /* звук: «форма» — три формы (ElevenLabs), «во фразе» — фраза */
+  const btn = F ? $('glEn').querySelector('.gl-say') : $('glRes').querySelector('.gl-say');
+  if (F) glPlay({ t: F.en }, btn); else if (v.z) glPlay({ z: v.z }, btn);
+}
+$('glCheck').onclick = glCheck;
+$('glOn').onclick = () => { gk.i++; gk.done++; glCard(); };
+$('glOn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('glOn').click(); } };
+function glFinish() {
+  const d1 = glDay(1), p = gk.mode === 'p';
+  let clean = 0;
+  gk.vs.forEach(b => {
+    const box = glBox(b), ok = !gk.bad.has(b);
+    if (ok) clean++;
+    if (p) GL.v[b] = ok ? [Math.min(box + 1, GL_INT.length - 1), glDay(GL_INT[Math.min(box + 1, GL_INT.length - 1)])] : [1, d1];
+    else if (ok && box === 0) GL.v[b] = [1, d1];
+    else if (!ok && box >= 1) GL.v[b] = [1, d1];
+  });
+  saveGL();
+  $('glBox').classList.add('hidden'); $('glEnd').classList.remove('hidden');
+  $('glCnt').textContent = '';
+  const U = GLD.urovni, lvDone = !p && U[gk.mode].every(b => glBox(b) >= 1);
+  $('glEndTxt').textContent = p ? `Повторено ${gk.vs.length}: без ошибки — ${clean}.${gk.bad.size ? ' С ошибкой вернутся завтра.' : ''}`
+    : lvDone ? `Уровень ${gk.mode + 1} пройден: все 12 глаголов без ошибки.` : `Без ошибки — ${clean} из 12. Освоено на уровне ${U[gk.mode].filter(b => glBox(b) >= 1).length} из 12 — ещё круг, и уровень будет пройден.`;
+  const nx = !p && gk.mode + 1 < U.length;
+  $('glNext').classList.toggle('hidden', !nx);
+  $('glRe').classList.toggle('hidden', p);
+  $('glExit').onclick = () => goBack('glagoly');
+  $('glRe').onclick = () => glGo(gk.mode);
+  $('glNext').onclick = () => { GL.lv = gk.mode + 1; saveGL(); glGo(gk.mode + 1); };
+  afterShow(() => (nx && lvDone ? $('glNext') : !p ? $('glRe') : $('glExit')).focus({ preventScroll: true }));
+}
+
 /* --- краткая таблица слова (Slovar.kratko, Ваш ответ 26.11.2026): <div class="kr" data-kr="лемма" [data-head="заголовок"]
    [data-alt="что показать, если таблицы нет"]> заполняется сам, как только появился в странице — в карточке слова текстов,
    в окне слова экрана «Слова», в подсказке «На слух». Таблицы — части по слову (≈ 0,5 МБ), без всего словаря --- */
@@ -2818,6 +2992,7 @@ EK.onRemote = ({ progress, log, settings }) => {
     if (G_SYNC.includes(k)) G[k] = r.v;
     else if (k === 'flags') write(FKEY, r.v || {});
     else if (k === 'soberi') { SB = Object.assign(SB, r.v || {}); write(SBKEY, SB); }
+    else if (k === 'glagoly') { GL = Object.assign(GL, r.v || {}); write(GLKEY, GL); }
     else if (k === 'izbr') write('ekmafisi.izbr', r.v || []);  /* → ekmafisi.<id>.izbr, избранные слова словаря (app/slovar.js) */
     else if (k === 'izbr-en') write('ekmafisi.izbr-en', r.v || []);  /* английский словарь — свой список (27.11.2026) */
     else if (k === 'primery' || k === 'primery-en') { write('ekmafisi.' + k, r.v || []); prim = true; }  /* ★ у примеров словаря (8.12.2026) */

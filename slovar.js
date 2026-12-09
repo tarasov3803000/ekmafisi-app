@@ -874,8 +874,10 @@ const sozdat = LANG => {
   const kopBtn = (t, kl) => `<button class="${kl || 'slv-kop'}" data-kop="${esc(t)}" aria-label="Копировать ${esc(t)}" data-tip="Копировать">${KOP}</button>`;
   /* 🔊 у строки форм глагола (8.12.2026, Ваше слово «везде»): go · went · gone, ερχόμουν · ήρθα · θα έρθω — читаются через запятую
      тем же голосом, что слово (по запросу, кэш, иначе голос телефона). kl — вид кнопки: в статье — как у примера, в карточке — gl-say */
-  const fsay = (forms, kl) => { const t = forms.map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(x => x && x !== '—').join(', ');
-    return t ? `<button class="${kl || 'slv-exsay'} fsay" data-fsay="${esc(t)}" data-lang="${LANG}" aria-label="Произнести формы" data-tip="Произнести формы">${SPK}</button>` : ''; };
+  /* z — заранее озвученный файл трёх форм (английский неправильный глагол, ElevenLabs: только основные формы, read — reed, red, red;
+     9.12.2026, docs/glagoly.md); нет — текст форм голосом по запросу */
+  const fsay = (forms, kl, z) => { const t = forms.map(x => String(x || '').replace(/\s+/g, ' ').trim()).filter(x => x && x !== '—').join(', ');
+    return t ? `<button class="${kl || 'slv-exsay'} fsay" data-fsay="${esc(t)}"${z ? ` data-fz="${esc(z)}"` : ''} data-lang="${LANG}" aria-label="Произнести формы" data-tip="Произнести формы">${SPK}</button>` : ''; };
   if (!window.ekKop) {  /* один слушатель на страницу (модуль создаётся на каждый язык) */
     window.ekKop = true;
     const vBufer = t => navigator.clipboard && window.isSecureContext ? navigator.clipboard.writeText(t) : new Promise((ok, no) => {
@@ -1038,7 +1040,7 @@ const sozdat = LANG => {
   function notaHtml(s, t, nr) {
     const f = formyT(s, t), n = nr.verh && f ? bezForm(nr.verh, f) : nr.verh;
     /* английский неправильный глагол — три формы той же плашкой, все три (go · went · gone): так их и учат */
-    if (s.f3) return (n ? `<p class="slv-note">${esc(n)}</p>` : '') + `<p class="slv-note slv-f4" lang="${LANG}">${s.f3.map(esc).join(' · ')}${fsay(s.f3)}</p>`;
+    if (s.f3) return (n ? `<p class="slv-note">${esc(n)}</p>` : '') + `<p class="slv-note slv-f4" lang="${LANG}">${s.f3.map(esc).join(' · ')}${fsay(s.f3, null, s.f3z)}</p>`;
     return (n ? `<p class="slv-note">${esc(n)}</p>` : '') + (f ?`<p class="slv-note slv-f4" lang="el">${f.slice(1).filter(Boolean).map(x => esc(x[0]).replace(/ /g, ' ')).join(' · ')}${fsay(f.slice(1).filter(Boolean).map(x => x[0]))}</p>` : '');
   }
   function zametkiHtml(s, t, nr) {
@@ -1529,7 +1531,9 @@ const sozdat = LANG => {
     etimLoad, etim, etimSync, etimHtml, etimRow, etimZapis, etimIstoriya, etimProverit: () => etimCheck(true),
     kratko: EL ? kratko : () => Promise.resolve(''), kratkoHtml: EL ? kratkoHtml : () => '',
     /* сказать слово (карточка слова Экмафиси): артикль на выбор — один, как в статье; Azure по запросу (кэш) или голос телефона */
-    skazat: (text, btn) => play(sayText(text), null, btn), SPK, kopBtn, fsay,
+    skazat: (text, btn, path) => play(sayText(text), path || null, btn), SPK, kopBtn, fsay,
+    /* заранее озвученный файл из хранилища (в кэш словаря) — Blob или null; «Неправильные глаголы» Экмафиси (9.12.2026) */
+    fail: path => cached(ckey(path), () => EK.remote(path)).catch(() => null),
     /* звук фразы тем же голосом и кэшем, без проигрывания — «Собери» по-английски играет сам, со своей скоростью (28.11.2026) */
     zvuk: text => azureBlob(sayText(text), null) };
 };
@@ -1538,6 +1542,6 @@ window.Slovar = Object.assign(yazyk('el'), { yazyk });
 /* 🔊 у строки форм (fsay) — один слушатель на страницу: в статье, карточке слова, окне «Слово», подсказке «На слух» */
 document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-fsay]'); if (!b) return;
-  e.stopPropagation(); yazyk(b.dataset.lang || 'el').skazat(b.dataset.fsay, b);
+  e.stopPropagation(); yazyk(b.dataset.lang || 'el').skazat(b.dataset.fsay, b, b.dataset.fz);
 });
 })();
