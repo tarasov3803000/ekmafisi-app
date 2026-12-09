@@ -847,6 +847,9 @@ addEventListener('keydown', e => { if (e.key === 'Escape' && sheetNow && !e.defa
 /* ⌘← / ⌘→ (на Windows и Linux Alt+← / Alt+→), ⌘[ / ⌘] — назад и вперёд, как в Chrome, на всех экранах (09.12.2026).
    В поле с текстом стрелки — курсору (⌘← — в начало строки); в пустом поле — назад. В «Проверке» — сперва по пройденным фразам */
 const MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+/* внутри занятия клавиши листают фразы, как его кнопки и свайп: «Проверка» — пройденные, «Обратный перевод» — куски,
+   «Повторение» — ‹ ›, «Наслух» — фразы; с экрана уходит шеврон (или ⌘← с первой фразы «Проверки») */
+const modeStep = d => shown('check') ? ckStep(d) : shown('bt') ? btGo(d) : shown('skor') ? (skStep(d), true) : shown('nasluh') ? (nsGo(d), true) : false;
 addEventListener('keydown', e => {
   if (e.defaultPrevented || e.shiftKey || e.ctrlKey || (MAC ? (!e.metaKey || e.altKey) : (!e.altKey || e.metaKey))) return;
   const arrow = e.key === 'ArrowLeft' || e.key === 'ArrowRight', dir = e.key === 'ArrowLeft' || e.code === 'BracketLeft' ? -1 : e.key === 'ArrowRight' || e.code === 'BracketRight' ? 1 : 0;
@@ -854,7 +857,7 @@ addEventListener('keydown', e => {
   const f = document.activeElement;
   if (arrow && f && (f.isContentEditable || (/^(INPUT|TEXTAREA)$/.test(f.tagName) && f.value))) return;
   e.preventDefault();
-  if (!sheetNow && shown('check') && ckStep(dir)) return;
+  if (!sheetNow && !(history.state && history.state.sheet) && modeStep(dir)) return;
   if (dir > 0) history.forward(); else if (depth() > 0 || sheetNow) history.back(); else if (curHash()) goTo('');
 });
 $('eHist').onclick = () => { if (!sheetNow || sheetNow.k !== 'hist') { push(curHash(), { k: 'hist' }); openSheet(history.state.sheet); } };
@@ -1139,12 +1142,14 @@ async function skStep(d, from = 0) {
   };
   c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
 })();
-onSwipe($('bt'), d => {
+function btGo(d) {  /* к соседнему куску: свайп, ⌘← / ⌘→; по кругу, «выучено» целиком — мимо */
   const K = btPieces(); let c = bt.c;
   for (let k = 0; k < K.length; k++) { c = (c + d + K.length) % K.length; if (!K[c].every(i => skipped(S, P[i].id))) break; }
   S.btI = K[c][0]; S.btAt = Math.max(0, CHUNKS.findIndex(ch => ch.includes(S.btI))); save();
   btOpen(c, true); slideIn(document.querySelector('#bt .card'), d);
-});
+  return true;
+}
+onSwipe($('bt'), btGo);
 $('sPrev').onclick = () => skStep(-1); $('sNext').onclick = () => skStep(1);
 /* клавиши «Повторения» (широкий экран): пробел — слушать, ← → — фразы, ↑ — выучено, Enter — пройдено */
 addEventListener('keydown', e => {
@@ -1192,17 +1197,24 @@ const GRADE_LBL = { g: 'знаю', y: 'с трудом', r: 'не знаю' };
 const ICO_HARD = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 7v6"/><path d="M12 16.8v.2"/></svg>';
 const ICO_DUNNO = '<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9.2a2.8 2.8 0 0 1 5.4 1c0 1.9-2.7 2.4-2.7 4"/><path d="M12 17.2v.1"/></svg>';
 const marksHtml = i => `<div class="marks">${lrnBtn('mk', i)}<button class="mk y" data-self="${i}" data-c="y" aria-pressed="false" aria-label="Трудно — пусть вернётся пораньше">${ICO_HARD}</button><button class="mk r" data-self="${i}" data-c="r" aria-pressed="false" aria-label="Не знаю — пусть вернётся завтра">${ICO_DUNNO}</button></div>`;
+/* пройденные куски (09.12.2026): вернулись — свайпом, ⌘← / ⌘→, «Далее» — кусок как оставили (написанное, сверка, оценка);
+   оценка — по первой попытке, повторно не ставится (tries). Пока экран открыт; вошли заново — с чистого */
+let btWas = { key: '', m: {} };
 function btOpen(c, exact) {  /* exact — открыт «›» у фразы: кусок с ней, даже если вся она «выучено» */
+  const was = shown('bt');
   show('bt');
   const K = btPieces();
+  if (!was || btWas.key !== btKey) btWas = { key: btKey, m: {} };
+  else if (document.querySelector('#bLines .line')) { const v = {}; document.querySelectorAll('#bLines textarea').forEach(t => v[t.dataset.i] = t.value); btWas.m[bt.c] = { bt: { ...bt }, v }; }
   c = c % K.length;
   if (!exact) for (let k = 0; k < K.length && K[c].every(i => skipped(S, P[i].id)); k++) c = (c + 1) % K.length;
-  bt = { c, step: 2, hid: {}, tries: 0, res: {}, self: {}, held: {} };
-  btIdx().forEach(i => bt.hid[i] = true);
+  const w = btWas.m[c];
+  bt = w ? { ...w.bt } : { c, step: 2, hid: {}, tries: 0, res: {}, self: {}, held: {} };
+  if (!w) btIdx().forEach(i => bt.hid[i] = true);
   $('bCnt').textContent = `${c + 1} / ${K.length}`;
   $('bLines').innerHTML = K[c].map(i => `<div class="line has-mk" data-i="${i}"><div class="slot"></div><span class="ru-line">${esc(P[i].ru)}</span>${marksHtml(i)}<div class="gloss hidden"></div></div>`).join('');
-  btRender(); window.scrollTo(0, 0); afterShow(btFocus);
-  if (!btIdx().length) $('bCheck').click();  /* весь кусок «выучено» — сверять нечего */
+  btRender(w && w.v); window.scrollTo(0, 0); afterShow(btFocus);
+  if (!w && !btIdx().length) $('bCheck').click();  /* весь кусок «выучено» — сверять нечего */
 }
 /* верное из сверки — со словами, на которые можно нажать (карточка слова, статья) */
 function origTap(d, p) {
