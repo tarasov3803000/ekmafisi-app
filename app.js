@@ -2381,10 +2381,11 @@ $('gPlay').onclick = async () => {
 
 /* --- «Неправильные глаголы» английского (9.12.2026, docs/glagoly.md; данные — tools/glagoly_en.py → en/slovar2-glagoly.json).
    Список (193, американская норма): по алфавиту, вразброс, по образцу; 🔊 — три формы голосом ElevenLabs (основные; read — reed, red, red).
-   Тренировка — только вторая форма, ввод с клавиатуры: 8 уровней по 12. Круг уровня — 12 карточек «форма» (читать · read → ?),
-   потом 12 «во фразе» (русская фраза целиком, в английской пропуск); ошибка — карточка вернётся через три. Глагол прошёл круг
-   без ошибки — освоен (коробка 1). Своё повторение (не FSRS текстов): освоенные возвращаются через 1, 3, 7, 16, 35, 70 дней,
-   «во фразе», с новой фразой; ошибка — снова через день. Фраза — с наименьшим числом слов, которых нет в пройденных блоках,
+   Тренировка — ввод с клавиатуры: 8 уровней по 12. Круг уровня — 12 карточек «форма» (читать · go → [went] · [gone]: вторая и
+   третья, «стишком», Ваше слово 9.12; верна одна из двух — ошибка), потом 12 «во фразе» — только вторая (русская фраза целиком,
+   в английской пропуск; present perfect ребёнок не проходил); ошибка — карточка вернётся через три. Глагол прошёл круг без
+   ошибки — освоен (коробка 1). Своё повторение (не FSRS текстов): освоенные возвращаются через 1, 3, 7, 16, 35, 70 дней —
+   «форма» (обе), потом «во фразе», с новой фразой; ошибка — снова через день. Фраза — с наименьшим числом слов, которых нет в пройденных блоках,
    из равных — давно не бывшая. Состояние — на устройстве и настройкой glagoly на сервер (как soberi) */
 const GLKEY = 'ekmafisi.glagoly', GL_INT = [0, 1, 3, 7, 16, 35, 70];
 let GL = Object.assign({ v: {}, u: {}, tab: 'tr', sort: 'a', lv: 0 }, read(GLKEY) || {});
@@ -2477,7 +2478,7 @@ async function glGo(mode) {  /* mode — номер уровня или 'p' (п�
   const vs = mode === 'p' ? glDue().slice(0, 12) : GLD.urovni[mode];
   if (!vs || !vs.length) return goBack('glagoly');
   gk = { mode, vs, known: glKnown(), q: [], i: 0, bad: new Set(), done: 0, tot: 0 };
-  if (mode !== 'p') gk.q.push(...shuffle(vs).map(b => ({ k: 'f', b })));
+  gk.q.push(...shuffle(vs).map(b => ({ k: 'f', b })));  /* «форма» — и в повторении: третья форма иначе не повторялась бы */
   gk.q.push(...shuffle(vs).map(b => ({ k: 'p', b, f: glFraza(b) })));
   gk.tot = gk.q.length; saveGL();
   $('glTtl').textContent = mode === 'p' ? 'Повторение' : `Уровень ${mode + 1}`;
@@ -2489,28 +2490,42 @@ function glCard() {
   const v = GLD.by[c.b], F = c.k === 'p' && c.f !== null && c.f !== undefined ? GLD.frazy[c.b][c.f] : null;
   c.res = null;
   $('glCnt').textContent = `${Math.min(gk.done + 1, gk.tot)} / ${gk.tot}`;
-  const inp = `<input class="gl-in" id="glIn" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done" aria-label="Вторая форма глагола ${esc(v.b)}">`;
-  if (F) { $('glRu').textContent = F.ru; $('glEn').innerHTML = `${esc(F.en.slice(0, F.a))}${inp}${esc(F.en.slice(F.a + F.f.length))} <span class="gl-hint">(${esc(v.b)})</span>`; }
-  else { $('glRu').textContent = v.ru; $('glEn').innerHTML = `${esc(v.b)} → ${inp}`; }
+  const inp = (id, lbl, ph, key) => `<input class="gl-in" id="${id}" type="text" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="${key}"${ph ? ` placeholder="${ph}"` : ''} aria-label="${lbl} глагола ${esc(v.b)}">`;
+  $('glEn').classList.toggle('gl-3f', !F);
+  if (F) { $('glRu').textContent = F.ru; $('glEn').innerHTML = `${esc(F.en.slice(0, F.a))}${inp('glIn', 'Вторая форма', '', 'done')}${esc(F.en.slice(F.a + F.f.length))} <span class="gl-hint">(${esc(v.b)})</span>`; }
+  else { $('glRu').textContent = v.ru; $('glEn').innerHTML = `<span class="gl-b">${esc(v.b)}</span><span class="gl-pair">${inp('glIn', 'Вторая форма', '2-я форма', 'next')}<i>·</i>${inp('glIn2', 'Третья форма', '3-я форма', 'done')}</span>`; }
   $('glRes').classList.add('hidden'); $('glRes').innerHTML = '';
   $('glCheck').classList.remove('hidden'); $('glOn').classList.add('hidden');
-  const el = $('glIn');
-  el.onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); glCheck(); } };
+  const el = $('glIn'), el2 = $('glIn2');
+  /* Enter в первом поле «формы» — ко второму (если в первом не набраны обе формы через пробел), во втором — сверить */
+  el.onkeydown = e => { if (e.key !== 'Enter' || e.ctrlKey || e.metaKey) return; e.preventDefault();
+    if (el2 && !el2.value.trim() && glNorm(el.value).split(' ').length < 2) el2.focus(); else glCheck(); };
+  if (el2) el2.onkeydown = e => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); glCheck(); } };
   afterShow(() => el.focus({ preventScroll: true }));
 }
 function glCheck() {
   const c = gk.q[gk.i]; if (!c || c.res) return;
   const v = GLD.by[c.b], F = c.k === 'p' && c.f !== null && c.f !== undefined ? GLD.frazy[c.b][c.f] : null;
-  const a = glNorm($('glIn').value); if (!a) return $('glIn').focus();
+  const raw = $('glIn').value, raw2 = $('glIn2') ? $('glIn2').value : '';
+  let a = glNorm(raw), a2 = glNorm(raw2);
+  if (!F && a && !a2) {  /* обе формы набраны в первом поле: «went gone», «went - gone», «go went gone» */
+    const t = glNorm(raw.replace(/[–—-]/g, ' ')).split(' ');
+    if (t[0] === glNorm(v.b) && (t.length > 2 || !v.p.some(x => glNorm(x) === t[0]))) t.shift();  /* read read read — основа и форма совпадают */
+    if (t.length > 1) { a2 = t.pop(); a = t.join(' '); }
+  }
+  if (!a) return $('glIn').focus();
+  if (!F && !a2) return $('glIn2').focus();
   const ok = F ? [F.f, ...(v.b === 'be' ? [] : v.p)] : [...v.p, v.p.join('/'), v.p.join(' ')];
-  const good = ok.some(x => glNorm(x) === a);
+  const ok1 = ok.some(x => glNorm(x) === a), ok2 = F ? true : [...v.pp, v.pp.join('/'), v.pp.join(' ')].some(x => glNorm(x) === a2);
+  const good = ok1 && ok2;  /* «форма»: верна одна из двух — ошибка (стишок учится целиком), какая — видно по цвету */
   c.res = good ? 'g' : 'r';
   if (!good) { gk.bad.add(c.b); gk.q.splice(Math.min(gk.i + 4, gk.q.length), 0, { k: c.k, b: c.b, f: c.f }); gk.tot++; }
-  const need = F ? F.f : v.p.join(' / ');
+  const need = F ? F.f : `${v.p.join('/')} · ${v.pp.join('/')}`;
   const tri = `${esc(v.b)} · ${v.p.map(esc).join('/')} · ${v.pp.map(esc).join('/')}`;
   if (F) $('glEn').innerHTML = `${esc(F.en.slice(0, F.a))}<span class="gl-ans ${c.res}">${esc(F.en.slice(F.a, F.a + F.f.length))}</span>${esc(F.en.slice(F.a + F.f.length))}${glSayBtn({ t: F.en }, 'Слушать фразу')}`;
-  else $('glEn').innerHTML = `${esc(v.b)} → <span class="gl-ans ${c.res}">${v.p.map(esc).join(' / ')}</span>`;
-  $('glRes').innerHTML = (good ? '<span class="grade g">Верно</span>' : `<span class="grade r">Нужно: ${esc(need)}</span><span class="gl-you" lang="en">${esc($('glIn') ? $('glIn').value : a)}</span>`)
+  else $('glEn').innerHTML = `<span class="gl-b">${esc(v.b)}</span><span class="gl-pair"><span class="gl-ans ${ok1 ? 'g' : 'r'}">${v.p.map(esc).join('/')}</span><i>·</i><span class="gl-ans ${ok2 ? 'g' : 'r'}">${v.pp.map(esc).join('/')}</span></span>`;
+  const you = F ? raw.trim() : `${raw.trim()}${raw2.trim() ? ' · ' + raw2.trim() : ''}`;
+  $('glRes').innerHTML = (good ? '<span class="grade g">Верно</span>' : `<span class="grade r">Нужно: ${esc(need)}</span><span class="gl-you" lang="en">${esc(you)}</span>`)
     + `<span class="gl-tri" lang="en">${tri}</span>${v.z ? glSayBtn({ z: v.z }, 'Произнести формы') : ''}`;
   $('glRes').classList.remove('hidden');
   $('glCheck').classList.add('hidden'); $('glOn').classList.remove('hidden');

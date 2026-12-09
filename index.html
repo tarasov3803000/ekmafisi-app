@@ -204,6 +204,13 @@ table.kr th span { color: var(--accent); }
 .gl-en .gl-hint { color: var(--muted); font-size: var(--t-l); }
 .gl-in { font: inherit; width: 7.5em; max-width: 100%; padding: 2px 8px; border: 1px solid var(--line); border-bottom: 2px solid var(--accent); border-radius: var(--r-s, 6px); background: var(--paper); color: var(--ink); }
 .gl-in:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
+.gl-in::placeholder { color: var(--muted); font-family: var(--f-ui, inherit); font-size: var(--t-s); }
+/* «форма»: go, под ним [went] · [gone] — пара полей строкой ниже основы */
+.gl-en.gl-3f { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.gl-3f .gl-b { font-weight: 600; }
+.gl-3f .gl-pair { display: flex; align-items: baseline; gap: 8px; flex: 1 1 100%; min-width: 0; }
+.gl-3f .gl-pair i { font-style: normal; color: var(--muted); }
+.gl-3f .gl-pair .gl-in { flex: 1 1 0; width: 0; min-width: 3em; }  /* width 0: иначе поле тянет карточку по своему size=20 */
 .gl-ans { font-weight: 700; padding: 0 4px; border-radius: 4px; }
 .gl-ans.g { background: var(--g-soft); color: var(--g); } .gl-ans.r { background: var(--r-soft); color: var(--r); }
 .gl-res { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
@@ -957,7 +964,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   </div></nav>
 </main>
 
-<!-- «Неправильные глаголы» английского (9.12.2026, docs/glagoly.md): тренировка второй формы по уровням и список -->
+<!-- «Неправильные глаголы» английского (9.12.2026, docs/glagoly.md): тренировка второй и третьей формы по уровням и список -->
 <main id="glagoly" class="hidden">
   <div class="bar"><button class="back" data-back="" aria-label="Назад на полку"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Неправильные глаголы</button></div>
   <div class="seg gl-tabs" id="glTabs" role="group" aria-label="Режим"><button data-t="tr">Тренировка</button><button data-t="sp">Список</button></div>
@@ -965,7 +972,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <p class="gl-sum" id="glSum"></p>
     <button class="btn primary wide hidden" id="glPovt"></button>
     <div class="steps" id="glLv"></div>
-    <p class="small muted">Вторая форма: по-русски фраза целиком, по-английски на месте глагола — пропуск, его впечатываете. Уровень пройден, когда все 12 глаголов прошли без ошибки.</p>
+    <p class="small muted">Сначала обе формы глагола — вторую и третью (go · went · gone), как стишок. Потом вторая форма во фразе: по-русски фраза целиком, по-английски на месте глагола — пропуск, его впечатываете. Уровень пройден, когда все 12 глаголов прошли без ошибки.</p>
   </div>
   <div id="glSp" class="gl-pane hidden">
     <div class="seg gl-sort" id="glSort" role="group" aria-label="Порядок"><button data-s="a" aria-label="По алфавиту">A–Z</button><button data-s="r">Вразброс</button><button data-s="g">По образцу</button></div>
