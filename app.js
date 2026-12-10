@@ -413,8 +413,8 @@ function goShelf() { const n = depth(); if (n > 0) backOr(n, ''); else goTo('');
 function parseHash(h) {
   if (['settings', 'stat', 'about', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'glagoly', 'glgo'].includes(h)) return { v: h };
   if (h === 'sprav' || h.startsWith('sprav/')) return { v: 'sprav', path: h.split('/').slice(1).filter(Boolean) };  /* #sprav[/глава[/правило]] — «Справочник» */
-  if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym] — статья, её таблицы или происхождение */
-    const r = h.length > 7 ? decodeURIComponent(h.slice(7)) : null, m = r && r.match(/\/(tab|etym|hist|pis)$/);
+  if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym|/pis|/skl] — статья, её таблицы или происхождение */
+    const r = h.length > 7 ? decodeURIComponent(h.slice(7)) : null, m = r && r.match(/\/(tab|etym|hist|pis|skl)$/);
     return { v: 'slovar', l: m ? r.slice(0, -m[0].length) : r, m: m ? m[1] : null };
   }
   for (const v of MODES) if (h.endsWith('-' + v)) { const id = h.slice(0, -v.length - 1); if (LIB.some(m => m.id === id)) return { v, id }; }
@@ -760,6 +760,9 @@ function pisErr(w, L, p, k) {
   return u ? Pravopis.errHtml(w.t, w.l, L.pos || '', pisO(w.l), u, pisAttr(w, u)) : '';
 }
 const pisRow = (w, L) => w.l && w.t ? Pravopis.rowHtml(w.t, w.l, L.pos || '', pisO(w.l), pisAttr(w)) : '';
+/* «Склонение ›» (app/sklon.js, docs/spravochnik.md, 10.12.2026): у существительного и прилагательного, чей тип определил код */
+const sklAttr = (l, pos, ru) => `data-skl="${esc(l)}" data-skp="${esc(pos || '')}" data-skr="${esc(String(ru || '').split(/[;,]\s*/)[0])}"`;
+const sklRow = (w, L) => w.l && window.Sklon ? Sklon.rowHtml(w.l, L.pos || '', sklAttr(w.l, L.pos, L.ru)) : '';
 function glossHtml(w, p, k) {
   const L = M.lexicon[w.l] || {}, D = LEX[w.l], d = p && idiomOf(p, k), isEl = (M.lang || 'el') === 'el';
   /* нажатое слово внутри выражения — выражение целиком над статьёй слова */
@@ -786,7 +789,7 @@ function glossHtml(w, p, k) {
   /* английское слово — статья своего словаря, если есть (enFill): транскрипция, три формы; слово в заголовке ведёт к «Значениям» */
   if (!isEl) h += enSlHtml(w.l, L);
   /* «Происхождение ›» с выжимкой — второй путь к статье, для тех, кто про долгое нажатие не знает (решение 5.11.2026) */
-  if (!M || M.lang === 'el') h += Slovar.etimRow(w.l, Slovar.etimSync(w.l)) + pisRow(w, L);
+  if (!M || M.lang === 'el') h += Slovar.etimRow(w.l, Slovar.etimSync(w.l)) + pisRow(w, L) + sklRow(w, L);
   return h;
 }
 /* нажатое слово подсвечено в предложении, пока открыта его карточка */
@@ -855,7 +858,7 @@ function openSheet(sh) {
   $('eBody').classList.toggle('hidden', slv); $('eSlv').classList.toggle('hidden', !slv); $('eHist').classList.toggle('hidden', slv);
   $('etym').classList.toggle('e-slv', slv);  /* статья словаря — без шапки «Словарь» (Ваше слово 09.12.2026); не «slv»: так зовётся сетка словаря (slovar.js), окно сжималось и вставало посередине */
   if (slv) slvE(sh.lang).show(sh.l, sh.m);
-  else sh.k === 'hist' ? renderHist() : sh.k === 'pis' ? renderPis(sh) : sh.k === 'senses' ? renderSenses(sh.l) : sh.k === 'word' ? renderWord(sh.l) : renderEtym(sh.l);
+  else sh.k === 'hist' ? renderHist() : sh.k === 'pis' ? renderPis(sh) : sh.k === 'skl' ? renderSkl(sh) : sh.k === 'senses' ? renderSenses(sh.l) : sh.k === 'word' ? renderWord(sh.l) : renderEtym(sh.l);
   $('etym').classList.remove('hidden'); document.body.style.overflow = 'hidden';
 }
 function closeSheet() { sheetNow = null; $('etym').classList.add('hidden'); document.body.style.overflow = ''; }
@@ -949,6 +952,18 @@ function renderPis(sh) {
     <p class="small muted pv-foot">Окончание, суффикс и приставку определил код по правилам Справочника; корень — из статьи о происхождении (написана ИИ, человеком не проверена)${o ? '' : e ? '; в статье этого слова раздела «Как пишется» ещё нет — корень надо просто запомнить' : '; статьи об этом слове ещё нет — корень надо просто запомнить'}.</p></div>`;
   if (e === undefined) Slovar.etim(l).then(() => { if (sheetNow === sh) renderPis(sh); }, () => {});  /* статьи ещё открываются — перерисовать, когда откроются */
 }
+/* листок «Склонение»: полная таблица слова (код, app/sklon.js) и «Тип ›» — в Справочник; sh — { l лемма, p часть речи, r перевод } */
+function renderSkl(sh) {
+  const l = sh.l, L = lexOf(l) || {}, pos = sh.p || L.pos || '', ru = sh.r || L.ru || '', T = window.Sklon && Sklon.tablica(l, pos);
+  $('eTtl').textContent = 'Склонение';
+  if (!T) { $('eBody').innerHTML = `<div class="e-head"><span class="lem">${esc(l)}</span></div><p class="muted">Таблицы склонения для этого слова нет.</p>`; return; }
+  const g = Sklon.golova(l, pos);
+  $('eBody').innerHTML = `<div class="sk-sheet"><div class="pv-head"><span class="pv-hw el" lang="el">${esc(g)}</span><button class="gl-say" data-say="${esc(g)}" aria-label="Произнести">${Slovar.SPK}</button></div>
+    ${ru ? `<div class="small muted">${esc(cap(String(ru).split(/;\s*/)[0]))}</div>` : ''}${T.html}
+    <button class="ety-row" data-sp="skl/${esc(Sklon.tipId(T.t))}"><span class="k">Тип ›</span><span class="g">${esc(Sklon.tipName(T.t))}</span></button>
+    <button class="ety-row" data-slv="${esc(l)}"><span class="k">Словарь ›</span><span class="g el" lang="el">${esc(l)}</span></button>
+    <p class="small muted pv-foot">Таблицу построил код по типу склонения (Справочник, «Склонение»); код сверен с таблицами Викисловаря на словах Ваших текстов и двух тысячах частотных. Ударный слог выделен, сдвинувшееся ударение — красным.</p></div>`;
+}
 function renderHist() {
   $('eTtl').textContent = 'История';
   const log = read(EKEY) || [], seen = {};
@@ -965,6 +980,8 @@ function renderHist() {
 }
 /* нажатия внутри карточки и окон — одним слушателем: «Значения» и data-etym открывают своё окно */
 document.addEventListener('click', e => {
+  const sk = e.target.closest('[data-skl]');  /* «Склонение ›» и слова Справочника → листок «Склонение» */
+  if (sk && !sk.closest('.slv')) { e.stopPropagation(); push(curHash(), { k: 'skl', l: sk.dataset.skl, p: sk.dataset.skp || '', r: sk.dataset.skr || '' }); openSheet(history.state.sheet); return; }
   const pt = e.target.closest('[data-pt]');  /* «Как пишется ›» и «Почему эта буква ›» → листок */
   if (pt) { e.stopPropagation(); push(curHash(), { k: 'pis', t: pt.dataset.pt, l: pt.dataset.pl, p: pt.dataset.pp || '', r: pt.dataset.pr || '', u: pt.dataset.pu || '' }); openSheet(history.state.sheet); return; }
   const ru = e.target.closest('[data-rule]'), ch = e.target.closest('[data-ch]');  /* правило и глава «Справочника» */
@@ -2483,7 +2500,7 @@ $('gPlay').onclick = async () => {
 /* --- «Справочник» греческого (10.12.2026, docs/spravochnik.md): главы добавляются понемногу, первая — «Орфография» (app/pravopis.js).
    Адрес #sprav[/глава[/правило]]; правила, к которым ведут объяснения «Как пишется». Раздел открывается по желанию —
    программа в него не ведёт. Примеры из Ваших слов — первыми, с цветом освоения --- */
-let SP_PATH = [], PV_IDX = null;
+let SP_PATH = [], PV_IDX = null, SK_IDX = null;
 function spravGo(path) { push('sprav' + (path.length ? '/' + path.join('/') : '')); applyLoc(); }
 function spravYours(id) {  /* слова из Ваших текстов, где работает правило id: освоенные первыми */
   if (!PV_IDX) {
@@ -2501,11 +2518,25 @@ function spravYours(id) {  /* слова из Ваших текстов, где 
   }
   return (PV_IDX[id] || []).slice(0, 8);
 }
+/* слова Ваших текстов по типам склонения (главы «Склонение»): освоенные первыми */
+function sklYours(id) {
+  if (!SK_IDX) {
+    SK_IDX = {}; const st = wordStats('el'), seen = new Set();
+    langAll('el').forEach(m => Object.entries(m.lexicon || {}).forEach(([l, L]) => {
+      if (seen.has(l)) return; const t = Sklon.tip(l, L.pos || ''); if (!t) return; seen.add(l);
+      (SK_IDX[Sklon.tipId(t)] || (SK_IDX[Sklon.tipId(t)] = [])).push({ l, pos: L.pos || '', ru: String(L.ru || '').split(/[;,]\s*/)[0], ok: st.okSet.has(l) ? 'ok' : st.seen.has(l) ? 'seen' : '' });
+    }));
+    const rank = x => x.ok === 'ok' ? 0 : x.ok === 'seen' ? 1 : 2;
+    Object.values(SK_IDX).forEach(a => a.sort((x, y) => rank(x) - rank(y)));
+  }
+  return (SK_IDX[id] || []).slice(0, 12);
+}
 function spravRender(path) {
-  SP_PATH = path || []; const [ch, id] = SP_PATH, C = Pravopis.CHAPTERS, c = C.find(x => x[0] === ch);
+  SP_PATH = path || []; const [ch, id] = SP_PATH, C = Pravopis.CHAPTERS.concat(window.Sklon ? Sklon.CHAPTERS : []), c = C.find(x => x[0] === ch);
   let ttl = 'Справочник', h;
-  if (!ch || !c) h = `<p class="sp-lead">Греческий: правила, к которым ведут объяснения «Как пишется». Раздел открывается по желанию.</p>`
+  if (!ch || !c) h = `<p class="sp-lead">Греческий: правописание, приставки и суффиксы, артикль и местоимения, склонение. Раздел открывается по желанию.</p>`
     + C.map(([k, t, sub, d]) => `<button class="card tile sp-ch" data-ch="${k}"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span><span><b>${t}</b><small>${Pravopis.esc(sub)}</small></span></button>`).join('');
+  else if (ch === 'art' || ch === 'skl') { ttl = c[1]; h = id ? Sklon.typeHtml(id, sklYours(id)) : Sklon.chapterHtml(ch); }
   else { ttl = c[1]; h = id ? (ch === 'pri' || ch === 'suf' ? Pravopis.prefixHtml(id) : Pravopis.ruleHtml(id, spravYours(id))) : Pravopis.chapterHtml(ch); }
   $('spTtl').textContent = ttl; $('spBody').innerHTML = h; window.scrollTo(0, 0);
 }

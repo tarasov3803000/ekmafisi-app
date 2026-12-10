@@ -460,7 +460,8 @@ const sozdat = LANG => {
   const bezArt = w => String(w || '').replace(/^(ο|η|το|οι|τα)\s+/, '');  /* заголовок словаря — с артиклем (ο δορυφόρος): разбирается слово без него */
   /* часть речи для разбора окончаний: у существительного в словаре — «сущ.» без рода; род — по артиклю заголовка */
   const pisPos = s => { const p = s.p || '', a = (String(s.s || '').match(/^(ο|η|το)\s/) || [])[1]; return /^сущ\.?$/.test(p.trim()) && a ? 'сущ. ' + { 'ο': 'м.', 'η': 'ж.', 'το': 'ср.' }[a] : p; };
-  const etyRows = (l, s, e) => (e ? etimRow(l, e) : '') + (EL && window.Pravopis && s ? Pravopis.rowHtml(bezArt(s.s), l, pisPos(s), e && e.o, `data-pis="${esc(l)}"`) : '');
+  const etyRows = (l, s, e) => (e ? etimRow(l, e) : '') + (EL && window.Pravopis && s ? Pravopis.rowHtml(bezArt(s.s), l, pisPos(s), e && e.o, `data-pis="${esc(l)}"`) : '')
+    + (EL && window.Sklon && s ? Sklon.rowHtml(l, pisPos(s), `data-skl="${esc(l)}"`) : '');  /* «Склонение ›» (10.12.2026, app/sklon.js) */
   const etimRow = (l, e) => e && e.g ?`<button class="ety-row" data-ety="${esc(l)}"><span class="k">Происхождение ›</span><span class="g">${esc(e.g)}</span></button>` : '';
 
   /* --- поиск: двоичный по ключам-байтам UTF-8 (порядок байтов = порядок, в котором их сложил tools/slovar_telefon.py) --- */
@@ -1348,6 +1349,15 @@ const sozdat = LANG => {
       if (ey) { e.stopPropagation(); ey.classList.add('on'); setTimeout(() => pick(ey.dataset.ety, 'etym'), 90); return; }  /* строка «Происхождение ›» и слова статьи */
       const pv = e.target.closest('[data-pis]');
       if (pv) { e.stopPropagation(); pv.classList.add('on'); setTimeout(() => pick(pv.dataset.pis, 'pis'), 90); return; }  /* строка «Как пишется ›» */
+      const sk = e.target.closest('[data-skl]');
+      if (sk) { e.stopPropagation(); sk.classList.add('on'); setTimeout(() => pick(sk.dataset.skl, 'skl'), 90); return; }  /* строка «Склонение ›» */
+      const st = e.target.closest('[data-sktip]');
+      if (st && window.Sklon) {  /* «Тип ›» — описание типа на месте, повторное нажатие сворачивает (Справочника здесь нет) */
+        e.stopPropagation();
+        const was = art.querySelector('.sk-tx');
+        if (was) was.remove(); else st.insertAdjacentHTML('afterend', `<div class="sk-tx">${Sklon.tipText(st.dataset.sktip)}</div>`);
+        return;
+      }
       const pr = e.target.closest('.pv-rule[data-rule]');
       if (pr && window.Pravopis) {  /* «Правило ›» — текст правила на месте, повторное нажатие сворачивает (Экмафиси ведёт в Справочник, здесь его нет) */
         e.stopPropagation();
@@ -1414,7 +1424,16 @@ const sozdat = LANG => {
     function article(l, m, s) {
       curS = s;
       art.classList.remove('slv-2');
-      art.classList.toggle('ety-on', m === 'etym' || m === 'pis');
+      art.classList.toggle('ety-on', m === 'etym' || m === 'pis' || m === 'skl');
+      if (m === 'skl' && EL && window.Sklon) {  /* «Склонение» (10.12.2026, app/sklon.js) — экраном статьи, как «Как пишется»: «←» — к статье */
+        mode = 'skl';
+        const pos = pisPos(s), T = Sklon.tablica(l, pos), g = Sklon.golova(l, pos), ru = (s.z[0] && s.z[0].ru || '').split(/;\s*/)[0];
+        art.innerHTML = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`
+          + `<div class="sk-sheet"><div class="pv-head"><span class="pv-hw" lang="el">${esc(g)}</span><button class="slv-say" aria-label="Произнести">${SPK}</button></div>${ru ? `<div class="pv-ru">${esc(ru)}</div>` : ''}`
+          + (T ? T.html + `<button class="ety-row" data-sktip="${esc(Sklon.tipId(T.t))}"><span class="k">Тип ›</span><span class="g">${esc(Sklon.tipName(T.t))}</span></button>` : '<p class="pv-ru">Таблицы склонения для этого слова нет.</p>')
+          + `<p class="pv-foot">Таблицу построил код по типу склонения; код сверен с таблицами Викисловаря. Ударный слог выделен, сдвинувшееся ударение — красным.</p></div>`;
+        return;
+      }
       if (m === 'pis' && EL && window.Pravopis) {  /* «Как пишется» (10.12.2026, app/pravopis.js) — экраном статьи, как происхождение: «←» — к статье */
         mode = 'pis';
         const top = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`;
