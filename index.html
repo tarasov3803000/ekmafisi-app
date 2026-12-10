@@ -228,8 +228,6 @@ table.kr th span { color: var(--accent); }
 .blocks .nw i { font: var(--t-s) var(--f-ui); font-style: normal; color: var(--muted); margin-left: .35em; }
 .sb-lv { border-top: 0; min-height: 0; padding: 0 0 var(--s2); }
 .sb-lv > span { display: grid; } .sb-lv small { font-size: var(--t-xs); }
-.und { text-decoration: underline wavy var(--r); text-underline-offset: 4px; }
-.sbhint { display: grid; gap: var(--s1); font-size: var(--t-s); }
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
 /* число освоенных слов — в верхней строке, в зелёной рамке; нажатие — экран «Освоено N слов» */
 .tbar .wok { border: 1.5px solid var(--g); color: var(--g); background: none; border-radius: var(--r-full); padding: 3px 11px; font-weight: 700; font-size: calc(14px + var(--up) / 2); font-variant-numeric: tabular-nums; margin-right: 2px; }
@@ -533,6 +531,19 @@ a.card { color: inherit; text-decoration: none; }
 .dock.c3 > div { max-width: 250px; }
 main:has(> .dock:not(.hidden)) { padding-bottom: calc(124px + env(safe-area-inset-bottom)); }
 #cPlayRow:not(.hidden), #gPlayRow:not(.hidden) { animation: dock-in .3s var(--ease); }
+/* «Проверка» и «Собери» (10.12.2026, Ваше слово: «озвучка закрывает текст при увеличении»): ряд звука — низкий, в одну строку
+   (− ▶ 1,0× +), отступ под ним — по его высоте; после сверки кнопки ответа прокручиваются над рядом */
+.dock.mini { padding: 6px var(--s2) calc(6px + env(safe-area-inset-bottom)); }
+.dock.mini > div { max-width: 240px; }
+.dock.mini .ic { width: 44px; height: 44px; }
+.dock.mini .ic svg { width: 22px; height: 22px; }
+.dock.mini .playw { grid-auto-flow: column; align-items: center; gap: 6px; }
+.dock.mini .ic.play { width: 48px; height: 48px; }
+.dock.mini .ic.play::before { inset: 3px; }
+.dock.mini .ic.play .gl svg { width: 20px; height: 20px; }
+main:has(> .dock.mini:not(.hidden)) { padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
+#check .card, #sbgo .card { scroll-margin-bottom: calc(76px + env(safe-area-inset-bottom)); }
+#cS3, #gS3, #cMine, #gMine, #cJudge, #gJudge, #gNav { scroll-margin-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .playw { display: grid; justify-items: center; gap: 2px; }
 .ic.play { width: 68px; height: 68px; }
 .ic.play::before { content: ''; position: absolute; inset: 5px; border-radius: 50%; background: var(--accent); transition: transform .28s var(--ease); }
@@ -889,16 +900,15 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 
 <main id="check" class="hidden">
   <div class="bar"><button class="back" data-back="" aria-label="Назад на полку"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Проверка</button><span class="cnt" id="cCnt"></span></div>
-  <p class="sub" id="cSub"></p>
   <section class="card">
-    <p class="small muted" id="cSrc"></p>
     <div class="line"><span class="ru" id="cRu"></span><div class="slot" id="cSlot"></div><div class="gloss hidden" id="cGloss"></div></div>
     <button class="btn primary wide" id="cCheck">Сверить</button>
     <div class="row hidden" id="cS3"><button class="btn" id="cAgain" style="flex:1">Ещё раз</button><button class="btn primary" id="cOn" style="flex:1">Дальше</button></div>
     <button class="link hidden" id="cMine">Моё верно</button>
+    <p class="small muted hidden" id="cJudge"></p>
   </section>
   <p class="muted hidden" id="cDone">Проверять больше нечего — до завтра.</p>
-  <nav class="dock c3 hidden" id="cPlayRow" aria-label="Звук"><div>
+  <nav class="dock c3 mini hidden" id="cPlayRow" aria-label="Звук"><div>
     <button class="ic slower" aria-label="Медленнее"></button>
     <button class="ic play" id="cPlay" aria-label="Слушать"></button>
     <button class="ic faster" aria-label="Быстрее"></button>
@@ -941,11 +951,10 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <div class="blocks" id="gBlocks"></div>
     <button class="link small" id="gOpora" style="justify-self:start"></button>
     <div class="slot" id="gSlot"></div>
-    <div class="sbhint hidden" id="gHint"></div>
     <button class="btn primary wide" id="gCheck">Сверить</button>
     <p class="small muted hidden" id="gNoVoice">На этом устройстве нет греческого голоса — шаг без звука.</p>
     <div class="row hidden" id="gS3"><button class="btn" id="gAgain" style="flex:1">Ещё раз</button><button class="btn primary" id="gOn" style="flex:1">Дальше</button></div>
-    <div class="row" style="justify-content:space-between">
+    <div class="row" id="gNav" style="justify-content:space-between">
       <button class="link small hidden" id="gMine">Моё тоже верно?</button>
       <button class="link small" id="gSkip">Пропустить</button>
       <button class="link small" id="gFlag" style="margin-left:auto">Неверно?</button>
@@ -957,7 +966,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <p class="hint" id="gEndTxt">Цепочка пройдена.</p>
     <div class="row"><button class="btn" id="gExit" style="flex:1">Выйти</button><button class="btn" id="gRe" style="flex:1">Ещё раз эту</button><button class="btn primary" id="gMore" style="flex:1">Следующая</button></div>
   </section>
-  <nav class="dock c3 hidden" id="gPlayRow" aria-label="Звук"><div>
+  <nav class="dock c3 mini hidden" id="gPlayRow" aria-label="Звук"><div>
     <button class="ic slower" aria-label="Медленнее"></button>
     <button class="ic play" id="gPlay" aria-label="Слушать"></button>
     <button class="ic faster" aria-label="Быстрее"></button>

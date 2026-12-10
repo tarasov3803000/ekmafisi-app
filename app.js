@@ -1351,9 +1351,15 @@ function charDiff(u, o) {  /* слово человека и верное → р
 /* в верном слово с ошибкой выделяется целиком, подложкой (Ваше слово, 28.11.2026): красной — ошибка в буквах, жёлтой — только ударение;
    в своём — по-прежнему по буквам */
 const whole = (h, w) => h.includes('class="cx') ? `<span class="cx cw">${esc(w)}</span>` : h.includes('class="ca') ? `<span class="ca cw">${esc(w)}</span>` : h;
+/* растянутое междометие (10.12.2026): «Ahhh» = «Ah», «Ωχχχ» = «Ωχ» — три и больше одинаковых букв подряд считаются одной */
+const clp = w => gl(w).map(gb).join('').replace(/(.)\1{2,}/gu, '$1');
+const stretched = (u, o) => clp(u) === clp(o) && gl(u).map(gb).join('') !== gl(o).map(gb).join('');
+/* слово чужого письма (10.12.2026, Ваше слово: «прощать ошибки в других языках», «στο waiting room»): в греческом — латиница,
+   в английском — греческие и русские буквы. Такое слово эталона не проверяется: верно, как бы ни было написано, и даже пропущенное */
+const foreign = (w, lang) => lang === 'en' ? /[\u0370-\u03ff\u1f00-\u1fff\u0400-\u04ff]/.test(w) : /[A-Za-z]/.test(w) && !/[\u0370-\u03ff\u1f00-\u1fff]/.test(w);
 function sim(u, o) {  /* 2 — то же слово (без ударений), иначе доля совпавших букв, если не меньше половины */
   const A = gl(u).map(gb), B = gl(o).map(gb);
-  if (A.join('') === B.join('')) return 2;
+  if (A.join('') === B.join('') || clp(u) === clp(o)) return 2;
   const v = 1 - lev(A, B)[A.length][B.length] / Math.max(A.length, B.length);
   return v >= .5 ? v : -1;
 }
@@ -1393,7 +1399,7 @@ function diff(user, orig, lang) {
   B.forEach((x, k) => {
     const qs = own(pb, k), q0 = mb[qs[0]], ka0 = q0 !== null ? pa[q0].k : -1;
     if (qs.length === 1 && q0 !== null && A[ka0].parts.length === 1) {  /* слово против слова — по буквам (ударение — пометкой) */
-      if (lang === 'en' && pa[q0].p === pb[qs[0]].p) { U[ka0] = esc(A[ka0].w); O[k] = esc(x.w); gw[k] = 0; }  /* colour = color, I = i */
+      if ((lang === 'en' && pa[q0].p === pb[qs[0]].p) || stretched(A[ka0].w, x.w) || foreign(x.w, lang)) { U[ka0] = esc(A[ka0].w); O[k] = esc(x.w); gw[k] = 0; }  /* colour = color, I = i; Ahhh = Ah; чужое письмо */
       else { [U[ka0], O[k]] = charDiff(A[ka0].w, x.w); O[k] = whole(O[k], x.w); gw[k] = wordGrade(A[ka0].w, x.w); }
       okU[ka0] = true; uw[ka0] = gw[k];
     } else if (qs.every(q => mb[q] !== null && pa[mb[q]].p === pb[q].p)) {  /* все части совпали — верно, как бы ни было записано (I'm = I am) */
@@ -1407,6 +1413,10 @@ function diff(user, orig, lang) {
   });
   /* часть слова-сокращения, сведённая с верным словом, — не лишнее */
   pa.forEach((x, q) => { if (ma[q] !== null) okU[x.k] = true; });
+  /* чужое письмо: несведённое слово эталона — не пропуск; своё слово чужого письма при таком эталоне — не лишнее */
+  const fB = B.map(x => foreign(x.w, lang));
+  B.forEach((x, k) => { if (fB[k] && gw[k]) { gw[k] = 0; O[k] = esc(x.w); } });
+  if (fB.some(Boolean)) A.forEach((x, k) => { if (!okU[k] && foreign(x.w, lang)) { okU[k] = true; uw[k] = 0; U[k] = esc(x.w); } });
   /* знаки препинания эталона — в показ (29.11.2026, Ваше слово: «в русском запятые есть, а в сверке английский без запятых»);
      сверка их не видит, а показ теряли: между словами — до пробела к прошлому слову, после — к следующему */
   const pu = B.map(() => ({ pre: '', suf: '' }));
@@ -1741,40 +1751,76 @@ function checkRender() {
   $('cDone').classList.toggle('hidden', !done);
   document.querySelector('#check .card').classList.toggle('hidden', done);
   $('cCnt').textContent = done ? '' : `${ck.k + 1} / ${ck.q.length}`;
-  if (done) { $('cSub').textContent = ''; return; }
+  if (done) return;
   const it = ck.q[ck.k]; setText(it.id, true);
   const p = P[it.i];
-  $('cSub').textContent = `Переведите фразу ${LG(M).to}`;
-  $('cSrc').textContent = M.title;
+  /* подписи «Переведите фразу на …» и название текста убраны (10.12.2026, Ваше слово: место и внимание) */
   $('cRu').textContent = p.ru;
   const res = ck.res;
   if (!res) {
-    $('cSlot').innerHTML = `<textarea id="cIn" lang="${esc(M.lang || 'el')}" rows="2" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${esc(p.ru)}"></textarea>`;
+    $('cSlot').innerHTML = taHtml('cIn', M.lang || 'el', p.ru);
     if (ck.keep) $('cIn').value = ck.keep;
-  } else $('cSlot').innerHTML = `<div class="cmp">${res.a ? `<span class="el you">${res.d.u}</span>` : ''}<span class="el">${res.a ? origTap(res.d, p) : `<span class="miss">${wordsHtml(p)}</span>`}</span><span class="grade ${res.g}">${GRADE_LBL[res.g]}</span></div>`;
+    taFitTo($('cIn'), TX(p));
+  } else $('cSlot').innerHTML = `<div class="cmp">${res.a ? `<span class="el you">${res.d.u}</span>` : ''}<span class="el">${res.a ? (res.fixed ? res.d.o : origTap(res.d, p)) : `<span class="miss">${wordsHtml(p)}</span>`}</span><span class="grade ${res.g}">${GRADE_LBL[res.g]}</span></div>`;
   wPopHide(); $('cGloss').classList.add('hidden');
+  $('cJudge').classList.toggle('hidden', !(res && res.note)); $('cJudge').textContent = (res && res.note) || '';
   $('cCheck').classList.toggle('hidden', !!res);
   $('cPlayRow').classList.toggle('hidden', !res);
   $('cS3').classList.toggle('hidden', !res);
   if (res) $('cOn').classList.toggle('hidden', res.g === 'r');
-  $('cMine').classList.toggle('hidden', !(res && res.a && res.g !== 'g'));
+  $('cMine').classList.toggle('hidden', !(res && res.a && res.g !== 'g' && !res.judged));
+  $('cMine').disabled = false; $('cMine').textContent = 'Моё верно';
   paintOwner(); paintSpeed();
+  if (res) seeLast(['cS3', 'cMine', 'cJudge']);
+}
+/* поле ответа — сразу по размеру будущего текста (10.12.2026, Ваше слово: «чтобы руками не двигать», на любом масштабе):
+   двойник под полем держит высоту эталона или написанного, что длиннее; растёт вместе с текстом */
+/* после сверки — последнее видимое из кнопок ответа над нижним рядом звука (при крупном масштабе оно уходило под ряд) */
+const seeLast = ids => afterShow(() => { const b = ids.map($).filter(x => !x.classList.contains('hidden')).pop(); if (b) b.scrollIntoView({ block: 'nearest' }); });
+const taHtml = (id, lang, label) => `<div class="ta"><div class="ta-g" aria-hidden="true"></div><textarea id="${id}" lang="${esc(lang)}" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${esc(label)}"></textarea></div>`;
+function taFitTo(t, o) { t.dataset.o = o; const v = t.value; t.previousElementSibling.textContent = (v.length > o.length ? v : o) + ' '; }
+document.addEventListener('input', e => { const t = e.target; if (t.matches('.ta textarea[data-o]')) taFitTo(t, t.dataset.o); });
+/* принятые «Моё верно» в «Проверке» — по фразе ({ 'текст:фраза': [варианты] }), на всех устройствах (настройка mine): сверка берёт и их */
+const MINEKEY = 'ekmafisi.mine';
+const ckMine = (m, p) => ((read(MINEKEY) || {})[m.id + ':' + p.id]) || [];
+function ckDiff(a, p) {  /* сверка с эталоном и с принятыми своими вариантами — лучший результат */
+  let best = diffN(a, TX(p), M.lang);
+  ckMine(M, p).forEach(v => { const d = diff(a, v, M.lang); if ('gyr'.indexOf(d.g) < 'gyr'.indexOf(best.g)) best = d; });
+  return best;
 }
 $('cCheck').onclick = () => {
   const it = ck.q[ck.k], p = P[it.i], a = $('cIn').value.trim();
-  const d = a ? diffN(a, TX(p), M.lang) : null;
+  const d = a ? ckDiff(a, p) : null;
   ck.res = { a, d, g: d ? d.g : 'r' };
   if (!ck.tries) { if (a) S.written[p.id] = a; mark(it.i, ck.res.g, 'check'); }  /* оценка — по первой попытке */
   ck.tries++; ck.keep = null; checkRender(); buzzGrade([ck.res.g]);
 };
-/* «Моё верно» (29.11.2026): сверка не узнала верное (другое слово, другой порядок) — Вы сами ставите «знаю»; оценка сверки снимается
-   (unchk), в расчёт FSRS идёт «знаю». Без ИИ: цвет ставит человек */
-$('cMine').onclick = () => {
-  const it = ck.q[ck.k], p = P[it.i];
-  logAdd(M, S, { p: p.id, c: null, m: 'unchk' }); mark(it.i, 'g', 'check');
-  ck.res = { ...ck.res, d: diff(ck.res.a, ck.res.a, M.lang), g: 'g' }; checkRender();
+/* «Моё верно»: сверка не узнала верное (другое слово, другой порядок, вольный перевод). С 10.12.2026 (Ваше слово: ребёнок
+   нажимал на всё подряд; «соглашаться только на осмысленные исправления») — решает ИИ, как «Моё тоже верно?» в «Собери»:
+   верно — оценка сверки снимается (unchk), ставится «знаю», вариант запоминается для этой фразы; неверно — оценка остаётся,
+   сверка показывается против Вашего же ответа с исправленными ошибками (fixed) и коротким объяснением. Опечатка — всегда ошибка */
+async function judge(lang, ru, answer, variants) {
+  return EK.fn({ action: 'judge', lang, ru, answer, variants });
+}
+const judgeErr = () => EK.DEV ? 'В режиме проверки без входа ИИ не спрашиваем.' : navigator.onLine ? 'Не вышло спросить — попробуйте позже.' : 'Нет сети — проверить «Моё верно» можно со связью.';
+$('cMine').onclick = async () => {
+  const it = ck.q[ck.k], p = P[it.i], res = ck.res, m = M;
+  $('cMine').disabled = true; $('cMine').textContent = 'Проверяю…';
+  let r;
+  try { r = await judge(m.lang || 'el', p.ru, res.a, [TX(p), ...ckMine(m, p)]); }
+  catch (e) { $('cMine').disabled = false; $('cMine').textContent = 'Моё верно'; $('cJudge').classList.remove('hidden'); $('cJudge').textContent = judgeErr(); return; }
+  if (ck.res !== res || M !== m) return;  /* ушли к другой фразе, пока ждали */
+  if (r.ok) {
+    const all = read(MINEKEY) || {}, k = m.id + ':' + p.id; all[k] = [...new Set([...(all[k] || []), res.a])]; write(MINEKEY, all); setSynced('mine', all);
+    if (ck.tries <= 1) { logAdd(M, S, { p: p.id, c: null, m: 'unchk' }); mark(it.i, 'g', 'check'); }
+    ck.res = { ...res, d: diff(res.a, res.a, M.lang), g: 'g', judged: 1, note: 'Верно. ' + (r.note || '') };
+  } else {
+    const fx = (r.fixed || '').trim(), d = fx && fx !== res.a ? diff(res.a, fx, M.lang) : res.d;
+    ck.res = { ...res, d, fixed: d !== res.d ? fx : '', judged: 1, note: 'Неверно. ' + (r.note || '') };
+  }
+  checkRender();
 };
-$('cAgain').onclick = () => { stop(); ck.keep = ck.res.g === 'g' ? ck.res.a : ''; ck.res = null; checkRender(); $('cIn').focus({ preventScroll: true }); };
+$('cAgain').onclick = () => { stop(); ck.keep = ck.res.g === 'g' ? ck.res.a : ''; ck.res = null; checkRender(); $('cIn').focus({ preventScroll: true }); window.scrollTo(0, 0); };
 $('cOn').onclick = () => ckStep(1, true);
 /* к пройденной фразе и обратно (⌘← / ⌘→, 09.12.2026: «Следующая» нажата случайно): фраза — как её оставили (сверка, оценка);
    оценка ставится по первой попытке, повторно не ставится (tries). Дальше пройденного — только «Следующая» */
@@ -2134,36 +2180,32 @@ function goRender() {
   $('gBlocks').innerHTML = shuffle(bl).map(b => gl[b] ? `<span class="nw">${esc(b)}<i>${esc(gl[b])}</i></span>` : `<span>${esc(b)}</span>`).join('');
   $('gBlocks').classList.toggle('hidden', !bl.length);
   $('gOpora').textContent = SB.opora ? 'без опоры' : 'показать опору';
-  const r = go.res, final = r && (r.g === 'g' || go.tries >= 2);
+  /* сверка — как в «Проверке» (10.12.2026, Ваше слово: «вместо словесных наставлений — сразу, с первого раза, правильный
+     результат и исправление ошибок»): своё с разметкой букв, под ним ближайший верный вариант, оценка. Прежде первая ошибка
+     давала только подчёркивание и намёк («Исправьте сами: окончание»), образец — со второй попытки */
+  const r = go.res, final = !!r;
   if (!r) {
-    $('gSlot').innerHTML = `<textarea id="gIn" lang="${go.lang}" rows="2" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${esc(it.ru)}"></textarea>`;
+    $('gSlot').innerHTML = taHtml('gIn', go.lang, it.ru);
     if (go.keep) $('gIn').value = go.keep;
-  } else if (!final) {  /* первая ошибка: свои неверные слова подчёркнуты, намёк, верного ответа нет */
-    $('gSlot').innerHTML = `<div class="cmp"><span class="el you">${r.d.words.map(w => w.e || w.extra ? `<span class="und">${esc(w.w)}</span>` : esc(w.w)).join(' ')}</span></div>`;
+    taFitTo($('gIn'), it.el.reduce((a, b) => b.length > a.length ? b : a, ''));
   } else {
-    $('gSlot').innerHTML = `<div class="cmp"><span class="el you">${r.d.u}</span><span class="el">${r.d.o}</span><span class="grade ${go.grades[go.q[go.k]] || r.g}">${GRADE_LBL[go.grades[go.q[go.k]] || r.g]}</span></div>`
-      + (r.alt && r.g === 'g' ? `<p class="muted">Другой порядок слов — тоже верно. Эталон: ${esc(it.el[0])}</p>` : '');
-  }
-  $('gHint').classList.toggle('hidden', !(r && !final));
-  if (r && !final) {
-    const kinds = new Set();
-    r.d.words.forEach(w => { if (w.extra) kinds.add('лишнее слово'); else if (w.e) kinds.add(w.w.length <= 3 ? 'артикль или служебное слово' : go.lang === 'en' ? 'форма слова' : 'окончание'); });
-    if (r.d.miss) kinds.add('не хватает слова');
-    /* английский: те же слова в другом порядке (Dad not will buy) — «порядок слов», а не «лишнее» и «пропущенное» (28.11.2026) */
-    if (go.lang === 'en' && kinds.size && sbSame(r.a, r.v)) { kinds.clear(); kinds.add('порядок слов'); }
-    $('gHint').innerHTML = `<span class="hint">Исправьте сами: ${esc([...kinds].join(', ') || 'проверьте форму')}</span>` + (it.change ? `<span class="muted">Что поменялось от прошлого шага: ${esc(it.change)}</span>` : '');
+    const g = go.grades[go.q[go.k]] || r.g;
+    $('gSlot').innerHTML = `<div class="cmp">${r.a ? `<span class="el you">${r.d.u}</span>` : ''}<span class="el">${r.a ? r.d.o : `<span class="miss">${esc(r.v)}</span>`}</span><span class="grade ${g}">${GRADE_LBL[g]}</span></div>`
+      + (r.alt && r.g === 'g' && !r.judged ? `<p class="muted">Другой порядок слов — тоже верно. Эталон: ${esc(it.el[0])}</p>` : '');
   }
   $('gCheck').classList.toggle('hidden', !!r);
   $('gPlayRow').classList.toggle('hidden', !final);
   $('gNoVoice').classList.toggle('hidden', !(final && go.lang === 'el' && !elVoice()));  /* английский — голос Google по запросу, нет — голос телефона */
   $('gS3').classList.toggle('hidden', !r);
   $('gOn').classList.toggle('hidden', !final || r.g === 'r');  /* «не знаю» — только «Ещё раз» */
-  $('gMine').classList.toggle('hidden', !(r && r.g !== 'g' && r.a));
-  $('gJudge').classList.add('hidden');
+  $('gMine').classList.toggle('hidden', !(r && r.g !== 'g' && r.a && !r.judged));
+  $('gMine').disabled = false;
+  $('gJudge').classList.toggle('hidden', !(r && r.note)); $('gJudge').textContent = (r && r.note) || '';
   $('gFlagBox').classList.add('hidden');
   $('gFlag').textContent = 'Неверно?';
   $('gSkip').classList.toggle('hidden', !!final);
   paintSpeed(); paintOwner();
+  if (r) seeLast(['gS3', 'gNav', 'gJudge']);
 }
 /* Порядок слов в греческом свободный («Πάντα φεύγει η τέλεια στιγμή» = «Η τέλεια στιγμή πάντα φεύγει», 7 ноября 2026).
    Эталон el[0] режется по разметке words на части: именная группа (предлог, указательное, артикль, прилагательные,
@@ -2244,9 +2286,6 @@ function sbOrders(it, lang = 'el') {
   perm(parts.map((_, k) => k), []);
   return out;
 }
-/* те же слова (части сокращений: won't = will not) без учёта порядка */
-const sbBag = s => tokEn(s).flatMap(partsEn).sort().join(' ');
-const sbSame = (a, b) => !!a && sbBag(a) === sbBag(b);
 /* сверка с ближайшим: эталоны, их перестановки и признанные «Моё тоже верно?»; меньше оценка, потом меньше ошибок, при равенстве — эталон.
    Английский: 's после существительного — и is, и has (Dad's going to = Dad is going to; my dog's eaten = has eaten); сверка
    раскладывает 's как притяжательное, поэтому ответ пробуется и с is / has — совпало так, верно и написанное */
@@ -2266,8 +2305,9 @@ $('gCheck').onclick = () => {
   const b = a ? sbBest(a, it, go.chain.id) : { d: diff('', it.el[0], go.lang), v: it.el[0] };
   go.tries++;
   go.res = { a, d: b.d, v: b.v, alt: !!b.alt, g: a ? b.d.g : 'r' };
-  if (go.tries === 1 && go.res.g === 'g') sbMark(k, 'g', a);
-  else if (go.tries === 2) sbMark(k, go.res.g === 'g' ? 'y' : 'r', a);
+  /* оценка — по первой попытке: верно — «знаю», иначе — «не знаю» (ошибка в окончании или артикле — то, что тренируется);
+     после образца «Ещё раз» — переписать верно, оценка не меняется */
+  if (go.tries === 1) sbMark(k, go.res.g === 'g' ? 'g' : 'r', a);
   goRender(); buzzGrade([go.res.g]);
 };
 function sbMark(k, c, a) {
@@ -2284,8 +2324,7 @@ function sbMark(k, c, a) {
 }
 $('gAgain').onclick = () => {
   stop(); sbHush();
-  if (go.tries >= 2 && go.res.g !== 'g') go.tries = 1;  /* после образца — ещё попытка, оценка уже стоит */
-  go.keep = ''; go.res = null; goRender(); $('gIn').focus({ preventScroll: true });
+  go.keep = ''; go.res = null; goRender(); $('gIn').focus({ preventScroll: true }); window.scrollTo(0, 0);
 };
 $('gOn').onclick = () => {
   sbHush();
@@ -2336,20 +2375,23 @@ $('gSkip').onclick = () => {
 };
 /* «Моё тоже верно?» — суждение ИИ (Sonnet) по кнопке; верно — оценка «знаю» поверх, вариант запоминается в цепочке на этом устройстве */
 $('gMine').onclick = async () => {
-  const k = go.q[go.k], it = go.chain.items[k];
-  $('gJudge').classList.remove('hidden'); $('gJudge').textContent = 'Спрашиваю…';
-  try {
-    const r = await EK.fn({ action: 'judge', lang: go.lang, ru: it.ru, answer: go.res.a, variants: it.el });
-    $('gJudge').textContent = (r.ok ? 'Верно. ' : 'Неверно. ') + (r.note || '');
-    if (r.ok) {  /* признанный вариант запоминается в настройках (синхронно на всех устройствах) — сверка примет его и в следующий раз */
-      const m = ((SB.mine = SB.mine || {})[go.chain.id] = SB.mine[go.chain.id] || {});
-      m[it.n] = [...new Set([...(m[it.n] || []), go.res.a])]; saveSB();
-      const note = $('gJudge').textContent;
-      go.grades[k] = null; sbMark(k, go.tries <= 1 ? 'g' : 'y', go.res.a);
-      go.res = { ...go.res, d: diff(go.res.a, go.res.a, go.lang), v: go.res.a, alt: false, g: 'g' };
-      goRender(); $('gJudge').classList.remove('hidden'); $('gJudge').textContent = note;
-    }
-  } catch (e) { $('gJudge').textContent = EK.DEV ? 'В режиме проверки без входа ИИ не спрашиваем.' : navigator.onLine ? 'Не вышло спросить — попробуйте позже.' : 'Нет сети.'; }
+  const k = go.q[go.k], it = go.chain.items[k], res = go.res, g0 = go;
+  $('gMine').disabled = true; $('gJudge').classList.remove('hidden'); $('gJudge').textContent = 'Проверяю…';
+  const mine = ((SB.mine || {})[go.chain.id] || {})[it.n] || [];
+  let r;
+  try { r = await judge(go.lang, it.ru, res.a, [...it.el, ...mine]); }
+  catch (e) { $('gMine').disabled = false; $('gJudge').textContent = judgeErr(); return; }
+  if (go !== g0 || go.res !== res) return;  /* ушли к другому шагу, пока ждали */
+  if (r.ok) {  /* признанный вариант запоминается в настройках (синхронно на всех устройствах) — сверка примет его и в следующий раз */
+    const m = ((SB.mine = SB.mine || {})[go.chain.id] = SB.mine[go.chain.id] || {});
+    m[it.n] = [...new Set([...(m[it.n] || []), res.a])]; saveSB();
+    if (go.tries <= 1) { go.grades[k] = null; sbMark(k, 'g', res.a); }
+    go.res = { ...res, d: diff(res.a, res.a, go.lang), v: res.a, alt: false, g: 'g', judged: 1, note: 'Верно. ' + (r.note || '') };
+  } else {  /* неверно: сверка — против своего же ответа с исправленными ошибками */
+    const fx = (r.fixed || '').trim(), d = fx && fx !== res.a ? diff(res.a, fx, go.lang) : res.d;
+    go.res = { ...res, d, v: fx || res.v, judged: 1, note: 'Неверно. ' + (r.note || '') };
+  }
+  goRender();
 };
 /* голос: греческий — голос телефона (synthesis el-GR); английский (28.11.2026) — Google Leda, как озвучка по нажатию
    (функция golos, кэш звука словаря — Slovar.yazyk('en').zvuk), нет сети или звука — голос телефона en; скорость — та же лесенка */
@@ -3006,6 +3048,7 @@ EK.onRemote = ({ progress, log, settings }) => {
     T[k] = r;
     if (G_SYNC.includes(k)) G[k] = r.v;
     else if (k === 'flags') write(FKEY, r.v || {});
+    else if (k === 'mine') write(MINEKEY, r.v || {});  /* принятые «Моё верно» «Проверки» (10.12.2026) */
     else if (k === 'soberi') { SB = Object.assign(SB, r.v || {}); write(SBKEY, SB); }
     else if (k === 'glagoly') { GL = Object.assign(GL, r.v || {}); write(GLKEY, GL); }
     else if (k === 'izbr') write('ekmafisi.izbr', r.v || []);  /* → ekmafisi.<id>.izbr, избранные слова словаря (app/slovar.js) */

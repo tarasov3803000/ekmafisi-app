@@ -782,6 +782,11 @@ const sozdat = LANG => {
 .slv-ex .r { display: block; color: var(--muted); font-size: var(--t-s); }
 .slv-src { font-size: var(--t-xs); font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; vertical-align: middle; position: relative; top: -.08em; }
 .slv-art h2 { margin: 6px 0 0; font-size: var(--t-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+/* «Παθητική φωνή γράφομαι 🔊» — заголовок блока страдательного залога; форма — греческим кеглем строки, без прописных */
+.slv-art h2.slv-psh { display: flex; align-items: center; gap: .6em; flex-wrap: wrap; }
+.slv-psh .f { font: 600 var(--t-l)/1.2 var(--f-el); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.slv-psh .slv-link.f { color: var(--accent); text-decoration: none; }
+.slv-psh .slv-exsay { margin: 0; top: 0; }
 .slv-ph { display: grid; gap: 6px; }
 .slv-ph div { font-size: var(--t-s); }
 .slv-ph .e { font: var(--t-m) var(--f-el); }
@@ -953,7 +958,7 @@ const sozdat = LANG => {
       if (gl && TB_NET.has(zag)) continue;
       if (gl && z && z !== voice) {  /* 🔊 у залога — четыре основные формы этого залога (Ваше слово 10.12.2026) */
         voice = z; const f = formy4(bloki, z);
-        h += `<h2 class="slv-voice"><span>${esc(voice)}</span>${f ? fsay(f.filter(Boolean).map(x => x[0])) : ''}</h2>`;
+        h += `<h2 class="slv-voice"><span lang="el">${esc(voice)}</span>${f ? fsay(f.filter(Boolean).map(x => x[0])) : ''}</h2>`;
       }
       if (gl && TB_PROST[zag]) {  /* повелительное: оба вида одной таблицей — второй блок того же залога подбирается сюда */
         const pr = bloki.filter(b => TB_PROST[b[0]] && b[2][0] === z && b[3].length);
@@ -1096,8 +1101,8 @@ const sozdat = LANG => {
   const STAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/></svg>';
   const starHtml = l => { const on = izbr().some(x => x.l === l), t = on ? 'Убрать из избранного' : 'В избранное';
     return `<button class="slv-star${on ? ' on' : ''}" aria-pressed="${on}" aria-label="${t}" data-tip="${t}">${STAR}</button>`; };
-  const exStarHtml = (f, zi, xi, P = primery()) => { const on = P.some(x => x.f === f), t = on ? 'Убрать из своих фраз' : 'На блокировку и в проверку';
-    return `<button class="slv-exstar${on ? ' on' : ''}" data-z="${zi}" data-x="${xi}" aria-pressed="${on}" aria-label="${t}" data-tip="${t}">${STAR}</button>`; };
+  const exStarHtml = (f, zi, xi, P = primery(), ps) => { const on = P.some(x => x.f === f), t = on ? 'Убрать из своих фраз' : 'На блокировку и в проверку';
+    return `<button class="slv-exstar${on ? ' on' : ''}" data-z="${zi}" data-x="${xi}"${ps ? ' data-ps="1"' : ''} aria-pressed="${on}" aria-label="${t}" data-tip="${t}">${STAR}</button>`; };
   const CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
   const FR = '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="1.5" y="9" width="3" height="5.5" rx="1"/><rect x="6.5" y="5.5" width="3" height="9" rx="1"/><rect x="11.5" y="2" width="3" height="12.5" rx="1"/></svg>';
   const POS = [['глагол', 'v'], ['гл.', 'v'], ['фраз', 'v'], ['сущ', 'n'], ['выраж', 'c'], ['идиом', 'c'], ['прил', 'a'], ['нареч', 'd'], ['местоим', 'p'], ['предлог', 'r'], ['союз', 'c'], ['частица', 'q'],
@@ -1377,16 +1382,16 @@ const sozdat = LANG => {
       if (b) { b.dataset.zf ? play(sayText(b.dataset.zf), null, b) : play(sayText(s.s), s.a && D.zvuk ? D.zvuk + s.a + '.mp4' : null, b); return; }
       const xs = e.target.closest('.slv-exstar');
       if (xs) {  /* свой пример: на блокировку и в проверку / убрать; новые сверху */
-        const z = s.z[+xs.dataset.z], ex = z.ex[+xs.dataset.x], on = !xs.classList.contains('on');
+        const z = (xs.dataset.ps ? s.ps.z : s.z)[+xs.dataset.z], ex = z.ex[+xs.dataset.x], on = !xs.classList.contains('on');
         const v = primery().filter(x => x.f !== ex.el);
         if (on) v.unshift({ f: ex.el, ru: ex.ru, l: s.s, z: z.ru, a: ex.a || '', t: new Date().toISOString() });
         nastrSet(PR, v);
-        xs.outerHTML = exStarHtml(ex.el, xs.dataset.z, xs.dataset.x, v);
+        xs.outerHTML = exStarHtml(ex.el, xs.dataset.z, xs.dataset.x, v, !!xs.dataset.ps);
         window.dispatchEvent(new CustomEvent('ekmafisi-primery', { detail: { lang: LANG } }));
         return;
       }
       const x = e.target.closest('.slv-exsay');
-      if (x) { const ex = s.z[+x.dataset.z].ex[+x.dataset.x]; play(sayText(ex.el), ex.a && D.zvukP ? D.zvukP + ex.a + '.mp4' : null, x); }
+      if (x) { const ex = (x.dataset.ps ? s.ps.z : s.z)[+x.dataset.z].ex[+x.dataset.x]; play(sayText(ex.el), ex.a && D.zvukP ? D.zvukP + ex.a + '.mp4' : null, x); }
     });
 
     /* заказанная статья пришла (eOtvet): открыта она — перерисовать */
@@ -1439,8 +1444,15 @@ const sozdat = LANG => {
       const nr = notaRazbor(s);
       h += `<div class="slv-nota">${notaHtml(s, t0, nr)}</div>`;
       const PRL = primery();
-      h += '<ol class="slv-z">' + s.z.map((z, zi) => `<li><span class="ru">${z.lb ? `<span class="lb">${esc(z.lb)}</span>` : ''}${esc(z.ru)}</span>${z.ex ? '<ul class="slv-ex">' + z.ex.map((x, xi) =>
-        `<li><span class="e" lang="${LANG}">${slova(x.el)}</span><button class="slv-exsay" data-z="${zi}" data-x="${xi}" aria-label="Произнести пример">${SPK}</button>${exStarHtml(x.el, zi, xi, PRL)}${SRC[x.src] ? `<span class="slv-src">${SRC[x.src]}</span>` : ''}<span class="r">${esc(x.ru)}</span></li>`).join('') + '</ul>' : ''}</li>`).join('') + '</ol>';
+      /* значения: ps — блок страдательного залога (у примеров data-ps); skryt — номера значений, ушедших в этот блок */
+      const znach = (zs, ps, skryt) => '<ol class="slv-z">' + zs.map((z, zi) => skryt && skryt.includes(zi) ? '' : `<li><span class="ru">${z.lb ? `<span class="lb">${esc(z.lb)}</span>` : ''}${esc(z.ru)}</span>${z.ex ? '<ul class="slv-ex">' + z.ex.map((x, xi) =>
+        `<li><span class="e" lang="${LANG}">${slova(x.el)}</span><button class="slv-exsay" data-z="${zi}" data-x="${xi}"${ps ? ' data-ps="1"' : ''} aria-label="Произнести пример">${SPK}</button>${exStarHtml(x.el, zi, xi, PRL, ps)}${SRC[x.src] ? `<span class="slv-src">${SRC[x.src]}</span>` : ''}<span class="r">${esc(x.ru)}</span></li>`).join('') + '</ul>' : ''}</li>`).join('') + '</ol>';
+      const ps = s.ps;
+      h += znach(s.z, false, ps && ps.z ? ps.h : null);
+      /* страдательный залог глагола (Ваше слово 10.12.2026, «1000 частотных»; tools/slovar_passiv.py): всегда под значениями —
+         на телефоне П ведёт к таблицам, не в статью. Форма — своя статья (βρίσκομαι) — ссылкой на неё */
+      if (ps) h += `<h2 class="slv-psh"><span lang="el">Παθητική φωνή</span>${ps.k ? `<button class="slv-link f" lang="${LANG}" data-l="${esc(ps.f)}">${esc(ps.f)} ›</button>`
+        : `<span class="f" lang="${LANG}">${esc(ps.f)}</span>${fsay([ps.f])}`}</h2>` + (ps.z ? znach(ps.z, true) : '');
       const vyr = [...nr.vyr, ...(s.f || [])];  /* образцы из заметки — первыми */
       if (vyr.length) h += '<h2>Выражения</h2><div class="slv-ph">' + vyr.map(x => `<div>${x.lb ? `<span class="lb">${esc(x.lb)}</span> ` : ''}<span class="e" lang="${LANG}">${slova(x.el)}</span>${x.ru ? ' — ' + esc(x.ru) : ''}</div>`).join('') + '</div>';
       h += `<div class="slv-zamb">${zametkiHtml(s, t0, nr)}</div>`;
