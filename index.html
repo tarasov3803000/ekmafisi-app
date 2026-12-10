@@ -245,6 +245,7 @@ table.kr th span { color: var(--accent); }
 /* уровень фразы (9.12.2026): слово вне списка человека — с переводом и видно всегда, даже без опоры */
 .blocks .nw { color: var(--ink); }
 .blocks .nw i { font: var(--t-s) var(--f-ui); font-style: normal; color: var(--muted); margin-left: .35em; }
+.blocks.new::before { content: 'новые слова'; flex-basis: 100%; font: var(--t-xs) var(--f-ui); color: var(--muted); letter-spacing: .02em; }
 .sb-lv { border-top: 0; min-height: 0; padding: 0 0 var(--s2); }
 .sb-lv > span { display: grid; } .sb-lv small { font-size: var(--t-xs); }
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
@@ -968,6 +969,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <div class="bar"><button class="back" data-back="soberi" aria-label="Назад к ступеням"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="gTtl">Собери</span></button><span class="cnt" id="gCnt"></span></div>
   <section class="card">
     <p class="ru-line" id="gRu" style="color:var(--ink)"></p>
+    <div class="blocks new" id="gNew"></div>
     <div class="blocks" id="gBlocks"></div>
     <button class="link small" id="gOpora" style="justify-self:start"></button>
     <div class="slot" id="gSlot"></div>

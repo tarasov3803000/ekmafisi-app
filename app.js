@@ -2065,7 +2065,7 @@ function renderStat() {
   const fr = n => `${nf(n)} ${plural(n, 'фраза', 'фразы', 'фраз')}`, due = dueList(lang).length;
   const R = [
     ['skor', 'Повторение', `пройдено ${fr(cnt.povt.size)}`], ['bt', 'Обратный перевод', `проверено ${fr(cnt.bt.size)}`],
-    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', `ступень ${sbStep(lang)} · ${sbLevel(lang)}`],
+    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', sbStep(lang) === SB_MIX ? 'блоки «ИС»' : `ступень ${sbStep(lang)} · ${sbLevel(lang)}`],
     ['nasluh', 'На слух', ''], ['ves', 'Весь текст', ''], ['home', 'Список фраз', '']
   ].filter(r => (per[r[0]] || 0) >= 30);
   $('stRezh').classList.toggle('hidden', !R.length);
@@ -2108,7 +2108,9 @@ const LADDER_EL = [
   { k: 'И3', t: 'имена: родительный падеж', ex: 'του / της / των' },
   { k: 'Г3', t: 'глаголы группы Γ (-ομαι, -άμαι)', ex: 'ντύνομαι, ντυνόμουν, ντύθηκα, θα ντυθώ' },
   { k: 'И4', t: 'имена: трудные типы', ex: '-ης / -ας, ж. р. на -ος, πολύς, -ύς' },
-  { k: 'Г4', t: 'слабые местоимения и повелительное', ex: 'το έφαγα · δώσ’ το μου' }
+  { k: 'Г4', t: 'слабые местоимения и повелительное', ex: 'το έφαγα · δώσ’ το μου' },
+  /* блоки «ИС» (10.12.2026, docs/soberi.md): 4 блока по 20 фраз, вин. и род., ед. и мн. вперемешку, слова новые и не повторяются */
+  { k: 'ИС', t: 'блоки: вин. и род., ед. и мн. вперемешку', ex: 'τον μεγάλο σκύλο · των μικρών παιδιών' }
 ];
 /* английский (28.11.2026, docs/grammatika.md): порядок — курс Р. Сафина (таблицы do, be, have, have been), поверх — упор Антона:
    порядок слов в вопросе (П), времена (Т, Д, В4), неправильные глаголы (Н), глагольное управление (У, Г1); семь тем сверх Сафина —
@@ -2166,13 +2168,18 @@ async function sbLoad(l = sbLang()) {
   if (!SBSTART[l]) try { SBSTART[l] = (await (await EK.content(l + '/soberi-start.json', navigator.onLine)).json()).chains; } catch (e) { SBSTART[l] = []; }
   try { const rows = await EK.chains(); if (rows) { SBC = rows.filter(r => SB_YAZ.includes(r.lang)).map(r => ({ id: r.id, lang: r.lang, step: r.step, level: r.level, chain: Object.assign({}, r.chain, { id: r.id, step: r.step, level: r.level || SB_LV_DEF[r.lang] }) })); write(SBCKEY, SBC); } } catch (e) { console.warn('chains', e); }
 }
-const sbStock = (step, l = sbLang(), lv = sbLevel(l)) => [...(SBSTART[l] || []).filter(c => c.step === step), ...SBC.filter(r => r.lang === l && r.step === step).map(r => r.chain)]
-  .filter(c => !SB.played.includes(c.id) && sbLv(c, l) === lv);
+/* блоки «ИС» от уровня фразы не зависят; виден первый непройденный (следующий открывается, когда пройден предыдущий) */
+const SB_MIX = 'ИС';
+const sbStock = (step, l = sbLang(), lv = sbLevel(l)) => {
+  const r = [...(SBSTART[l] || []).filter(c => c.step === step), ...SBC.filter(x => x.lang === l && x.step === step).map(x => x.chain)]
+    .filter(c => !SB.played.includes(c.id) && (step === SB_MIX || sbLv(c, l) === lv));
+  return step === SB_MIX ? r.sort((a, b) => (a.block || 0) - (b.block || 0)) : r;
+};
 /* пополнить запас ступени в фоне: слова — из зелёных и жёлтых фраз текстов языка, первый шаг — фраза из текста */
 let sbAsked = {};
 function sbRefill(step, l = sbLang(), lv = sbLevel(l)) {
   const key = l + ':' + step + ':' + lv;
-  if (EK.DEV || !navigator.onLine || sbAsked[key] || sbStock(step, l, lv).length >= 2) return;
+  if (step === SB_MIX || EK.DEV || !navigator.onLine || sbAsked[key] || sbStock(step, l, lv).length >= 2) return;
   sbAsked[key] = true;
   const words = {}, phrases = [];
   LIB.filter(m => m.lang === l).forEach(m => {
@@ -2208,8 +2215,8 @@ const shuffle = a => { const r = a.slice(); for (let i = r.length - 1; i > 0; i-
    (28.11.2026, Ваше слово: «прошли с ребёнком на 50 % — хотим тут же повторить») */
 const SBDKEY = 'ekmafisi.soberi.done';
 const sbDone = (step, l, lv = sbLevel(l)) => {
-  const own = (read(SBDKEY) || []).filter(c => c.lang === l && c.step === step && sbLv(c, l) === lv).reverse(), seen = new Set(own.map(c => c.id));
-  const st = (SBSTART[l] || []).filter(c => c.step === step && sbLv(c, l) === lv && SB.played.includes(c.id) && !seen.has(c.id));
+  const own = (read(SBDKEY) || []).filter(c => c.lang === l && c.step === step && (step === SB_MIX || sbLv(c, l) === lv)).reverse(), seen = new Set(own.map(c => c.id));
+  const st = (SBSTART[l] || []).filter(c => c.step === step && (step === SB_MIX || sbLv(c, l) === lv) && SB.played.includes(c.id) && !seen.has(c.id));
   return [...own, ...st.sort((a, b) => SB.played.indexOf(b.id) - SB.played.indexOf(a.id))];
 };
 async function sbGo(step, again = null) {
@@ -2217,7 +2224,7 @@ async function sbGo(step, again = null) {
   const l = sbLang();
   if (!SBSTART[l]) await sbLoad(l);
   const chain = again || sbStock(step, l)[0];
-  const lv = again ? sbLv(again, l) : sbLevel(l), ttl = `Собери · ${step} · ${lv}`;
+  const lv = again ? sbLv(again, l) : sbLevel(l), ttl = step === SB_MIX ? `Собери · ИС · блок ${chain ? chain.block : '—'} из 4` : `Собери · ${step} · ${lv}`;
   $('gTtl').textContent = ttl;
   $('gEnd').classList.add('hidden');
   document.querySelector('#sbgo .card').classList.toggle('hidden', !chain);
@@ -2225,6 +2232,10 @@ async function sbGo(step, again = null) {
     $('gEnd').classList.remove('hidden'); $('gMore').classList.add('hidden');
     const old = sbDone(step, l)[0];
     $('gRe').classList.toggle('hidden', !old); $('gRe').textContent = 'Повторить пройденную'; $('gRe').onclick = () => sbGo(step, old);
+    if (step === SB_MIX) {  /* блоки не заказываются у ИИ: либо все пройдены, либо ещё не выложены */
+      $('gEndTxt').textContent = (SBSTART[l] || []).some(c => c.step === SB_MIX) ? 'Все блоки пройдены.' + (old ? ' Можно повторить любой.' : '') : 'Блоки этой ступени ещё готовятся.';
+      go = null; return;
+    }
     $('gEndTxt').textContent = (navigator.onLine ? 'Готовлю занятие… Цепочки этой ступени кончились, новые придут через минуту-другую.' : 'Цепочки этой ступени кончились. Новые готовятся со связью.') + (old ? ' А пока можно повторить пройденную.' : '');
     /* ждём цепочку: генерация с проверкой — 1,5–3 минуты; спрашиваем каждые 30 с до 5 минут, потом честно говорим, что не вышло,
        и следующий заход просит заново (29.11.2026: И1 по-английски висела на «минуту-другую» без конца) */
@@ -2250,11 +2261,16 @@ function goRender() {
   const it = go.chain.items[go.q[go.k]];
   $('gCnt').textContent = `${go.k + 1} / ${go.q.length}`;
   $('gRu').textContent = it.ru;
-  if (SB.opora) go.opora.add(go.q[go.k]);  /* опору видели — шаг уже не «без опоры» */
-  /* слово вне списка человека (частотное уровня A2 / B1) — с переводом и видно всегда: упражнение тренирует формы, не вспоминание */
-  const gl = go.chain.gloss || {}, bl = (it.blocks || []).filter(b => SB.opora || gl[b]);
-  $('gBlocks').innerHTML = shuffle(bl).map(b => gl[b] ? `<span class="nw">${esc(b)}<i>${esc(gl[b])}</i></span>` : `<span>${esc(b)}</span>`).join('');
-  $('gBlocks').classList.toggle('hidden', !bl.length);
+  /* слово вне списка человека (частотное уровня A2 / B1, блоки «ИС») — новое, с переводом: отдельным подписанным рядом и видно всегда
+     (упражнение тренирует формы, не вспоминание слов). «Опора» — остальные слова шага; прятать нечего — ссылки нет
+     (10.12.2026, Ваше: «написано „без опоры“ — и всё равно её показывает, только по-другому») */
+  const gl = go.chain.gloss || {}, nw = (it.blocks || []).filter(b => gl[b]), kn = (it.blocks || []).filter(b => !gl[b]);
+  if (SB.opora && kn.length) go.opora.add(go.q[go.k]);  /* опору видели — шаг уже не «без опоры» */
+  $('gNew').innerHTML = shuffle(nw).map(b => `<span class="nw">${esc(b)}<i>${esc(gl[b])}</i></span>`).join('');
+  $('gNew').classList.toggle('hidden', !nw.length);
+  $('gBlocks').innerHTML = shuffle(kn).map(b => `<span>${esc(b)}</span>`).join('');
+  $('gBlocks').classList.toggle('hidden', !(SB.opora && kn.length));
+  $('gOpora').classList.toggle('hidden', !kn.length);
   $('gOpora').textContent = SB.opora ? 'без опоры' : 'показать опору';
   /* сверка — как в «Проверке» (10.12.2026, Ваше слово: «вместо словесных наставлений — сразу, с первого раза, правильный
      результат и исправление ошибок»): своё с разметкой букв, под ним ближайший верный вариант, оценка. Прежде первая ошибка
@@ -2416,7 +2432,7 @@ function sbEnd() {
   if (!String(go.chain.id).startsWith('start-')) EK.chainState(go.chain.id, 'played').catch(() => {});
   document.querySelector('#sbgo .card').classList.add('hidden');
   const c = Object.values(go.grades), n = x => c.filter(y => y === x).length;
-  $('gEndTxt').textContent = `Цепочка пройдена: знаю — ${n('g')}, с трудом — ${n('y')}, не знаю — ${n('r')}.`;
+  $('gEndTxt').textContent = `${go.step === SB_MIX ? 'Блок' : 'Цепочка'} пройден${go.step === SB_MIX ? '' : 'а'}: знаю — ${n('g')}, с трудом — ${n('y')}, не знаю — ${n('r')}.`;
   $('gMore').classList.remove('hidden'); $('gEnd').classList.remove('hidden');
   const ch = go.chain, st = go.step;
   $('gRe').classList.remove('hidden'); $('gRe').textContent = 'Ещё раз эту'; $('gRe').onclick = () => sbGo(st, ch);
