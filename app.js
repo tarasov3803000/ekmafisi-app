@@ -2168,19 +2168,29 @@ async function sbLoad(l = sbLang()) {
   if (!SBSTART[l]) try { SBSTART[l] = (await (await EK.content(l + '/soberi-start.json', navigator.onLine)).json()).chains; } catch (e) { SBSTART[l] = []; }
   try { const rows = await EK.chains(); if (rows) { SBC = rows.filter(r => SB_YAZ.includes(r.lang)).map(r => ({ id: r.id, lang: r.lang, step: r.step, level: r.level, chain: Object.assign({}, r.chain, { id: r.id, step: r.step, level: r.level || SB_LV_DEF[r.lang] }) })); write(SBCKEY, SBC); } } catch (e) { console.warn('chains', e); }
 }
-/* блоки «ИС» от уровня фразы не зависят; виден первый непройденный (следующий открывается, когда пройден предыдущий) */
+/* блоки «ИС» от уровня фразы не зависят; виден первый непройденный (следующий открывается, когда пройден предыдущий).
+   Блоки ступеней и уровней (10.12.2026, docs/soberi.md «Блоки на всех ступенях и уровнях»): 20 отдельных фраз, поле chain.block;
+   как только у ступени и уровня (греческий) есть блок, прежние цепочки (без block) — legacy: идут в запасе после блоков и помечены «прежняя»
+   (Ваше 10.12: «старые тоже оставь, пометь как-то» — вместо скрытия) */
 const SB_MIX = 'ИС';
+const sbAllOf = (step, l) => [...(SBSTART[l] || []).filter(c => c.step === step), ...SBC.filter(x => x.lang === l && x.step === step).map(x => x.chain)];
+const sbHasBlocks = (step, l = sbLang(), lv = sbLevel(l)) => l === 'el' && step !== SB_MIX && sbAllOf(step, l).some(c => c.block && sbLv(c, l) === lv);
 const sbStock = (step, l = sbLang(), lv = sbLevel(l)) => {
-  const r = [...(SBSTART[l] || []).filter(c => c.step === step), ...SBC.filter(x => x.lang === l && x.step === step).map(x => x.chain)]
-    .filter(c => !SB.played.includes(c.id) && (step === SB_MIX || sbLv(c, l) === lv));
-  return step === SB_MIX ? r.sort((a, b) => (a.block || 0) - (b.block || 0)) : r;
+  const r = sbAllOf(step, l).filter(c => !SB.played.includes(c.id) && (step === SB_MIX || sbLv(c, l) === lv));
+  if (step === SB_MIX) return r.filter(c => c.block).sort((a, b) => (a.block || 0) - (b.block || 0));
+  if (sbHasBlocks(step, l, lv)) return [...r.filter(c => c.block).sort((a, b) => a.block - b.block), ...r.filter(c => !c.block)];  /* блоки по порядку, потом прежние цепочки */
+  return r;
 };
 /* пополнить запас ступени в фоне: слова — из зелёных и жёлтых фраз текстов языка, первый шаг — фраза из текста */
 let sbAsked = {};
 function sbRefill(step, l = sbLang(), lv = sbLevel(l)) {
   const key = l + ':' + step + ':' + lv;
-  if (step === SB_MIX || EK.DEV || !navigator.onLine || sbAsked[key] || sbStock(step, l, lv).length >= 2) return;
+  if (step === SB_MIX || EK.DEV || !navigator.onLine || sbAsked[key] || (l === 'el' && sbHasBlocks(step, l, lv) ? sbStock(step, l, lv).some(c => c.block) : sbStock(step, l, lv).length >= 2)) return;
   sbAsked[key] = true;
+  /* греческий — блок (20 фраз): номер следующего и слова прежних блоков этой ступени и уровня, чтобы не повторялись */
+  const blocks = l === 'el' ? [...sbAllOf(step, l), ...(read(SBDKEY) || []).filter(c => c.lang === l && c.step === step)].filter(c => c.block && sbLv(c, l) === lv) : [];
+  const block = l === 'el' ? Math.max(0, ...blocks.map(c => c.block)) + 1 : undefined;
+  const exclude = l === 'el' ? [...new Set(blocks.flatMap(c => c.items.flatMap(it => it.blocks || [])))] : undefined;
   const words = {}, phrases = [];
   LIB.filter(m => m.lang === l).forEach(m => {
     const st = stateOf(m);
@@ -2190,7 +2200,7 @@ function sbRefill(step, l = sbLang(), lv = sbLevel(l)) {
       p.words.forEach(w => { if (w.l && !words[w.l]) { const L = m.lexicon[w.l] || {}; words[w.l] = { l: w.l, ru: L.ru || '', pos: L.pos || '' }; } });
     });
   });
-  EK.fn({ action: 'refill', lang: l, step, level: lv, words: Object.values(words), phrases: phrases.slice(-60) })
+  EK.fn({ action: 'refill', lang: l, step, level: lv, block, exclude, words: Object.values(words), phrases: phrases.slice(-60) })
     .then(() => sbLoad(l)).catch(e => { console.warn('refill', e); setTimeout(() => { sbAsked[key] = false; }, 600000); });
 }
 $('sbCard').onclick = () => { push('soberi'); soberiOpen(); };
@@ -2199,13 +2209,16 @@ async function soberiOpen() {
   show('soberi'); G.mode = 'soberi'; saveG();
   renderSteps(); await sbLoad(); if (shown('soberi')) renderSteps();
 }
+/* число справа: блоков осталось; «+N» — прежние цепочки (идут после блоков) */
+const sbCnt = (step, l) => { const st = sbStock(step, l), nb = st.filter(c => c.block).length; return sbHasBlocks(step, l) && st.length > nb ? `${nb} + ${st.length - nb}` : st.length; };
 function renderSteps() {
   const l = sbLang(), cur = sbStep(l), ok = !!SBSTART[l], lv = sbLevel(l);
   $('sbLevel').innerHTML = SB_LV.map(v => `<button data-lv="${v}" aria-pressed="${v === lv}">${v}</button>`).join('');
   $('sbLvTxt').textContent = SB_LV_TXT[lv];
   document.querySelectorAll('#sbLevel button').forEach(b => b.onclick = () => { sbSetLevel(b.dataset.lv, l); renderSteps(); });
-  $('sbSteps').innerHTML = ladder(l).map(x => `<button data-step="${x.k}" aria-pressed="${x.k === cur}"><b>${x.k}</b><span>${esc(x.t)}</span><span class="n">${ok ? sbStock(x.k, l).length : ''}</span><span class="ex" lang="${l}">${esc(x.ex)}</span></button>`).join('');
-  $('sbStock').textContent = ok ? `Число справа — сколько готовых цепочек уровня ${lv} в запасе.` : 'Загружаю цепочки…';
+  $('sbSteps').innerHTML = ladder(l).map(x => `<button data-step="${x.k}" aria-pressed="${x.k === cur}"><b>${x.k}</b><span>${esc(x.t)}</span><span class="n">${ok ? sbCnt(x.k, l) : ''}</span><span class="ex" lang="${l}">${esc(x.ex)}</span></button>`).join('');
+  const nb = l === 'el' ? ladder(l).filter(x => x.k !== SB_MIX && sbHasBlocks(x.k, l, lv)).length : 0, nst = ladder(l).filter(x => x.k !== SB_MIX).length;
+  $('sbStock').textContent = !ok ? 'Загружаю цепочки…' : !nb ? `Число справа — сколько готовых цепочек уровня ${lv} в запасе.` : nb === nst ? `Число справа — сколько блоков по 20 фраз уровня ${lv} осталось; «+ N» — прежние цепочки, они идут после блоков.` : `Число справа — сколько блоков по 20 фраз или готовых цепочек уровня ${lv} осталось; «+ N» — прежние цепочки, они идут после блоков.`;
   document.querySelectorAll('#sbSteps button').forEach(b => b.onclick = () => { sbSetStep(b.dataset.step, l); push('sbgo'); sbGo(b.dataset.step); });
 }
 /* --- шаг --- */
@@ -2224,7 +2237,8 @@ async function sbGo(step, again = null) {
   const l = sbLang();
   if (!SBSTART[l]) await sbLoad(l);
   const chain = again || sbStock(step, l)[0];
-  const lv = again ? sbLv(again, l) : sbLevel(l), ttl = step === SB_MIX ? `Собери · ИС · блок ${chain ? chain.block : '—'} из 4` : `Собери · ${step} · ${lv}`;
+  const lv = again ? sbLv(again, l) : sbLevel(l), isBlk = !!(chain && chain.block) || sbHasBlocks(step, l, lv), old1 = !!(chain && !chain.block && step !== SB_MIX && sbHasBlocks(step, l, lv));
+  const ttl = step === SB_MIX ? `Собери · ИС · блок ${chain ? chain.block : '—'} из 4` : isBlk ? `Собери · ${step} · ${lv}${chain ? (old1 ? ' · прежняя цепочка' : ' · блок ' + chain.block) : ''}` : `Собери · ${step} · ${lv}`;
   $('gTtl').textContent = ttl;
   $('gEnd').classList.add('hidden');
   document.querySelector('#sbgo .card').classList.toggle('hidden', !chain);
@@ -2236,7 +2250,8 @@ async function sbGo(step, again = null) {
       $('gEndTxt').textContent = (SBSTART[l] || []).some(c => c.step === SB_MIX) ? 'Все блоки пройдены.' + (old ? ' Можно повторить любой.' : '') : 'Блоки этой ступени ещё готовятся.';
       go = null; return;
     }
-    $('gEndTxt').textContent = (navigator.onLine ? 'Готовлю занятие… Цепочки этой ступени кончились, новые придут через минуту-другую.' : 'Цепочки этой ступени кончились. Новые готовятся со связью.') + (old ? ' А пока можно повторить пройденную.' : '');
+    const wd = isBlk ? 'Блоки' : 'Цепочки', wd1 = isBlk ? 'блок' : 'цепочку';
+    $('gEndTxt').textContent = (navigator.onLine ? `Готовлю занятие… ${wd} этой ступени кончились, новые придут через минуту-другую.` : `${wd} этой ступени кончились. Новые готовятся со связью.`) + (old ? ' А пока можно повторить пройденную.' : '');
     /* ждём цепочку: генерация с проверкой — 1,5–3 минуты; спрашиваем каждые 30 с до 5 минут, потом честно говорим, что не вышло,
        и следующий заход просит заново (29.11.2026: И1 по-английски висела на «минуту-другую» без конца) */
     sbRefill(step, l);
@@ -2247,7 +2262,7 @@ async function sbGo(step, again = null) {
       if (sbStock(step, l).length) return sbGo(step);
       if (Date.now() - t0 < 300000) return wait();
       sbAsked[l + ':' + step + ':' + lv] = false;
-      $('gEndTxt').textContent = 'Пока не вышло приготовить цепочку этой ступени. Можно выбрать другую ступень или зайти сюда позже.' + (old ? ' А пока — повторить пройденную.' : '');
+      $('gEndTxt').textContent = `Пока не вышло приготовить ${wd1} этой ступени. Можно выбрать другую ступень или зайти сюда позже.` + (old ? ' А пока — повторить пройденную.' : '');
     }, 30000);
     wait();
     go = null; return;
@@ -2283,7 +2298,7 @@ function goRender() {
   } else {
     const g = go.grades[go.q[go.k]] || r.g;
     $('gSlot').innerHTML = `<div class="cmp">${r.a ? `<span class="el you">${r.d.u}</span>` : ''}<span class="el">${r.a ? r.d.o : `<span class="miss">${esc(r.v)}</span>`}</span><span class="grade ${g}">${GRADE_LBL[g]}</span></div>`
-      + (r.alt && r.g === 'g' && !r.judged ? `<p class="muted">Другой порядок слов — тоже верно. Эталон: ${esc(it.el[0])}</p>` : '');
+      + (r.alt && r.g === 'g' && !r.judged ? `<p class="muted">Другой порядок слов — тоже верно. Эталон: ${esc(it.el[0])}${go.lang === 'el' && window.Poryadok ? ' <button class="pv-rule" data-sp="por">Порядок слов ›</button>' : ''}</p>` : '');
   }
   $('gCheck').classList.toggle('hidden', !!r);
   $('gPlayRow').classList.toggle('hidden', !final);
@@ -2321,11 +2336,34 @@ function sbKind(w) {
   return 'x';
 }
 const SB_ORD = new Map();
+/* перестановки — от каждого эталона, не только от el[0] (10.12.2026: «…δείχνουν τις παλιές ταινίες στα παιδιά…» не принималось —
+   разметка words описывает el[0] без τις, а вариант с артиклем не переставлялся). Разметка для другого эталона — из words el[0]:
+   слово в слово; лишний артикль перед словом вставляется (падеж и число — от следующего слова), недостающий — пропускается;
+   другое слово на том же месте (κυνηγά — κυνηγάει, το σκυλί — ο σκύλος) берёт разметку слова эталона; иначе вариант не переставляется */
+const SB_ART = new Set(['ο', 'η', 'το', 'οι', 'τα', 'τον', 'την', 'τη', 'του', 'τησ', 'των', 'τουσ', 'τισ']);
+function sbWordsFor(src, W) {
+  if (W.some(w => tok(w.t).length !== 1)) return null;
+  const T = tok(src), out = []; let j = 0;
+  for (let i = 0; i < T.length; i++) {
+    const t = sbPlain(T[i]), more = (T.length - i) - (W.length - j);  /* >0 — в варианте слов больше, <0 — меньше */
+    if (j < W.length && t === sbPlain(W[j].t)) { out.push({ ...W[j], t: T[i] }); j++; continue; }
+    if (more < 0 && sbKind(W[j]) === 'art') { j++; i--; continue; }  /* нет артикля эталона */
+    if (more > 0 && j < W.length && SB_ART.has(t) && !/\+/.test(W[j].l || '')) { out.push({ t: T[i], l: 'ο', g: 'артикль, ' + String(W[j].g || '').split(',').slice(1).join(',').trim() }); continue; }
+    if (!more && j < W.length && !W.some(w => sbPlain(w.t) === t) && !T.some(x => sbPlain(x) === sbPlain(W[j].t))) { out.push({ ...W[j], t: T[i] }); j++; continue; }  /* другое слово на том же месте: κυνηγά — κυνηγάει */
+    return null;
+  }
+  return j === W.length ? out : null;
+}
 function sbOrders(it, lang = 'el') {
   if (lang !== 'el') return [];  /* английский: порядок слов строгий — он и тренируется (П1–П3); варианты — в el цепочки */
-  const src = it.el[0] || '', key = src + '|' + JSON.stringify(it.words || []);
+  const all = new Set();
+  (it.el || []).forEach((src, k) => { const W = k ? sbWordsFor(src, it.words || []) : (it.words || []); if (W) sbOrders1(src, W).forEach(x => all.add(x)); });
+  return [...all];
+}
+function sbOrders1(src, W) {
+  const key = src + '|' + JSON.stringify(W);
   if (SB_ORD.has(key)) return SB_ORD.get(key);
-  const out = [], W = it.words || [];
+  const out = [];
   SB_ORD.set(key, out);
   if (W.length < 2 || /[;;,·]/.test(src) || tok(src).length !== W.flatMap(w => tok(w.t)).length) return out;
   const K = W.map(sbKind);
@@ -2429,10 +2467,10 @@ $('gOn').onclick = () => {
 function sbEnd() {
   SB.played = [...SB.played.filter(id => id !== go.chain.id), go.chain.id].slice(-500); saveSB();
   write(SBDKEY, [...(read(SBDKEY) || []).filter(c => c.id !== go.chain.id), Object.assign({}, go.chain, { lang: go.lang, step: go.step, level: sbLv(go.chain, go.lang) })].slice(-40));
-  if (!String(go.chain.id).startsWith('start-')) EK.chainState(go.chain.id, 'played').catch(() => {});
+  if (!/^(start-|blk-)/.test(String(go.chain.id))) EK.chainState(go.chain.id, 'played').catch(() => {});
   document.querySelector('#sbgo .card').classList.add('hidden');
   const c = Object.values(go.grades), n = x => c.filter(y => y === x).length;
-  $('gEndTxt').textContent = `${go.step === SB_MIX ? 'Блок' : 'Цепочка'} пройден${go.step === SB_MIX ? '' : 'а'}: знаю — ${n('g')}, с трудом — ${n('y')}, не знаю — ${n('r')}.`;
+  $('gEndTxt').textContent = `${go.chain.block ? 'Блок' : 'Цепочка'} пройден${go.chain.block ? '' : 'а'}: знаю — ${n('g')}, с трудом — ${n('y')}, не знаю — ${n('r')}.`;
   $('gMore').classList.remove('hidden'); $('gEnd').classList.remove('hidden');
   const ch = go.chain, st = go.step;
   $('gRe').classList.remove('hidden'); $('gRe').textContent = 'Ещё раз эту'; $('gRe').onclick = () => sbGo(st, ch);
@@ -2548,10 +2586,11 @@ function sklYours(id) {
   return (SK_IDX[id] || []).slice(0, 12);
 }
 function spravRender(path) {
-  SP_PATH = path || []; const [ch, id] = SP_PATH, C = Pravopis.CHAPTERS.concat(window.Sklon ? Sklon.CHAPTERS : []), c = C.find(x => x[0] === ch);
+  SP_PATH = path || []; const [ch, id] = SP_PATH, C = Pravopis.CHAPTERS.concat(window.Sklon ? Sklon.CHAPTERS : [], window.Poryadok ? Poryadok.CHAPTERS : []), c = C.find(x => x[0] === ch);
   let ttl = 'Справочник', h;
-  if (!ch || !c) h = `<p class="sp-lead">Греческий: правописание, приставки и суффиксы, артикль и местоимения, склонение. Раздел открывается по желанию.</p>`
+  if (!ch || !c) h = `<p class="sp-lead">Греческий: правописание, приставки и суффиксы, артикль и местоимения, склонение, порядок слов. Раздел открывается по желанию.</p>`
     + C.map(([k, t, sub, d]) => `<button class="card tile sp-ch" data-ch="${k}"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span><span><b>${t}</b><small>${Pravopis.esc(sub)}</small></span></button>`).join('');
+  else if (ch === 'por') { ttl = c[1]; h = Poryadok.chapterHtml(); }
   else if (ch === 'art' || ch === 'skl') { ttl = c[1]; h = id ? Sklon.typeHtml(id, sklYours(id)) : Sklon.chapterHtml(ch); }
   else { ttl = c[1]; h = id ? (ch === 'pri' || ch === 'suf' ? Pravopis.prefixHtml(id) : Pravopis.ruleHtml(id, spravYours(id))) : Pravopis.chapterHtml(ch); }
   $('spTtl').textContent = ttl; $('spBody').innerHTML = h; window.scrollTo(0, 0);
