@@ -665,9 +665,10 @@ const sozdat = LANG => {
 .slv-head { contain: inline-size; display: flex; align-items: center; gap: .3em; font: 600 var(--t-3xl)/1.15 var(--f-el); }
 .slv-head h1 { flex: 0 1 auto; min-width: 0; margin: 0; font: inherit; white-space: nowrap; overflow: hidden; }
 .slv-head h1.wrap { white-space: normal; overflow-wrap: break-word; }  /* сначала по пробелу после артикля */
-/* слово с таблицами — нажимается: тонкий пунктир под ним; на экране таблиц — цвет и сплошная черта (касание — назад к статье) */
-.slv-head h1.slv-tb1 { cursor: pointer; padding-bottom: .14em; text-decoration: underline dotted var(--muted); text-decoration-thickness: max(1.5px, .05em); text-underline-offset: .16em; -webkit-tap-highlight-color: transparent; border-radius: 4px; }
-.slv-head h1.slv-tb1.on { color: var(--accent); text-decoration-style: solid; text-decoration-color: var(--accent); }
+/* слово с таблицами — нажимается, но не подчёркивается (Ваше слово 10.12.2026; был тонкий пунктир); на экране таблиц — цветом
+   (касание — назад к статье) */
+.slv-head h1.slv-tb1 { cursor: pointer; padding-bottom: .14em; -webkit-tap-highlight-color: transparent; border-radius: 4px; }
+.slv-head h1.slv-tb1.on { color: var(--accent); }
 .slv-head h1.slv-tb1:active { background: var(--accent-soft); }
 .slv-head h1 + button { margin-left: auto; }  /* значки (Е/П, 🔊) — к правому краю */
 .slv-say { flex: none; width: 1.15em; height: 1.15em; border: 0; border-radius: .26em; background: var(--accent-soft); color: var(--accent); display: inline-grid; place-items: center; padding: 0; cursor: pointer; font-size: inherit; }
@@ -712,7 +713,12 @@ const sozdat = LANG => {
    у глагола русское — только на широком (на телефоне не влезало, 25.11.2026); не влезает в строку — переносится целиком */
 /* auto-fit, не auto-fill: пустые столбцы схлопываются — одна таблица (склонение) во всю ширину, формы в строку (Ваше слово 09.12.2026) */
 .slv-tbs { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); container-type: inline-size; }
-.slv-tbs h2.slv-voice { grid-column: 1 / -1; margin: 8px 0 -4px; }
+.slv-tbs h2.slv-voice { grid-column: 1 / -1; margin: 8px 0 -4px; display: flex; align-items: center; gap: .5em; }
+.slv-tbs h2.slv-voice .slv-exsay { margin: 0; top: 0; font-size: var(--t-m); }
+/* заголовок строки или столбца таблицы — касание читает его формы (10.12.2026); без подчёркивания, нажатие — подложкой, звучит — цветом */
+.slv-tbsay { cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 4px; }
+.slv-tbsay:active { background: var(--accent-soft); }
+.slv-tbsay.on { color: var(--accent); }
 .slv-tb { border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; overflow-x: auto; }
 .slv-tb h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6em; font: 700 var(--t-m)/1.3 var(--f-el); }
 .slv-tb h3 .ru { font: 400 var(--t-m)/1.3 var(--f-ui); color: var(--muted); }
@@ -765,15 +771,16 @@ const sozdat = LANG => {
 .slv-ex { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; }
 .slv-ex li { padding-left: 10px; border-left: 2px solid var(--line); }
 .slv-ex .e { font: var(--t-m)/1.4 var(--f-el); }
-.slv-exsay { border: 0; background: var(--accent-soft); color: var(--accent); width: 1.6em; height: 1.6em; border-radius: .35em; padding: 0; margin-left: .35em; display: inline-grid; place-items: center; vertical-align: -.4em; cursor: pointer; font-size: var(--t-m); }
-.slv-exsay svg { width: 62%; height: 62%; }
+/* 🔊, звезда и «tatoeba» у примера — посередине строки, одной высоты (Ваше слово 10.12.2026; 🔊 был 1.6em и ниже строки) */
+.slv-exsay { border: 0; background: var(--accent-soft); color: var(--accent); width: 1.35em; height: 1.35em; border-radius: .3em; padding: 0; margin-left: .35em; display: inline-grid; place-items: center; vertical-align: middle; position: relative; top: -.08em; cursor: pointer; font-size: var(--t-m); }
+.slv-exsay svg { width: 64%; height: 64%; }
 .slv-exsay.on { background: var(--accent); color: var(--accent-ink); }
-.slv-exstar { border: 0; background: none; color: var(--muted); width: 1.6em; height: 1.6em; padding: 0; margin-left: .15em; display: inline-grid; place-items: center; vertical-align: -.4em; cursor: pointer; font-size: var(--t-m); -webkit-tap-highlight-color: transparent; }
+.slv-exstar { border: 0; background: none; color: var(--muted); width: 1.35em; height: 1.35em; padding: 0; margin-left: .2em; display: inline-grid; place-items: center; vertical-align: middle; position: relative; top: -.08em; cursor: pointer; font-size: var(--t-m); -webkit-tap-highlight-color: transparent; }
 .slv-exstar svg { width: 80%; height: 80%; }
 .slv-exstar.on { color: var(--y); }
 .slv-exstar.on svg { fill: currentColor; }
 .slv-ex .r { display: block; color: var(--muted); font-size: var(--t-s); }
-.slv-src { font-size: var(--t-xs); font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; vertical-align: 1px; }
+.slv-src { font-size: var(--t-xs); font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; vertical-align: middle; position: relative; top: -.08em; }
 .slv-art h2 { margin: 6px 0 0; font-size: var(--t-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 .slv-ph { display: grid; gap: 6px; }
 .slv-ph div { font-size: var(--t-s); }
@@ -842,11 +849,12 @@ const sozdat = LANG => {
 .slv-tbm { grid-column: 1 / -1; }
 .slv-tbm table { width: 100%; max-width: 720px; font-size: var(--t-s); }  /* столбец — по самому длинному слову, переносы — по словам */
 .slv-tbm td, .slv-tbm thead th { overflow-wrap: break-word; }
-.slv-tbm thead th { white-space: normal; vertical-align: bottom; padding: 0 10px 6px 0; font: 700 var(--t-s)/1.3 var(--f-el); color: var(--ink); }
-.slv-tbm thead th .ru { display: block; font: 400 var(--t-s)/1.3 var(--f-ui); color: var(--muted); }
+.slv-tbm thead th { white-space: normal; vertical-align: top; padding: 0 10px 6px 0; font: 700 var(--t-s)/1.3 var(--f-el); color: var(--ink); }
 .slv-tbm tbody th { width: 3.6em; }
 .slv-tbm td { padding: 4px 10px 4px 0; }
 .slv-tbm tbody tr + tr > * { border-top: 1px solid var(--line); }
+/* черта перед мн. ч. (εμείς, у повелительного εσείς) — толще и ярче: ед. и мн. видны раздельно (Ваше слово 10.12.2026) */
+.slv-tb tbody tr.mn > * { border-top: 2px solid var(--muted); padding-top: 5px; }
 .slv-art.slv-2 { grid-template-columns: minmax(0, 1fr) minmax(0, 620px); column-gap: 28px; align-items: start; }
 .slv-art.slv-2 > .slv-osn { display: grid; gap: 12px; min-width: 0; }
 .slv-art.slv-2 > .slv-osn > * { min-width: 0; }
@@ -906,13 +914,23 @@ const sozdat = LANG => {
      одной таблицей (длительное и однократное — столбцами); причастие и инфинитив — строками. Данные таблиц прежние: отбор при отрисовке */
   const TB_NET = new Set(['Εξακολουθητικός μέλλοντας', 'Παρακείμενος', 'Υπερσυντέλικος', 'Συντελεσμένος μέλλοντας',
     'Υποτακτική ενεστώτα', 'Υποτακτική αορίστου', 'Υποτακτική παρακειμένου']);
-  const TB_PROST = { 'Προστακτική εξακολουθητική': 'длительное', 'Προστακτική στιγμιαία': 'однократное' };
-  const TB_STROKA = { 'Μετοχή': 'Причастие', 'Απαρέμφατο': 'Инфинитив' };
+  /* названия — греческие, без русских (Ваше слово 10.12.2026: «достаточно греческих»; были «длительное», «Причастие») */
+  const TB_PROST = { 'Προστακτική εξακολουθητική': 'Εξακολουθητική', 'Προστακτική στιγμιαία': 'Στιγμιαία' };
+  const TB_STROKA = { 'Μετοχή': 'Μετοχή', 'Απαρέμφατο': 'Απαρέμφατο' };
   const PAS = 'Παθητική φωνή';
   const LICA = ['εγώ', 'εσύ', 'αυτός', 'εμείς', 'εσείς', 'αυτοί'];
+  const MN = new Set(['εμείς', 'εσείς', 'αυτοί', 'αυτές', 'αυτά']);  /* первая строка мн. ч. — черта над ней толще (10.12.2026) */
   /* залоги глагола в порядке таблиц (у -μαι страдательный первым); один залог или не глагол — [] */
   const zalogi = t => { const v = [...new Set((t || []).filter(b => b[3].length && b[2].length === 1 && b[2][0]).map(b => b[2][0]))]; return v.length > 1 ? v : []; };
   const zalBukva = v => v === PAS ? 'П' : 'Е';
+  /* слово в заголовке при другом залоге (Ваше слово 10.12.2026): нажали Е/П — вместо γράφω стоит γράφομαι (настоящее, 1 л. ед. ч.
+     этого залога), 🔊 читает его голосом по запросу. Залог по умолчанию (первый в таблицах) — null: слово статьи как есть */
+  const zalForma = (t, vs, v) => {
+    if (!t || !v || !vs.length || v === vs[0]) return null;
+    const b = t.find(b => b[0] === 'Ενεστώτας' && b[2][0] === v), f = b && b[3][0] && ff0(b[3][0][1][0]);
+    return f || null;
+  };
+  const ff0 = c => (c || []).find(f => f && !f.startsWith('~') && f !== '—');
   const zalBtn = (vs, v) => vs.length > 1 ? `<button class="slv-zal" data-v="${esc(v)}" data-o="${esc(vs.find(x => x !== v))}" aria-label="Залог: ${v === PAS ? 'страдательный' : 'действительный'} — сменить" data-tip="${v === PAS ? 'Страдательный' : 'Действительный'} залог"><span>${zalBukva(v)}</span></button>` : '';
   /* zal — показать только этот залог (переключатель Е/П), null — все. Каждый блок — <section class="slv-tb" data-v="время" data-z="залог"> */
   function tbHtml(bloki, zal, setka) {  /* setka — широкий экран: времена одного залога одной таблицей «лица × времена» */
@@ -920,22 +938,30 @@ const sozdat = LANG => {
     const vremya = (b, z) => b[2].length === 1 && b[2][0] === z && b[3].length && !TB_NET.has(b[0]) && !TB_PROST[b[0]] && !b[3].every(r => TB_STROKA[r[0]]);
     const lk = b => b[3].map(r => r[0]).join('|'), vSetke = new Set();
     const cell = c => c.map(f => f.startsWith('~') ? `<small>${esc(f.slice(1))}</small>` : esc(f)).join(', ');
-    const tr = (r, cells) => `<tr><th>${esc(r)}</th>${cells.map(c => `<td>${c ? cell(c) : ''}</td>`).join('')}</tr>`;
-    const sec = (zag, ru, z, inner, kl) => `<section class="slv-tb${kl || ''}" data-v="${esc(zag)}" data-z="${esc(z)}"><h3><span lang="el">${esc(zag)}</span>${ru ? `<span class="ru">${esc(ru)}</span>` : ''}</h3><table lang="el">${inner}</table></section>`;
+    /* заголовок строки или столбца — касание читает его формы голосом (Ваше слово 10.12.2026; по запросу, кэш, как 🔊 форм):
+       data-fsay ловит общий слушатель. Из клетки — первый вариант; формы с «~» (редкие) и прочерки не читаются */
+    const ff = c => (c || []).filter(f => f && !f.startsWith('~') && f !== '—');
+    const say = cs => { const t = cs.map(c => ff(c)[0]).filter(Boolean).join(', ');  /* из вариантов клетки — первый */ return t ? ` class="slv-tbsay" data-fsay="${esc(t)}" data-lang="${LANG}"` : ''; };
+    const tr = (r, cells, mn) => `<tr${mn ? ' class="mn"' : ''}><th${say(cells)}>${esc(r)}</th>${cells.map(c => `<td>${c ? cell(c) : ''}</td>`).join('')}</tr>`;
+    const trs = rows => rows.map(([r, c], k) => tr(r, c, k && MN.has(r) && !MN.has(rows[k - 1][0]))).join('');
+    const sec = (zag, ru, z, inner, kl, sh) => `<section class="slv-tb${kl || ''}" data-v="${esc(zag)}" data-z="${esc(z)}"><h3${sh || ''}><span lang="el">${esc(zag)}</span>${ru ? `<span class="ru">${esc(ru)}</span>` : ''}</h3><table lang="el">${inner}</table></section>`;
     for (let i = 0; i < bloki.length; i++) {
       const [zag, ru, cols, rows] = bloki[i];
       if (!rows.length) { h += `<p class="slv-tbnote" lang="ru">${esc(ru)}</p>`; continue; }  /* «составлено по образцу …», «таблица слова …» */
       const gl = cols.length === 1, z = gl ? cols[0] : '';
       if (gl && zal && z !== zal) continue;
       if (gl && TB_NET.has(zag)) continue;
-      if (gl && z && z !== voice) { voice = z; h += `<h2 class="slv-voice">${esc(voice)}</h2>`; }
+      if (gl && z && z !== voice) {  /* 🔊 у залога — четыре основные формы этого залога (Ваше слово 10.12.2026) */
+        voice = z; const f = formy4(bloki, z);
+        h += `<h2 class="slv-voice"><span>${esc(voice)}</span>${f ? fsay(f.filter(Boolean).map(x => x[0])) : ''}</h2>`;
+      }
       if (gl && TB_PROST[zag]) {  /* повелительное: оба вида одной таблицей — второй блок того же залога подбирается сюда */
         const pr = bloki.filter(b => TB_PROST[b[0]] && b[2][0] === z && b[3].length);
         if (pr[0] !== bloki[i]) continue;
         const lica = [...new Set(pr.flatMap(b => b[3].map(r => r[0])))].sort((a, b) => LICA.indexOf(a) - LICA.indexOf(b));
         const kol = pr.map(b => new Map(b[3].map(r => [r[0], r[1][0]])));
-        h += sec('Προστακτική', '', z, `<thead><tr><th></th>${pr.map(b => `<th lang="ru">${TB_PROST[b[0]]}</th>`).join('')}</tr></thead><tbody>`
-          + lica.map(r => tr(r, kol.map(m => m.get(r)))).join('') + '</tbody>', ' slv-tbp');
+        h += sec('Προστακτική', '', z, `<thead><tr><th></th>${pr.map((b, j) => `<th${say(lica.map(r => kol[j].get(r)))}>${TB_PROST[b[0]]}</th>`).join('')}</tr></thead><tbody>`
+          + trs(lica.map(r => [r, kol.map(m => m.get(r))])) + '</tbody>', ' slv-tbp', say(lica.map(r => kol.map(m => m.get(r))).flat()));
         continue;
       }
       if (vSetke.has(bloki[i])) continue;
@@ -943,8 +969,8 @@ const sozdat = LANG => {
         const vr = bloki.filter(b => vremya(b, z));
         if (vr.length > 1 && vr.every(b => lk(b) === lk(vr[0]))) {
           vr.forEach(b => vSetke.add(b));
-          h += `<section class="slv-tb slv-tbm" data-z="${esc(z)}"><table lang="el"><thead><tr><th></th>${vr.map(b => `<th><span lang="el">${esc(b[0])}</span>${b[1] ? `<span class="ru" lang="ru">${esc(b[1])}</span>` : ''}</th>`).join('')}</tr></thead><tbody>`
-            + vr[0][3].map((r, k) => tr(r[0], vr.map(b => b[3][k][1][0]))).join('') + '</tbody></table></section>';
+          h += `<section class="slv-tb slv-tbm" data-z="${esc(z)}"><table lang="el"><thead><tr><th></th>${vr.map(b => `<th${say(b[3].map(r => r[1][0]))}>${esc(b[0])}</th>`).join('')}</tr></thead><tbody>`
+            + trs(vr[0][3].map((r, k) => [r[0], vr.map(b => b[3][k][1][0])])) + '</tbody></table></section>';
           continue;
         }
       }
@@ -952,20 +978,20 @@ const sozdat = LANG => {
            (Викисловарь кладёт γραμμένος и γραφτεί и туда) */
         const pb = z !== PAS && bloki.find(b => b[0] === zag && b[2][0] === PAS), pf = r => new Set(pb ? (pb[3].find(x => x[0] === r) || [, [[]]])[1][0] : []);
         const bez = (r, c) => { const p = pf(r), o = c.filter(f => !p.has(f)); return o.length ? o : c; };
-        h += `<div class="slv-tbstr" data-v="${esc(zag)}" data-z="${esc(z)}">` + rows.map(([r, cells]) => `<p><span class="k">${TB_STROKA[r]}</span> — <span lang="el">${cell(bez(r, cells[0]))}</span></p>`).join('') + '</div>';
+        h += `<div class="slv-tbstr" data-v="${esc(zag)}" data-z="${esc(z)}">` + rows.map(([r, cells]) => `<p><span class="k" lang="el">${TB_STROKA[r]}</span> — <span lang="el">${cell(bez(r, cells[0]))}</span></p>`).join('') + '</div>';
         continue;
       }
-      h += sec(zag, ru, z, (!gl ? `<thead><tr><th></th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead>` : '')
-        + '<tbody>' + rows.map(([r, cells]) => tr(r, cells)).join('') + '</tbody>', gl ? ' slv-tbg' : '');
+      h += sec(zag, gl ? '' : ru, z, (!gl ? `<thead><tr><th></th>${cols.map((c, j) => `<th${say(rows.map(r => r[1][j]))}>${esc(c)}</th>`).join('')}</tr></thead>` : '')
+        + '<tbody>' + trs(rows) + '</tbody>', gl ? ' slv-tbg' : '', gl ? say(rows.map(r => r[1][0])) : '');
     }
     return h + '</div>';
   }
   /* четыре формы глагола строкой, как в карточке Экмафиси: настоящее · παρατατικός · аорист · будущее, 1 л. ед. ч. (решение 25.11.2026).
      Из таблиц спряжения, залог — первый в таблице. → [[варианты]…] или null */
   const F4 = ['Ενεστώτας', 'Παρατατικός', 'Αόριστος', 'Στιγμιαίος μέλλοντας'];
-  function formy4(t) {
+  function formy4(t, v) {  /* v — залог; нет — первый в таблице */
     const b0 = t && t.find(b => b[3].length); if (!b0) return null;
-    const f = F4.map(z => { const b = t.find(b => b[0] === z && b[2][0] === b0[2][0]), r = b && b[3][0];
+    const f = F4.map(z => { const b = t.find(b => b[0] === z && b[2][0] === (v || b0[2][0])), r = b && b[3][0];
       return r ? r[1][0].filter(x => !x.startsWith('~')) : null; });
     return f[0] && (f[1] || f[2] || f[3]) ? f : null;
   }
@@ -1326,7 +1352,12 @@ const sozdat = LANG => {
         zal.l = cur; zal.v = zb.dataset.o;
         const bk = mode === null && art.querySelector('.slv-bok'), t = bk && tbSync(cur);
         if (mode === 'tab') { article(cur, 'tab', curS); naverh(false); }
-        else if (t) { bk.innerHTML = `<h2>${tbName(curS)}</h2>` + tbHtml(t, zal.v, true); zb.outerHTML = zalBtn(zalogi(t), zal.v); }
+        else if (t) {  /* таблицы рядом со статьёй: и слово в заголовке — того же залога */
+          bk.innerHTML = `<h2>${tbName(curS)}</h2>` + tbHtml(t, zal.v, true); zb.outerHTML = zalBtn(zalogi(t), zal.v);
+          const hd = art.querySelector('.slv-head'), zf = zalForma(t, zalogi(t), zal.v) || '', say = hd.querySelector('.slv-say'), kp = hd.querySelector('.slv-kop');
+          hd.querySelector('h1').textContent = zf || curS.s; zf ? say.dataset.zf = zf : delete say.dataset.zf; if (kp) kp.dataset.kop = zf || cur;
+          fitHead(hd, art);
+        }
         else pick(cur, 'tab');
         return;
       }
@@ -1343,7 +1374,7 @@ const sozdat = LANG => {
       }
       if (e.target.closest('[data-fsay]')) return;  /* 🔊 форм — общий слушатель ниже */
       const b = e.target.closest('.slv-say');
-      if (b) { play(sayText(s.s), s.a && D.zvuk ? D.zvuk + s.a + '.mp4' : null, b); return; }
+      if (b) { b.dataset.zf ? play(sayText(b.dataset.zf), null, b) : play(sayText(s.s), s.a && D.zvuk ? D.zvuk + s.a + '.mp4' : null, b); return; }
       const xs = e.target.closest('.slv-exstar');
       if (xs) {  /* свой пример: на блокировку и в проверку / убрать; новые сверху */
         const z = s.z[+xs.dataset.z], ex = z.ex[+xs.dataset.x], on = !xs.classList.contains('on');
@@ -1389,6 +1420,8 @@ const sozdat = LANG => {
       const v = (tab || side) && vs.includes(zal.v) ? zal.v : vs[0];
       let h = `<button class="slv-back${tab ? '' : ' slv-bl'}">← ${tab ? 'к статье' : opts.backLbl || (q.value.trim() ? 'к списку' : 'к поиску')}</button>
         <div class="slv-head">${h1}${zalBtn(vs, v)}<button class="slv-say" aria-label="Произнести">${SPK}</button>${kopBtn(l)}</div>`;
+      const zf = zalForma(tz, vs, v);
+      if (zf) h = h.replace(`>${esc(s.s)}</h1>`, `>${esc(zf)}</h1>`).replace('<button class="slv-say"', `<button class="slv-say" data-zf="${esc(zf)}"`).replace(`data-kop="${esc(l)}"`, `data-kop="${esc(zf)}"`);
       if (tab) {  /* таблицы — отдельным экраном той же статьи */
         mode = 'tab';
         const t = D.ptr.tablicyN ? tbSync(l) : null;
