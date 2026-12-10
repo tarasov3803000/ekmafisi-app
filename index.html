@@ -184,6 +184,42 @@ table.kr th span { color: var(--accent); }
 .tx-fold small { font: 600 var(--t-s) var(--f-ui); color: var(--muted); }
 .tx-fold svg { color: var(--muted); transition: transform .28s var(--ease); }
 .tx-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
+/* «Как пишется» и «Справочник» (10.12.2026, app/pravopis.js) */
+.pv { display: grid; gap: var(--s3); }
+.pv-head { display: flex; align-items: center; gap: var(--s3); }
+.pv-hw { font: 600 var(--t-3xl)/1.15 var(--f-el); overflow-wrap: anywhere; } .pv-hw b { color: var(--accent); font-weight: 700; } .pv-hw b.pv-bad { color: var(--r); }
+.pv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.pv-p { display: grid; grid-template-columns: 3.4em 1fr; gap: var(--s3); align-items: start; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.pv-p:first-child { border-top: 0; }
+.pv-p.pv-bad { background: var(--r-soft); border-radius: var(--r-m); padding: var(--s2) var(--s3); border-top: 0; }
+.pv-l { font: 600 var(--t-xl)/1.2 var(--f-el); text-align: center; color: var(--accent); background: var(--accent-soft); border-radius: var(--r-m); padding: 4px 2px; }
+.pv-p.pv-bad .pv-l { color: var(--r); background: var(--card); }
+.pv-b { display: grid; gap: 2px; min-width: 0; }
+.pv-t { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: var(--t-s); }
+.pv-s { color: var(--muted); } .pv-pt { font-weight: 700; } .pv-fix { color: var(--muted); } .pv-fix s { color: var(--r); } .pv-fix b { color: var(--g); font-family: var(--f-el); }
+.pv-w { line-height: 1.45; overflow-wrap: anywhere; }
+.pv-rule { border: 0; background: none; padding: 0; color: var(--accent); font: 600 var(--t-s) var(--f-ui); cursor: pointer; white-space: nowrap; }
+.pv-foot { margin: 0; }
+.pv-err { display: grid; gap: 4px; width: 100%; text-align: left; border: 0; border-radius: var(--r-m); background: var(--r-soft); color: var(--ink); padding: var(--s3); font: inherit; cursor: pointer; margin-bottom: var(--s2); }
+.pv-err .k { color: var(--r); font-weight: 700; font-size: var(--t-s); }
+.pv-e1 { line-height: 1.45; } .pv-e1 s { color: var(--r); font-family: var(--f-el); } .pv-e1 b { color: var(--g); font-family: var(--f-el); } .pv-ew { color: var(--muted); font-size: var(--t-s); }
+.sp { display: grid; gap: var(--s3); align-content: start; }
+.sp-lead { margin: 0; color: var(--muted); }
+.sp-ch { text-align: left; grid-template-columns: auto 1fr; align-items: center; min-height: 0; }
+.sp-sec { display: grid; gap: var(--s2); } .sp-sec h3 { margin: var(--s4) 0 0; font: 700 var(--t-xl)/1.2 var(--f-ui); } .sp-sec p { margin: 0; }
+.sp-grp { display: grid; margin-top: var(--s2); }
+.sp-g { font: 700 var(--t-xs)/1.3 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: var(--s2) 0 var(--s1); }
+.sp-g.g::before, .sp-g.y::before, .sp-g.r::before { content: ''; display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; background: var(--g); }
+.sp-g.y::before { background: var(--y); } .sp-g.r::before { background: var(--r); }
+.sp-row { display: grid; gap: 2px; text-align: left; width: 100%; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); padding: 10px 0; font: inherit; cursor: pointer; }
+.sp-t { font-weight: 600; } .sp-w { color: var(--muted); font-size: var(--t-s); line-height: 1.4; }
+.sp-rule { display: grid; gap: var(--s3); } .sp-rule h2 { margin: 0; font: 700 var(--t-2xl)/1.2 var(--f-ui); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.sp-rule h3 { margin: var(--s2) 0 0; font: 700 var(--t-xs)/1.3 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.sp-x { margin: 0; font-size: var(--t-l); line-height: 1.55; }
+.pv-exs { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.pv-ex { display: inline-flex; align-items: baseline; gap: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: var(--r-m); padding: 6px 10px; font: inherit; cursor: pointer; }
+.pv-ex .el { font-weight: 600; } .pv-ex small { color: var(--muted); }
+.pv-ex.ok { border-color: var(--g); background: var(--g-soft); } .pv-ex.seen { border-color: var(--y); background: var(--y-soft); }
 /* «Неправильные глаголы» (9.12.2026) */
 .gl-tabs, .gl-sort { display: flex; width: 100%; } .gl-tabs button, .gl-sort button { flex: 1 1 auto; padding-inline: 6px; white-space: nowrap; }
 .gl-pane { display: grid; gap: var(--s3); }
@@ -728,6 +764,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
       <button class="card tile" id="chkOpen"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg></span><span><b>Проверка</b><small id="chkSt"></small></span></button>
       <button class="card tile hidden" id="sbCard"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="1.5"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="1.5"/><path d="M17.25 14v6.5M14 17.25h6.5"/></svg></span><span><b>Собрать фразу</b><small id="sbSt"></small></span></button>
       <button class="card tile hidden" id="glCard"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="4.5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19.5" cy="12" r="2.2"/><path d="M7 12h2.6M14.4 12h2.6"/></svg></span><span><b>Неправильные глаголы</b><small id="glSt"></small></span></button>
+      <button class="card tile hidden" id="spCard"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></svg></span><span><b>Справочник</b><small>орфография</small></span></button>
       <button class="card tile" id="nsOpen"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13.5" width="4.5" height="7" rx="1.8"/><rect x="17" y="13.5" width="4.5" height="7" rx="1.8"/></svg></span><span><b>На слух</b><small id="nsSt"></small></span></button>
       <a class="card tile hidden" id="frazaOpen" href="intent://fraza/istoriya#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 8h5M9.5 11.5h3"/></svg></span><span><b>Фразы на блокировке</b><small id="frSt"></small></span></a>
     </div>
@@ -973,6 +1010,12 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   </div></nav>
 </main>
 
+<!-- «Справочник» греческого (10.12.2026, docs/spravochnik.md): главы и правила (app/pravopis.js) -->
+<main id="sprav" class="hidden">
+  <div class="bar"><button class="back" id="spBack" aria-label="Назад"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="spTtl">Справочник</span></button></div>
+  <div class="sp" id="spBody"></div>
+</main>
+
 <!-- «Неправильные глаголы» английского (9.12.2026, docs/glagoly.md): тренировка второй и третьей формы по уровням и список -->
 <main id="glagoly" class="hidden">
   <div class="bar"><button class="back" data-back="" aria-label="Назад на полку"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Неправильные глаголы</button></div>
@@ -1018,6 +1061,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <script src="config.js"></script>
 <script src="vendor/supabase.js"></script>
 <script src="slovar.js"></script>
+<script src="pravopis.js"></script>
 <script src="sync.js"></script>
 <button id="upd" class="upd hidden">Новая версия — обновить</button>
 <script>

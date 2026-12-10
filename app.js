@@ -299,7 +299,7 @@ const tallyHtml = (c, n) => ['g', 'y', 'r'].map(k => `<span style="width:${c[k] 
    (домик, системное «назад», «‹ Режим») — слева; название текста переезжает с карточки полки в заголовок и обратно.
    Подмена видимости — в обратном вызове перехода (кадром позже): содержимое нового экрана рисуется сразу, пока он скрыт;
    что требует видимого экрана (фокус в поле), — через afterShow. Без поддержки или при «меньше движения» — сразу, как раньше */
-const SCREENS = ['shelf', 'settings', 'stat', 'about', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'frazy', 'glagoly', 'glgo'];
+const SCREENS = ['shelf', 'settings', 'stat', 'about', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'frazy', 'glagoly', 'glgo', 'sprav'];
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 let vtTo = null, navDir = 'fwd', vtEl = null;  /* vtTo — экран, на который идёт переход; vtEl — нажатая карточка текста */
 const vtQ = [];
@@ -412,6 +412,7 @@ function goBack(fallback) {  /* открыто ссылкой прямо сюд�
 function goShelf() { const n = depth(); if (n > 0) backOr(n, ''); else goTo(''); }  /* на полку: все шаги назад до неё — системное «назад» потом не вернёт в занятие */
 function parseHash(h) {
   if (['settings', 'stat', 'about', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'glagoly', 'glgo'].includes(h)) return { v: h };
+  if (h === 'sprav' || h.startsWith('sprav/')) return { v: 'sprav', path: h.split('/').slice(1).filter(Boolean) };  /* #sprav[/глава[/правило]] — «Справочник» */
   if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym] — статья, её таблицы или происхождение */
     const r = h.length > 7 ? decodeURIComponent(h.slice(7)) : null, m = r && r.match(/\/(tab|etym|hist)$/);
     return { v: 'slovar', l: m ? r.slice(0, -m[0].length) : r, m: m ? m[1] : null };
@@ -426,6 +427,7 @@ function applyLoc(force) {  /* force — первый вход: экран ри�
   else if (t.v === 'slovar') { if (force || !shown('slovar')) show('slovar'); slvPokaz().show(t.l, t.m); }
   else if (t.v === 'soberi') { if (force || !shown('soberi')) soberiOpen(); }
   else if (t.v === 'sbgo') { if (force || !shown('sbgo')) sbGo(sbStep()); }
+  else if (t.v === 'sprav') { if (force || !shown('sprav')) show('sprav'); spravRender(t.path); }
   else if (t.v === 'glagoly') { if (force || !shown('glagoly')) glOpen(); }
   else if (t.v === 'glgo') { if (force || !shown('glgo')) glGo(GL.lv || 0); }
   else {
@@ -501,6 +503,7 @@ function renderShelf() {
   $('slvOpen').classList.toggle('hidden', !SLV_YAZ.includes(G.lang));
   $('sbCard').classList.toggle('hidden', !sbOn);
   glPaintTile();  /* «Неправильные глаголы» — у английского (9.12.2026) */
+  $('spCard').classList.toggle('hidden', (G.lang || 'el') !== 'el');  /* «Справочник» — у греческого (10.12.2026) */
   /* гость: открыто своё (пересказы, своя озвучка); прочие тексты — по ролику или фильму — только своим, после входа */
   const gn = EK.guest && G.lang;
   $('guestNote').classList.toggle('hidden', !gn);
@@ -748,10 +751,20 @@ const idiomRange = (p, d) => d.at.find(([pid]) => pid === p.id).slice(1);
 /* артикль существительного — по помете части речи («сущ. ср.» → το; «сущ. м./ж.» → ο/η) */
 const ARTS = { 'м.': 'ο', 'ж.': 'η', 'ср.': 'το' };
 const artOf = pos => { const m = /^сущ\.\s*(.+)$/.exec(pos || ''); return m ? m[1].split('/').map(g => ARTS[g.trim()]).filter(Boolean).join('/') : ''; };
+/* «Как пишется» (app/pravopis.js, docs/spravochnik.md): у слова с ошибкой в букве — блок «Почему эта буква» сверху карточки,
+   в любой карточке греческого слова — строка «Как пишется ›» рядом с «Происхождение ›»; оба ведут к листку renderPis */
+const pisAttr = (w, u) => `data-pt="${esc(w.t)}" data-pl="${esc(w.l)}"${u ? ` data-pu="${esc(u)}"` : ''}`;
+const pisO = l => { const e = Slovar.etimSync(l); return e && e.o; };
+function pisErr(w, L, p, k) {
+  const u = p && w.l && (!M || M.lang === 'el') && PIS_U[p.id + ':' + k];
+  return u ? Pravopis.errHtml(w.t, w.l, L.pos || '', pisO(w.l), u, pisAttr(w, u)) : '';
+}
+const pisRow = (w, L) => w.l && w.t ? Pravopis.rowHtml(w.t, w.l, L.pos || '', pisO(w.l), pisAttr(w)) : '';
 function glossHtml(w, p, k) {
   const L = M.lexicon[w.l] || {}, D = LEX[w.l], d = p && idiomOf(p, k), isEl = (M.lang || 'el') === 'el';
   /* нажатое слово внутри выражения — выражение целиком над статьёй слова */
-  let h = d ? `<div class="idm"><div><span class="el">${esc(d.t)}</span> — ${esc(d.ru)}</div>${d.note ? `<div class="small muted">${esc(cap(d.note))}</div>` : ''}</div>` : '';
+  let h = pisErr(w, L, p, k);
+  h += d ? `<div class="idm"><div><span class="el">${esc(d.t)}</span> — ${esc(d.ru)}</div>${d.note ? `<div class="small muted">${esc(cap(d.note))}</div>` : ''}</div>` : '';
   /* первая строка (Ваше слово 27.11.2026): слово — существительное с артиклем — синим; нажатие — статья словаря, как
      «Происхождение ›» — статья о происхождении; справа — свой 🔊. У английского словаря нет — слово ведёт к «Значениям» */
   const head = isEl ? [artOf(L.pos), w.l].filter(Boolean).join(' ') : w.l;
@@ -773,7 +786,7 @@ function glossHtml(w, p, k) {
   /* английское слово — статья своего словаря, если есть (enFill): транскрипция, три формы; слово в заголовке ведёт к «Значениям» */
   if (!isEl) h += enSlHtml(w.l, L);
   /* «Происхождение ›» с выжимкой — второй путь к статье, для тех, кто про долгое нажатие не знает (решение 5.11.2026) */
-  if (!M || M.lang === 'el') h += Slovar.etimRow(w.l, Slovar.etimSync(w.l));
+  if (!M || M.lang === 'el') h += Slovar.etimRow(w.l, Slovar.etimSync(w.l)) + pisRow(w, L);
   return h;
 }
 /* нажатое слово подсвечено в предложении, пока открыта его карточка */
@@ -842,7 +855,7 @@ function openSheet(sh) {
   $('eBody').classList.toggle('hidden', slv); $('eSlv').classList.toggle('hidden', !slv); $('eHist').classList.toggle('hidden', slv);
   $('etym').classList.toggle('e-slv', slv);  /* статья словаря — без шапки «Словарь» (Ваше слово 09.12.2026); не «slv»: так зовётся сетка словаря (slovar.js), окно сжималось и вставало посередине */
   if (slv) slvE(sh.lang).show(sh.l, sh.m);
-  else sh.k === 'hist' ? renderHist() : sh.k === 'senses' ? renderSenses(sh.l) : sh.k === 'word' ? renderWord(sh.l) : renderEtym(sh.l);
+  else sh.k === 'hist' ? renderHist() : sh.k === 'pis' ? renderPis(sh) : sh.k === 'senses' ? renderSenses(sh.l) : sh.k === 'word' ? renderWord(sh.l) : renderEtym(sh.l);
   $('etym').classList.remove('hidden'); document.body.style.overflow = 'hidden';
 }
 function closeSheet() { sheetNow = null; $('etym').classList.add('hidden'); document.body.style.overflow = ''; }
@@ -923,6 +936,19 @@ function renderEtym(l, inl) {
   box.innerHTML = top + '<p class="muted">Открываю статьи о происхождении…</p>';
   Slovar.etim(l).then(draw, err => { if (etymCur === l) box.innerHTML = top + `<p class="muted">${esc(err.message || String(err))}</p>`; });
 }
+/* листок «Как пишется»: слово с местами, где звучит [и], [о], [е] (и двойные согласные, γγ, ευ): буквы, часть слова, почему, правило;
+   sh — { t форма, l лемма, p часть речи, r перевод, u что написал человек } */
+function renderPis(sh) {
+  const l = sh.l, t = sh.t, L = lexOf(l) || {}, pos = sh.p || L.pos || '', ru = sh.r || L.ru || '', e = Slovar.etimSync(l), o = e && e.o;
+  const pl = Pravopis.places(t, l, pos, o, sh.u), bad = pl.some(x => x.bad);
+  $('eTtl').textContent = bad ? 'Почему эта буква' : 'Как пишется';
+  $('eBody').innerHTML = `<div class="pv"><div class="pv-head"><span class="pv-hw el" lang="el">${Pravopis.wordHtml(t, pl)}</span><button class="gl-say" data-say="${esc(t)}" aria-label="Произнести">${Slovar.SPK}</button></div>
+    <div class="small muted">${esc(cap(ru.split(/;\s*/)[0]))}${t.toLowerCase() !== l ? ` · форма слова <span class="el" lang="el">${esc(l)}</span>` : ''}</div>
+    ${Pravopis.listHtml(pl)}
+    <button class="ety-row" data-slv="${esc(l)}"><span class="k">Словарь ›</span><span class="g el" lang="el">${esc(l)}</span></button>${e ? Slovar.etimRow(l, e) : ''}
+    <p class="small muted pv-foot">Окончание, суффикс и приставку определил код по правилам Справочника; корень — из статьи о происхождении (написана ИИ, человеком не проверена)${o ? '' : e ? '; в статье этого слова раздела «Как пишется» ещё нет — корень надо просто запомнить' : '; статьи об этом слове ещё нет — корень надо просто запомнить'}.</p></div>`;
+  if (e === undefined) Slovar.etim(l).then(() => { if (sheetNow === sh) renderPis(sh); }, () => {});  /* статьи ещё открываются — перерисовать, когда откроются */
+}
 function renderHist() {
   $('eTtl').textContent = 'История';
   const log = read(EKEY) || [], seen = {};
@@ -939,6 +965,10 @@ function renderHist() {
 }
 /* нажатия внутри карточки и окон — одним слушателем: «Значения» и data-etym открывают своё окно */
 document.addEventListener('click', e => {
+  const pt = e.target.closest('[data-pt]');  /* «Как пишется ›» и «Почему эта буква ›» → листок */
+  if (pt) { e.stopPropagation(); push(curHash(), { k: 'pis', t: pt.dataset.pt, l: pt.dataset.pl, p: pt.dataset.pp || '', r: pt.dataset.pr || '', u: pt.dataset.pu || '' }); openSheet(history.state.sheet); return; }
+  const ru = e.target.closest('[data-rule]'), ch = e.target.closest('[data-ch]');  /* правило и глава «Справочника» */
+  if (ru || ch) { e.stopPropagation(); spravGo(ru ? ['orf', ru.dataset.rule] : [ch.dataset.ch]); return; }
   const v = e.target.closest('[data-slv]');
   if (v && !v.closest('.slv')) { e.stopPropagation(); push(curHash(), { k: 'slv', l: v.dataset.slv, m: null, lang: v.dataset.lang || 'el' }); openSheet(history.state.sheet); return; }
   const z = e.target.closest('[data-say]');
@@ -1223,13 +1253,16 @@ function btOpen(c, exact) {  /* exact — открыт «›» у фразы: к
   if (!w && !btIdx().length) $('bCheck').click();  /* весь кусок «выучено» — сверять нечего */
 }
 /* верное из сверки — со словами, на которые можно нажать (карточка слова, статья) */
+const PIS_U = {};  /* «фраза:слово» → как человек написал слово с ошибкой в букве: карточка слова показывает «Почему эта буква» (app/pravopis.js) */
 function origTap(d, p) {
   let at = 0;
+  Object.keys(PIS_U).forEach(x => { if (x.startsWith(p.id + ':')) delete PIS_U[x]; });
   return d.os.map((h, k) => {
     const j = p.words.findIndex((w, q) => q >= at && w.t.replace(/[’‘ʼ`]/g, "'") === d.ob[k]);  /* английский: сверка видит ’ как ' */
     const pr = d.pu ? esc(d.pu[k].pre) : '', sf = d.pu ? esc(d.pu[k].suf) : '';
     if (j < 0) return pr + h + sf;
     at = j + 1;
+    if (d.uo && d.uo[k] && h.includes('class="cx')) PIS_U[p.id + ':' + j] = d.uo[k];
     return pr + (p.words[j].l ? `<span class="w" data-p="${esc(p.id)}" data-k="${j}" data-l="${esc(p.words[j].l)}">${h}</span>` : h) + sf;
   }).join(' ');
 }
@@ -1393,14 +1426,14 @@ function diff(user, orig, lang) {
     else if (T[i][j] === T[i + 1][j]) i++;
     else j++;
   }
-  const U = A.map(x => `<span class="bad">${esc(x.w)}</span>`), O = B.map(x => `<span class="miss">${esc(x.w)}</span>`);
+  const U = A.map(x => `<span class="bad">${esc(x.w)}</span>`), O = B.map(x => `<span class="miss">${esc(x.w)}</span>`), UO = new Array(B.length).fill('');  /* UO — что человек написал на месте слова эталона (для «Как пишется») */
   const okU = new Array(A.length).fill(false), gw = new Array(B.length).fill(2), uw = new Array(A.length).fill(2);
   const own = (P, k) => P.map((x, q) => x.k === k ? q : -1).filter(q => q >= 0);
   B.forEach((x, k) => {
     const qs = own(pb, k), q0 = mb[qs[0]], ka0 = q0 !== null ? pa[q0].k : -1;
     if (qs.length === 1 && q0 !== null && A[ka0].parts.length === 1) {  /* слово против слова — по буквам (ударение — пометкой) */
       if ((lang === 'en' && pa[q0].p === pb[qs[0]].p) || stretched(A[ka0].w, x.w) || foreign(x.w, lang)) { U[ka0] = esc(A[ka0].w); O[k] = esc(x.w); gw[k] = 0; }  /* colour = color, I = i; Ahhh = Ah; чужое письмо */
-      else { [U[ka0], O[k]] = charDiff(A[ka0].w, x.w); O[k] = whole(O[k], x.w); gw[k] = wordGrade(A[ka0].w, x.w); }
+      else { [U[ka0], O[k]] = charDiff(A[ka0].w, x.w); O[k] = whole(O[k], x.w); gw[k] = wordGrade(A[ka0].w, x.w); UO[k] = A[ka0].w; }
       okU[ka0] = true; uw[ka0] = gw[k];
     } else if (qs.every(q => mb[q] !== null && pa[mb[q]].p === pb[q].p)) {  /* все части совпали — верно, как бы ни было записано (I'm = I am) */
       O[k] = esc(x.w); gw[k] = 0;
@@ -1430,7 +1463,7 @@ function diff(user, orig, lang) {
     if (last >= 0) pu[last].suf = src.slice(pos).trim(); }
   const worst = Math.max(0, ...gw, ...okU.map(v => v ? 0 : 2));
   /* uw — своё слово: 0 верно, 1–2 с ошибкой, 2 и не сведено — лишнее (extra); miss — сколько верных слов не написано */
-  return { u: U.join(' '), o: O.map((h, k) => esc(pu[k].pre) + h + esc(pu[k].suf)).join(' '), os: O, pu, ob: B.map(x => x.w), g: ['g', 'y', 'r'][worst], words: A.map((x, k) => ({ w: x.w, e: uw[k], extra: !okU[k] })), miss: gw.filter((v, k) => v === 2 && !O[k].startsWith('<span class="cx') && O[k].includes('class="miss"')).length, err: worst ? (U.join('').match(/class="(cx|bad)"/g) || []).length + (O.join('').match(/class="miss"/g) || []).length : 0 };
+  return { u: U.join(' '), o: O.map((h, k) => esc(pu[k].pre) + h + esc(pu[k].suf)).join(' '), os: O, uo: UO, pu, ob: B.map(x => x.w), g: ['g', 'y', 'r'][worst], words: A.map((x, k) => ({ w: x.w, e: uw[k], extra: !okU[k] })), miss: gw.filter((v, k) => v === 2 && !O[k].startsWith('<span class="cx') && O[k].includes('class="miss"')).length, err: worst ? (U.join('').match(/class="(cx|bad)"/g) || []).length + (O.join('').match(/class="miss"/g) || []).length : 0 };
 }
 /* числа: «2» в эталоне — и «two» / «δύο» в ответе, и наоборот (29.11.2026, Ваше слово: «пишу цифры словами — пишет ошибку»).
    Сверка идёт и с вариантами эталона, где число записано иначе; берётся лучший. У греческого 1, 3, 4, 13, 14 — по родам */
@@ -2420,6 +2453,38 @@ $('gPlay').onclick = async () => {
   a.onended = a.onerror = () => { if (sbAudio === a) sbAudio = null; btn.classList.remove('on'); };
   a.play().catch(() => { sbAudio = null; btn.classList.remove('on'); sbPhone(text, go.lang); });
 };
+
+/* --- «Справочник» греческого (10.12.2026, docs/spravochnik.md): главы добавляются понемногу, первая — «Орфография» (app/pravopis.js).
+   Адрес #sprav[/глава[/правило]]; правила, к которым ведут объяснения «Как пишется». Раздел открывается по желанию —
+   программа в него не ведёт. Примеры из Ваших слов — первыми, с цветом освоения --- */
+let SP_PATH = [], PV_IDX = null;
+function spravGo(path) { push('sprav' + (path.length ? '/' + path.join('/') : '')); applyLoc(); }
+function spravYours(id) {  /* слова из Ваших текстов, где работает правило id: освоенные первыми */
+  if (!PV_IDX) {
+    PV_IDX = {}; const st = wordStats('el'), seen = new Set();
+    langAll('el').forEach(m => (m.phrases || []).forEach(p => (p.words || []).forEach(w => {
+      if (!w.l || !w.t) return;
+      const L = (m.lexicon || {})[w.l] || {}, key = w.t.toLowerCase() + '|' + w.l;
+      Pravopis.places(w.t, w.l, L.pos || '', pisO(w.l)).forEach(q => {
+        const kk = key + '|' + q.rule; if (!q.rule || seen.has(kk)) return; seen.add(kk);
+        (PV_IDX[q.rule] || (PV_IDX[q.rule] = [])).push({ t: w.t, l: w.l, pos: L.pos || '', ru: String(L.ru || '').split(/[;,]\s*/)[0], ok: st.okSet.has(w.l) ? 'ok' : st.seen.has(w.l) ? 'seen' : '' });
+      });
+    })));
+    const rank = x => x.ok === 'ok' ? 0 : x.ok === 'seen' ? 1 : 2;
+    Object.values(PV_IDX).forEach(a => a.sort((x, y) => rank(x) - rank(y)));
+  }
+  return (PV_IDX[id] || []).slice(0, 8);
+}
+function spravRender(path) {
+  SP_PATH = path || []; const [ch, id] = SP_PATH, C = Pravopis.CHAPTERS, c = C.find(x => x[0] === ch);
+  let ttl = 'Справочник', h;
+  if (!ch || !c) h = `<p class="sp-lead">Греческий: правила, к которым ведут объяснения «Как пишется». Глав будет больше — приставки, суффиксы; раздел открывается по желанию.</p>`
+    + C.map(([k, t, sub, d]) => `<button class="card tile sp-ch" data-ch="${k}"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span><span><b>${t}</b><small>${Pravopis.esc(sub)}</small></span></button>`).join('');
+  else { ttl = c[1]; h = id ? Pravopis.ruleHtml(id, spravYours(id)) : Pravopis.chapterHtml(ch); }
+  $('spTtl').textContent = ttl; $('spBody').innerHTML = h; window.scrollTo(0, 0);
+}
+$('spBack').onclick = () => SP_PATH.length ? goBack('sprav' + (SP_PATH.length > 1 ? '/' + SP_PATH[0] : '')) : goShelf();
+$('spCard').onclick = () => spravGo([]);
 
 /* --- «Неправильные глаголы» английского (9.12.2026, docs/glagoly.md; данные — tools/glagoly_en.py → en/slovar2-glagoly.json).
    Список (193, американская норма): по алфавиту, вразброс, по образцу; 🔊 — три формы голосом ElevenLabs (основные; read — reed, red, red).
