@@ -643,6 +643,35 @@ const Pravopis = (() => {
       <h3>Примеры</h3><div class="pv-exs">${ex(r.e)}</div></article>`;
   }
 
+  /* ---------- вид «Как пишется» (.pv-*): общий для Экмафиси и «Словаря» — вставляется при загрузке модуля ---------- */
+  const CSS = `
+.pv .el, .pv-err .el { font-family: var(--f-el); }
+/* правило, раскрытое на месте (в «Словаре» Справочника нет) */
+.pv-ru { color: var(--muted); font-size: var(--t-s); margin-top: -8px; }
+.pv-rx { margin-top: 6px; padding: 8px 12px; border-left: 2px solid var(--accent); font-size: var(--t-s); line-height: 1.5; color: var(--ink); } .pv-rx b { display: block; margin-bottom: 2px; }
+.pv { display: grid; gap: var(--s3); }
+.pv-head { display: flex; align-items: center; gap: var(--s3); }
+.pv-hw { font: 600 var(--t-3xl)/1.15 var(--f-el); overflow-wrap: anywhere; } .pv-hw b { color: var(--accent); font-weight: 700; } .pv-hw b.pv-bad { color: var(--r); }
+.pv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
+.pv-p { display: grid; grid-template-columns: 3.4em 1fr; gap: var(--s3); align-items: start; padding: var(--s2) 0; border-top: 1px solid var(--line); }
+.pv-p:first-child { border-top: 0; }
+.pv-p.pv-bad { background: var(--r-soft); border-radius: var(--r-m); padding: var(--s2) var(--s3); border-top: 0; }
+.pv-l { font: 600 var(--t-xl)/1.2 var(--f-el); text-align: center; color: var(--accent); background: var(--accent-soft); border-radius: var(--r-m); padding: 4px 2px; }
+.pv-p.pv-bad .pv-l { color: var(--r); background: var(--card); }
+.pv-b { display: grid; gap: 2px; min-width: 0; }
+.pv-t { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: var(--t-s); }
+.pv-s { color: var(--muted); } .pv-pt { font-weight: 700; } .pv-fix { color: var(--muted); } .pv-fix s { color: var(--r); font-family: var(--f-el); } .pv-fix b { color: var(--g); font-family: var(--f-el); }
+.pv-w { line-height: 1.45; overflow-wrap: anywhere; }
+.pv-rule { border: 0; background: none; padding: 0; color: var(--accent); font: 600 var(--t-s) var(--f-ui); cursor: pointer; white-space: nowrap; }
+.pv-foot { margin: 0; }
+.pv-err { display: grid; gap: 4px; width: 100%; text-align: left; border: 0; border-radius: var(--r-m); background: var(--r-soft); color: var(--ink); padding: var(--s3); font: inherit; cursor: pointer; margin-bottom: var(--s2); }
+.pv-err .k { color: var(--r); font-weight: 700; font-size: var(--t-s); }
+.pv-e1 { line-height: 1.45; }
+/* написанное с ошибкой — волнистое подчёркивание, не зачёркивание: черта поперёк узкой буквы сливается с ней (ι читалась как t), диагональ тоже */
+.pv-fix s, .pv-e1 s { text-decoration: underline wavy 1.5px; text-underline-offset: .22em; text-decoration-skip-ink: none; } .pv-e1 s { color: var(--r); font-family: var(--f-el); } .pv-e1 b { color: var(--g); font-family: var(--f-el); } .pv-ew { color: var(--muted); font-size: var(--t-s); }
+`;
+  if (typeof document !== 'undefined' && !document.getElementById('pv-css')) { const st = document.createElement('style'); st.id = 'pv-css'; st.textContent = CSS; document.head.appendChild(st); }
+
   return { places, errHtml, rowHtml, listHtml, wordHtml, ruleHtml, chapterHtml, prefixHtml, PX, CHAPTERS, RULES: R, RB, gk, esc, bs };
 })();
 if (typeof window !== 'undefined') window.Pravopis = Pravopis;

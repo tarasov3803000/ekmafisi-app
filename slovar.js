@@ -456,6 +456,11 @@ const sozdat = LANG => {
     return [...seen.values()].sort((a, b) => b.t.localeCompare(a.t) || b.i - a.i);  /* время — до минуты: в одну минуту — по порядку записи */
   }
   const raz = n => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'раза' : 'раз';
+  /* под статьёй: «Происхождение ›» и «Как пишется ›» (греческий; строки нет, если в слове нечего выбирать) */
+  const bezArt = w => String(w || '').replace(/^(ο|η|το|οι|τα)\s+/, '');  /* заголовок словаря — с артиклем (ο δορυφόρος): разбирается слово без него */
+  /* часть речи для разбора окончаний: у существительного в словаре — «сущ.» без рода; род — по артиклю заголовка */
+  const pisPos = s => { const p = s.p || '', a = (String(s.s || '').match(/^(ο|η|το)\s/) || [])[1]; return /^сущ\.?$/.test(p.trim()) && a ? 'сущ. ' + { 'ο': 'м.', 'η': 'ж.', 'το': 'ср.' }[a] : p; };
+  const etyRows = (l, s, e) => (e ? etimRow(l, e) : '') + (EL && window.Pravopis && s ? Pravopis.rowHtml(bezArt(s.s), l, pisPos(s), e && e.o, `data-pis="${esc(l)}"`) : '');
   const etimRow = (l, e) => e && e.g ?`<button class="ety-row" data-ety="${esc(l)}"><span class="k">Происхождение ›</span><span class="g">${esc(e.g)}</span></button>` : '';
 
   /* --- поиск: двоичный по ключам-байтам UTF-8 (порядок байтов = порядок, в котором их сложил tools/slovar_telefon.py) --- */
@@ -1341,6 +1346,15 @@ const sozdat = LANG => {
       if (sw0) { e.stopPropagation(); sw0.classList.add('on'); setTimeout(() => pick(sw0.dataset.slv), 90); return; }
       const ey = e.target.closest('[data-ety]');
       if (ey) { e.stopPropagation(); ey.classList.add('on'); setTimeout(() => pick(ey.dataset.ety, 'etym'), 90); return; }  /* строка «Происхождение ›» и слова статьи */
+      const pv = e.target.closest('[data-pis]');
+      if (pv) { e.stopPropagation(); pv.classList.add('on'); setTimeout(() => pick(pv.dataset.pis, 'pis'), 90); return; }  /* строка «Как пишется ›» */
+      const pr = e.target.closest('.pv-rule[data-rule]');
+      if (pr && window.Pravopis) {  /* «Правило ›» — текст правила на месте, повторное нажатие сворачивает (Экмафиси ведёт в Справочник, здесь его нет) */
+        e.stopPropagation();
+        const w = pr.closest('.pv-b'), was = w && w.querySelector('.pv-rx'), r = Pravopis.RB[pr.dataset.rule];
+        if (was) was.remove(); else if (w && r) w.insertAdjacentHTML('beforeend', `<div class="pv-rx"><b>${Pravopis.gk(r.t)}</b>${Pravopis.gk(r.x)}</div>`);
+        return;
+      }
       const lk = e.target.closest('.slv-link'); if (lk) { pick(lk.dataset.l); return; }
       const sw = e.target.closest('.slv-w');
       if (sw) {  /* слово примера → его статья; не нашлось или это та же статья — ничего */
@@ -1395,12 +1409,26 @@ const sozdat = LANG => {
     });
 
     /* заказанная статья пришла (eOtvet): открыта она — перерисовать */
-    window.addEventListener('etim-statya', e => { if (mode === 'etym' && curS && cur === e.detail.lemma) article(cur, 'etym', curS); });
+    window.addEventListener('etim-statya', e => { if ((mode === 'etym' || mode === 'pis') && curS && cur === e.detail.lemma) article(cur, mode, curS); });
 
     function article(l, m, s) {
       curS = s;
       art.classList.remove('slv-2');
-      art.classList.toggle('ety-on', m === 'etym');
+      art.classList.toggle('ety-on', m === 'etym' || m === 'pis');
+      if (m === 'pis' && EL && window.Pravopis) {  /* «Как пишется» (10.12.2026, app/pravopis.js) — экраном статьи, как происхождение: «←» — к статье */
+        mode = 'pis';
+        const top = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`;
+        const draw = e => {
+          const o = e && e.o, w = bezArt(s.s), pl = Pravopis.places(w, l, pisPos(s), o), ru = (s.z[0] && s.z[0].ru || '').split(/;\s*/)[0];
+          art.innerHTML = top + `<div class="pv"><div class="pv-head"><span class="pv-hw" lang="el">${Pravopis.wordHtml(w, pl)}</span><button class="slv-say" aria-label="Произнести">${SPK}</button></div>
+            ${ru ? `<div class="pv-ru">${esc(ru)}</div>` : ''}${Pravopis.listHtml(pl)}${e ? etimRow(l, e) : ''}
+            <p class="pv-foot">Окончание, суффикс и приставку определил код по правилам Справочника; корень — из статьи о происхождении (написана ИИ, человеком не проверена)${o ? '' : e ? '; в статье этого слова раздела «Как пишется» ещё нет — корень надо просто запомнить' : '; статьи об этом слове ещё нет — корень надо просто запомнить'}.</p></div>`;
+        };
+        const e0 = etimSync(l);
+        draw(e0 || null);
+        if (e0 === undefined) etim(l).then(e => cur === l && mode === 'pis' && draw(e), () => {});
+        return;
+      }
       if (m === 'etym') {  /* статья о происхождении — отдельным экраном той же статьи: «←» — к статье словаря */
         mode = 'etym';
         const top = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`;
@@ -1458,7 +1486,7 @@ const sozdat = LANG => {
       h += `<div class="slv-zamb">${zametkiHtml(s, t0, nr)}</div>`;
       if (s.c && s.c.length && !s.tb) h += `<h2>${EL ? 'Частые формы' : 'Формы'}</h2><div class="slv-forms" lang="${LANG}">${s.c.map(esc).join(', ')}</div>`;
       const e0 = etimSync(l);  /* «Происхождение ›» с выжимкой; файл ещё открывается — строка встанет, когда откроется */
-      h += `<div class="slv-ety">${e0 ? etimRow(l, e0) : ''}</div>`;
+      h += `<div class="slv-ety">${etyRows(l, s, e0)}</div>`;
       if (side) {  /* статья слева, таблицы справа; таблицы ещё не в памяти — встанут, когда откроются */
         const ts = tbSync(l), bokH = t => t ? `<h2>${tbName(s)}</h2>` + tbHtml(t, (vs.includes(zal.v) ? zal.v : zalogi(t)[0]) || null, true) : '';
         art.classList.add('slv-2');
@@ -1471,7 +1499,7 @@ const sozdat = LANG => {
         if (b) b.innerHTML = notaHtml(s, t, nr); if (z) z.innerHTML = zametkiHtml(s, t, nr);
         if (vs.length && hd && !hd.querySelector('.slv-zal')) { hd.querySelector('.slv-say').insertAdjacentHTML('beforebegin', zalBtn(vs, vs[0])); fitHead(hd, art); }
       }).catch(() => {});
-      if (e0 === undefined) etim(l).then(e => { const b = cur === l && mode === null && art.querySelector('.slv-ety'); if (b && e) b.innerHTML = etimRow(l, e); }).catch(() => {});
+      if (e0 === undefined) etim(l).then(e => { const b = cur === l && mode === null && art.querySelector('.slv-ety'); if (b) b.innerHTML = etyRows(l, s, e); }).catch(() => {});
       fitHead(art.querySelector('.slv-head'), art);  /* до отрисовки: страница ни на миг не шире экрана */
       requestAnimationFrame(() => fitMeta(art.querySelector('.slv-meta')));
       const rec = (readJ(RECENT2) || []).filter(x => x.l !== l); rec.unshift({ l, s: s.s, b: brief(s.z.map(z => z.ru)) });

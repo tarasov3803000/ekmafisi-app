@@ -184,25 +184,7 @@ table.kr th span { color: var(--accent); }
 .tx-fold small { font: 600 var(--t-s) var(--f-ui); color: var(--muted); }
 .tx-fold svg { color: var(--muted); transition: transform .28s var(--ease); }
 .tx-fold[aria-expanded="true"] svg { transform: rotate(180deg); }
-/* «Как пишется» и «Справочник» (10.12.2026, app/pravopis.js) */
-.pv { display: grid; gap: var(--s3); }
-.pv-head { display: flex; align-items: center; gap: var(--s3); }
-.pv-hw { font: 600 var(--t-3xl)/1.15 var(--f-el); overflow-wrap: anywhere; } .pv-hw b { color: var(--accent); font-weight: 700; } .pv-hw b.pv-bad { color: var(--r); }
-.pv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
-.pv-p { display: grid; grid-template-columns: 3.4em 1fr; gap: var(--s3); align-items: start; padding: var(--s2) 0; border-top: 1px solid var(--line); }
-.pv-p:first-child { border-top: 0; }
-.pv-p.pv-bad { background: var(--r-soft); border-radius: var(--r-m); padding: var(--s2) var(--s3); border-top: 0; }
-.pv-l { font: 600 var(--t-xl)/1.2 var(--f-el); text-align: center; color: var(--accent); background: var(--accent-soft); border-radius: var(--r-m); padding: 4px 2px; }
-.pv-p.pv-bad .pv-l { color: var(--r); background: var(--card); }
-.pv-b { display: grid; gap: 2px; min-width: 0; }
-.pv-t { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: var(--t-s); }
-.pv-s { color: var(--muted); } .pv-pt { font-weight: 700; } .pv-fix { color: var(--muted); } .pv-fix s { color: var(--r); } .pv-fix b { color: var(--g); font-family: var(--f-el); }
-.pv-w { line-height: 1.45; overflow-wrap: anywhere; }
-.pv-rule { border: 0; background: none; padding: 0; color: var(--accent); font: 600 var(--t-s) var(--f-ui); cursor: pointer; white-space: nowrap; }
-.pv-foot { margin: 0; }
-.pv-err { display: grid; gap: 4px; width: 100%; text-align: left; border: 0; border-radius: var(--r-m); background: var(--r-soft); color: var(--ink); padding: var(--s3); font: inherit; cursor: pointer; margin-bottom: var(--s2); }
-.pv-err .k { color: var(--r); font-weight: 700; font-size: var(--t-s); }
-.pv-e1 { line-height: 1.45; } .pv-e1 s { color: var(--r); font-family: var(--f-el); } .pv-e1 b { color: var(--g); font-family: var(--f-el); } .pv-ew { color: var(--muted); font-size: var(--t-s); }
+/* «Справочник» (10.12.2026, app/pravopis.js); вид «Как пишется» (.pv-*) — в самом pravopis.js, общий со «Словарём» */
 .sp { display: grid; gap: var(--s3); align-content: start; }
 .sp-lead { margin: 0; color: var(--muted); }
 .sp-ch { text-align: left; grid-template-columns: auto 1fr; align-items: center; min-height: 0; }

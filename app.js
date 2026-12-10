@@ -414,7 +414,7 @@ function parseHash(h) {
   if (['settings', 'stat', 'about', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'glagoly', 'glgo'].includes(h)) return { v: h };
   if (h === 'sprav' || h.startsWith('sprav/')) return { v: 'sprav', path: h.split('/').slice(1).filter(Boolean) };  /* #sprav[/глава[/правило]] — «Справочник» */
   if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym] — статья, её таблицы или происхождение */
-    const r = h.length > 7 ? decodeURIComponent(h.slice(7)) : null, m = r && r.match(/\/(tab|etym|hist)$/);
+    const r = h.length > 7 ? decodeURIComponent(h.slice(7)) : null, m = r && r.match(/\/(tab|etym|hist|pis)$/);
     return { v: 'slovar', l: m ? r.slice(0, -m[0].length) : r, m: m ? m[1] : null };
   }
   for (const v of MODES) if (h.endsWith('-' + v)) { const id = h.slice(0, -v.length - 1); if (LIB.some(m => m.id === id)) return { v, id }; }
@@ -1392,6 +1392,11 @@ const stretched = (u, o) => clp(u) === clp(o) && gl(u).map(gb).join('') !== gl(o
 /* слово чужого письма (10.12.2026, Ваше слово: «прощать ошибки в других языках», «στο waiting room»): в греческом — латиница,
    в английском — греческие и русские буквы. Такое слово эталона не проверяется: верно, как бы ни было написано, и даже пропущенное */
 const foreign = (w, lang) => lang === 'en' ? /[\u0370-\u03ff\u1f00-\u1fff\u0400-\u04ff]/.test(w) : /[A-Za-z]/.test(w) && !/[\u0370-\u03ff\u1f00-\u1fff]/.test(w);
+/* два законных ударения (10.12.2026, Ваше слово: «καύσιμου и καυσίμου — два варианта»): такое слово — верно и без жёлтой пометки.
+   Пары — по одной, сверенные: καύσιμο как существительное — καυσίμου (норма), как прилагательное καύσιμος — καύσιμου, в речи — оба */
+const ACC_VAR = [['καύσιμου', 'καυσίμου'], ['καύσιμων', 'καυσίμων']];
+const accVar = (u, o) => { const a = u.toLowerCase().normalize('NFC'), b = o.toLowerCase().normalize('NFC');
+  return a !== b && ACC_VAR.some(([x, y]) => (a === x && b === y) || (a === y && b === x)); };
 function sim(u, o) {  /* 2 — то же слово (без ударений), иначе доля совпавших букв, если не меньше половины */
   const A = gl(u).map(gb), B = gl(o).map(gb);
   if (A.join('') === B.join('') || clp(u) === clp(o)) return 2;
@@ -1434,7 +1439,7 @@ function diff(user, orig, lang) {
   B.forEach((x, k) => {
     const qs = own(pb, k), q0 = mb[qs[0]], ka0 = q0 !== null ? pa[q0].k : -1;
     if (qs.length === 1 && q0 !== null && A[ka0].parts.length === 1) {  /* слово против слова — по буквам (ударение — пометкой) */
-      if ((lang === 'en' && pa[q0].p === pb[qs[0]].p) || stretched(A[ka0].w, x.w) || foreign(x.w, lang)) { U[ka0] = esc(A[ka0].w); O[k] = esc(x.w); gw[k] = 0; }  /* colour = color, I = i; Ahhh = Ah; чужое письмо */
+      if ((lang === 'en' && pa[q0].p === pb[qs[0]].p) || stretched(A[ka0].w, x.w) || accVar(A[ka0].w, x.w) || foreign(x.w, lang)) { U[ka0] = esc(A[ka0].w); O[k] = esc(x.w); gw[k] = 0; }  /* colour = color, I = i; Ahhh = Ah; чужое письмо */
       else { [U[ka0], O[k]] = charDiff(A[ka0].w, x.w); O[k] = whole(O[k], x.w); gw[k] = wordGrade(A[ka0].w, x.w); UO[k] = A[ka0].w; }
       okU[ka0] = true; uw[ka0] = gw[k];
     } else if (qs.every(q => mb[q] !== null && pa[mb[q]].p === pb[q].p)) {  /* все части совпали — верно, как бы ни было записано (I'm = I am) */
@@ -1446,6 +1451,24 @@ function diff(user, orig, lang) {
       if (ka !== undefined) { [U[ka], O[k]] = charDiff(A[ka].w, x.w); O[k] = whole(O[k], x.w); gw[k] = wordGrade(A[ka].w, x.w); okU[ka] = true; uw[ka] = gw[k]; }
     }
   });
+  /* имя собственное эталона (10.12.2026, Ваше слово: «описка в имени не должна учитываться»): слово с большой буквы не в начале
+     предложения; в начале — если его формы нет в частотном списке языка (5000 лемм, все формы; список ещё не загружен — не имя).
+     Ошибка в имени не в счёт: оба слова — как написаны, без пометок; несведённое имя — не пропуск, а несведённое своё слово
+     с большой буквы при нём — не лишнее */
+  if (!nsChast[lang]) nsChastoty(lang).catch(() => {});
+  const nameB = (() => { const src = lang === 'en' ? orig.replace(/[’‘ʼ`]/g, "'") : orig, F = nsChast[lang]; let pos = 0;
+    return B.map(x => {
+      const at = src.indexOf(x.w, pos), pre = at < 0 ? null : src.slice(0, at); if (at >= 0) pos = at + x.w.length;
+      if (pre === null || [...x.w].length < 2 || !/^\p{Lu}/u.test(x.w)) return false;
+      return !pre.trim() || /[.!?;;…:«»"“”—–]\s*$/.test(pre) ? !!F && !F.has(nsNorm(x.w)) : true;
+    }); })();
+  B.forEach((x, k) => {
+    if (!nameB[k] || !gw[k]) return;
+    gw[k] = 0; O[k] = esc(x.w); UO[k] = '';
+    const q = mb[own(pb, k)[0]];
+    if (q !== null && q !== undefined) { const t = pa[q].k; U[t] = esc(A[t].w); uw[t] = 0; okU[t] = true; }
+  });
+  if (nameB.some((v, k) => v && mb[own(pb, k)[0]] == null)) A.forEach((x, k) => { if (!okU[k] && /^\p{Lu}/u.test(x.w)) { okU[k] = true; uw[k] = 0; U[k] = esc(x.w); } });
   /* часть слова-сокращения, сведённая с верным словом, — не лишнее */
   pa.forEach((x, q) => { if (ma[q] !== null) okU[x.k] = true; });
   /* чужое письмо: несведённое слово эталона — не пропуск; своё слово чужого письма при таком эталоне — не лишнее */
@@ -1780,7 +1803,8 @@ $('frSort').onclick = () => { try { localStorage.setItem(FRS, localStorage.getIt
 /* --- «Проверка · N»: русский → поле → «Сверить»; оценка и кнопки — как в «Обратном переводе» --- */
 let ck = { q: [], k: 0, tries: 0, res: null };
 $('chkOpen').onclick = () => { push('check'); checkOpen(); };
-function checkOpen() { show('check'); ck = { q: dueList(), k: 0, tries: 0, res: null, was: [], max: 0 }; checkRender(); }
+function checkOpen() { ['el', 'en'].forEach(l => nsChastoty(l).catch(() => {}));  /* частотный список — сверке, узнать имя в начале предложения */
+  show('check'); ck = { q: dueList(), k: 0, tries: 0, res: null, was: [], max: 0 }; checkRender(); }
 function checkRender() {
   const done = ck.k >= ck.q.length;
   $('cDone').classList.toggle('hidden', !done);
