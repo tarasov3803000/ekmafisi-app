@@ -968,6 +968,8 @@ document.addEventListener('click', e => {
   const pt = e.target.closest('[data-pt]');  /* «Как пишется ›» и «Почему эта буква ›» → листок */
   if (pt) { e.stopPropagation(); push(curHash(), { k: 'pis', t: pt.dataset.pt, l: pt.dataset.pl, p: pt.dataset.pp || '', r: pt.dataset.pr || '', u: pt.dataset.pu || '' }); openSheet(history.state.sheet); return; }
   const ru = e.target.closest('[data-rule]'), ch = e.target.closest('[data-ch]');  /* правило и глава «Справочника» */
+  const sp = e.target.closest('[data-sp]');
+  if (sp) { e.stopPropagation(); spravGo(sp.dataset.sp.split('/')); return; }
   if (ru || ch) { e.stopPropagation(); spravGo(ru ? ['orf', ru.dataset.rule] : [ch.dataset.ch]); return; }
   const v = e.target.closest('[data-slv]');
   if (v && !v.closest('.slv')) { e.stopPropagation(); push(curHash(), { k: 'slv', l: v.dataset.slv, m: null, lang: v.dataset.lang || 'el' }); openSheet(history.state.sheet); return; }
@@ -2478,9 +2480,9 @@ function spravYours(id) {  /* слова из Ваших текстов, где 
 function spravRender(path) {
   SP_PATH = path || []; const [ch, id] = SP_PATH, C = Pravopis.CHAPTERS, c = C.find(x => x[0] === ch);
   let ttl = 'Справочник', h;
-  if (!ch || !c) h = `<p class="sp-lead">Греческий: правила, к которым ведут объяснения «Как пишется». Глав будет больше — приставки, суффиксы; раздел открывается по желанию.</p>`
+  if (!ch || !c) h = `<p class="sp-lead">Греческий: правила, к которым ведут объяснения «Как пишется». Раздел открывается по желанию.</p>`
     + C.map(([k, t, sub, d]) => `<button class="card tile sp-ch" data-ch="${k}"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span><span><b>${t}</b><small>${Pravopis.esc(sub)}</small></span></button>`).join('');
-  else { ttl = c[1]; h = id ? Pravopis.ruleHtml(id, spravYours(id)) : Pravopis.chapterHtml(ch); }
+  else { ttl = c[1]; h = id ? (ch === 'pri' || ch === 'suf' ? Pravopis.prefixHtml(id) : Pravopis.ruleHtml(id, spravYours(id))) : Pravopis.chapterHtml(ch); }
   $('spTtl').textContent = ttl; $('spBody').innerHTML = h; window.scrollTo(0, 0);
 }
 $('spBack').onclick = () => SP_PATH.length ? goBack('sprav' + (SP_PATH.length > 1 ? '/' + SP_PATH[0] : '')) : goShelf();
