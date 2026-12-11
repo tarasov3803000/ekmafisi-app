@@ -1272,11 +1272,11 @@ const sozdat = LANG => {
       if (document.activeElement && document.activeElement.closest('button, a, summary')) return;  /* Enter на кнопке — её нажатие */
       e.preventDefault(); enter();
     });
-    /* клавиатура компьютера (две панели): ↓ из поля — в список, ↑↓ по списку, Enter — статья, Esc — в поле; буква где угодно — в поиск */
-    const knopki = () => [...list.querySelectorAll('button[data-l]')];
-    q.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && dva()) { const b = knopki()[0]; if (b) { e.preventDefault(); b.focus(); } } });
+    /* клавиатура компьютера: ↓ из поля — в список подсказок, ↑↓ по списку, ↑ с первой — в поле, Enter — статья, Esc — в поле;
+       при любой раскладке, где список виден (10.12.2026, Ваше слово; прежде — только две панели). Буква где угодно — в поиск (две панели) */
+    const knopki = () => list.offsetParent === null ? [] : [...list.querySelectorAll('button[data-l]')];
+    q.addEventListener('keydown', e => { if (e.key === 'ArrowDown' && !e.isComposing && !e.altKey && !e.metaKey) { const b = knopki()[0]; if (b) { e.preventDefault(); b.focus(); } } });
     list.addEventListener('keydown', e => {
-      if (!dva()) return;
       const k = knopki(), i = k.indexOf(document.activeElement); if (i < 0) return;
       if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const j = i + (e.key === 'ArrowDown' ? 1 : -1); if (j < 0) q.focus(); else if (k[j]) k[j].focus(); }
       else if (e.key === 'Escape') { e.preventDefault(); q.focus(); }
