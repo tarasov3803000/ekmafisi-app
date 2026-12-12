@@ -437,7 +437,7 @@ function vrTick() {  /* прошедшее с прошлого раза — то
   VR.last = t;
   const c = vrState(), key = c ? c.lang + '|' + c.m + '|' + (c.x || '') : '';
   if (key !== VR.key) { vrFlush(); VR.cur = c; VR.key = key; }
-  else if (VR.sec >= 300) vrFlush();
+  else if (VR.sec >= 60) vrFlush();  /* кусок — минута (было 5 мин, 12.12.2026): минуты на другом устройстве — почти сразу */
   paintDen();
 }
 setInterval(vrTick, 5000);
@@ -2224,8 +2224,8 @@ const saveSB = () => { write(SBKEY, SB); setSynced('soberi', SB); };
 setSynced('soberi', SB);
 const SBSTART = {};  /* первый пакет по языку */
 let SBC = (read(SBCKEY) || []).map(r => Object.assign({ lang: 'el' }, r));  /* запас с сервера: [{ id, lang, step, chain }] */
-async function sbLoad(l = sbLang()) {
-  if (!SBSTART[l]) try { SBSTART[l] = (await (await EK.content(l + '/soberi-start.json', navigator.onLine)).json()).chains; } catch (e) { SBSTART[l] = []; }
+async function sbLoad(l = sbLang(), force) {  /* force — перечитать пакет из сети; прежний остаётся, пока новый не пришёл */
+  if (!SBSTART[l] || force) try { SBSTART[l] = (await (await EK.content(l + '/soberi-start.json', navigator.onLine)).json()).chains; } catch (e) { if (!SBSTART[l]) SBSTART[l] = []; }
   try { const rows = await EK.chains(); if (rows) { SBC = rows.filter(r => SB_YAZ.includes(r.lang)).map(r => ({ id: r.id, lang: r.lang, step: r.step, level: r.level, chain: Object.assign({}, r.chain, { id: r.id, step: r.step, level: r.level || SB_LV_DEF[r.lang] }) })); write(SBCKEY, SBC); } } catch (e) { console.warn('chains', e); }
 }
 /* блоки «ИС» от уровня фразы не зависят; виден первый непройденный (следующий открывается, когда пройден предыдущий).
@@ -2539,12 +2539,15 @@ function sbMark(k, c, a) {
   if (go.grades[k]) return;  /* повтор «не знаю» в конце цепочки оценку не меняет */
   go.grades[k] = c;
   const it = go.chain.items[k], pid = go.chain.id + ':' + it.n, at = now(), id = uuid();
+  const lem = (it.blocks || []).filter(b => !(go.chain.gloss || {})[b]);
   /* без опоры (опора на этом шаге ни разу не показывалась) — soberi-bez: зелёный отдаёт леммы шага в счётчик освоенных */
   const mode = go.opora.has(k) ? 'soberi' : 'soberi-bez';
   EK.queueProgress({ lang: go.lang, text_id: 'soberi', phrase_id: pid, cut: 1, color: c, written: a || null, updated_at: at });
-  EK.queueLog({ id, at, kind: 'mark', lang: go.lang, text_id: 'soberi', phrase_id: pid, mode, color: c });
+  /* слова шага — и в журнал на сервер (поле lemma, через «|», 12.12.2026): другое устройство берёт их оттуда, а не ищет цепочку —
+     пройденную цепочку сервер больше не отдаёт, новый блок там ещё не загружен, и слова пропадали из счётчика */
+  EK.queueLog({ id, at, kind: 'mark', lang: go.lang, text_id: 'soberi', phrase_id: pid, mode, color: c, lemma: lem.join('|') || null });
   /* слова с переводом (gloss) видны всегда — в освоенные не идут */
-  const L = read(SBLKEY) || []; L.push({ id, l: go.lang, p: pid, c, m: mode, t: at.slice(0, 16), lem: (it.blocks || []).filter(b => !(go.chain.gloss || {})[b]) }); write(SBLKEY, L);
+  const L = read(SBLKEY) || []; L.push({ id, l: go.lang, p: pid, c, m: mode, t: at.slice(0, 16), lem }); write(SBLKEY, L);
   paintWok();
 }
 $('gAgain').onclick = () => {
@@ -3300,7 +3303,12 @@ EK.onRemote = ({ progress, log, settings }) => {
     if (r.kind === 'etym') { if (!eseen.has(r.id)) { elog.push({ id: r.id, l: r.lemma, t: r.at.slice(0, 16) }); eadd = true; } return; }
     /* время занятий и отметки «Собери» — свои списки на устройстве (статистика, счётчик) */
     if (r.kind === 'time') { if (!vseen.has(r.id) && r.sec > 0) { vlog.push({ id: r.id, t: r.at.slice(0, 16), lang: r.lang || 'el', m: r.mode, x: r.text_id || null, s: r.sec }); vadd = true; } return; }
-    if (r.kind === 'mark' && r.text_id === 'soberi') { if (!sseen.has(r.id)) { slog.push({ id: r.id, l: r.lang || 'el', p: r.phrase_id, c: r.color, m: r.mode, t: r.at.slice(0, 16) }); sadd = true; } return; }
+    if (r.kind === 'mark' && r.text_id === 'soberi') {
+      const lem = r.lemma ? r.lemma.split('|') : null;
+      if (!sseen.has(r.id)) { slog.push(Object.assign({ id: r.id, l: r.lang || 'el', p: r.phrase_id, c: r.color, m: r.mode, t: r.at.slice(0, 16) }, lem ? { lem } : {})); sadd = true; }
+      else if (lem) { const x = slog.find(y => y.id === r.id); if (x && !x.lem) { x.lem = lem; sadd = true; } }
+      return;
+    }
     const m = byId[r.text_id]; if (!m) return;
     const s = progFor(r.text_id);
     if (r.kind === 'reset') {  /* сброс на другом устройстве: всё, что раньше него, — вон */
@@ -3319,18 +3327,22 @@ EK.onRemote = ({ progress, log, settings }) => {
   const T = read(TKEY) || {};
   let prim = false;
   Object.keys(settings).forEach(k => {
-    const r = settings[k]; if (!r || (T[k] && T[k].t >= r.t)) return;
+    const r = settings[k]; if (!r) return;
+    /* «пройдено» других устройств — всегда как на сервере (12.12.2026): ключ, пришедший старой оболочке, был помечен полученным,
+       но не применён, и новая его уже не брала — Мак не видел 18 фраз «до выкладки», телефон — ничего, кроме своих */
+    if (k.startsWith('projdeno.')) { if (k !== 'projdeno.' + DEV) { const A = read(PKEY) || {}; if (JSON.stringify(A[k.slice(9)]) !== JSON.stringify(r.v)) { A[k.slice(9)] = r.v; write(PKEY, A); } } T[k] = r; return; }
+    if (T[k] && T[k].t >= r.t) return;
     T[k] = r;
     if (G_SYNC.includes(k)) G[k] = r.v;
     else if (k === 'flags') write(FKEY, r.v || {});
     else if (k === 'mine') write(MINEKEY, r.v || {});  /* принятые «Моё верно» «Проверки» (10.12.2026) */
     else if (k === 'soberi') { SB = Object.assign(SB, r.v || {}); write(SBKEY, SB); }
     else if (k === 'glagoly') { GL = Object.assign(GL, r.v || {}); write(GLKEY, GL); }
-    else if (k.startsWith('projdeno.')) { const A = read(PKEY) || {}; A[k.slice(9)] = r.v; write(PKEY, A); }  /* фразы за день с других устройств */
     else if (k === 'izbr') write('ekmafisi.izbr', r.v || []);  /* → ekmafisi.<id>.izbr, избранные слова словаря (app/slovar.js) */
     else if (k === 'izbr-en') write('ekmafisi.izbr-en', r.v || []);  /* английский словарь — свой список (27.11.2026) */
     else if (k === 'primery' || k === 'primery-en') { write('ekmafisi.' + k, r.v || []); prim = true; }  /* ★ у примеров словаря (8.12.2026) */
     else if (k.startsWith('pos.') && byId[k.slice(4)]) Object.assign(progFor(k.slice(4)), r.v || {});
+    else delete T[k];  /* ключ этой оболочке незнаком — не помечать полученным: новая оболочка применит его сама (12.12.2026) */
   });
   write(TKEY, T); write(SKEY, G);
   if (prim) blokPere();
@@ -3378,15 +3390,22 @@ if (!history.state || history.state.d === undefined) {
 lastD = depth();
 applyLoc(true);
 EK.sync();
+if (EK.realtime) EK.realtime();  /* изменения с других устройств — сразу (12.12.2026) */
 blokLoad();  /* фразы с блокировки: из кэша сразу, с сервера — следом */
 /* слова отметок «Собери» с других устройств — из шагов цепочек: без загруженных цепочек языка они не шли в счётчик
    (29.11.2026: телефон — 203 слова английского, Мак, где занимался ребёнок, — 216) */
+/* 12.12.2026: и когда цепочки загружены, но шага в них нет (новый блок выложен после запуска; Мак открыт с утра) — перечитать
+   пакет из сети, не чаще раза в 10 мин на язык; найденные слова — в саму отметку, чтобы не искать снова */
+let sbLemAt = {};
 function sbLemLoad() {
   if (EK.guest) return;
   const L = read(SBLKEY) || [];
-  SB_YAZ.filter(l => !SBSTART[l] && L.some(x => (x.l || 'el') === l && !x.lem)).forEach(l => sbLoad(l).then(() => {
-    paintWok(); if (shown('stat')) renderStat(); if (shown('settings')) renderSettings();
-  }));
+  const fill = () => { let n = 0; L.forEach(x => { if (!x.lem) { const lm = sbLem(x); if (lm.length) { x.lem = lm; n++; } } }); if (n) write(SBLKEY, L); };
+  if (Object.keys(SBSTART).length) fill();
+  SB_YAZ.filter(l => L.some(x => (x.l || 'el') === l && !x.lem) && (!SBSTART[l] || Date.now() - (sbLemAt[l] || 0) > 600000)).forEach(l => {
+    sbLemAt[l] = Date.now();
+    sbLoad(l, !!SBSTART[l]).then(() => { fill(); paintWok(); if (shown('stat')) renderStat(); if (shown('settings')) renderSettings(); });
+  });
 }
 sbLemLoad();
 if (isAndr() && !EK.guest) EK.frazaKluch().then(k => { FK = k; if (shown('shelf')) renderShelf(); if (shown('settings')) renderSettings(); });

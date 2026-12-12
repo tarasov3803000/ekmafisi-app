@@ -72,7 +72,7 @@
   EK.pending = () => { const o = out(); return Object.keys(o.p).length + o.l.length + Object.keys(o.s).length; };
 
   /* --- синхронизация: отправить очередь, затем подтянуть изменённое с прошлого раза --- */
-  let busy = false, again = false;
+  let busy = false, again = false, ownT = 0;  /* ownT — когда своё ушло на сервер: его же отклик Realtime не нужен */
   async function sync() {
     if (DEV || !EK.uid || ONLY_LEX || EK.guest) return;
     if (!navigator.onLine) { setStatus('offline'); return; }
@@ -89,6 +89,7 @@
       const sent = new Set(lRows.map(r => r.id)); n.l = n.l.filter(r => !sent.has(r.id));
       Object.keys(sKeys).forEach(k => { if (n.s[k] && n.s[k].t === sKeys[k].t) delete n.s[k]; });
       saveOut(n);
+      if (pRows.length || lRows.length || Object.keys(sKeys).length) ownT = Date.now();
 
       const cur = Object.assign({ p: '1970-01-01T00:00:00.000Z', l: '1970-01-01T00:00:00.000Z' }, readJ(K('cursor')) || {});
       /* статистика (28.11.2026): журнал один раз — заново с начала, чтобы на устройстве были и отметки «Собери» (раньше их не хранили) */
@@ -102,17 +103,18 @@
       if (pr.error) throw pr.error; if (lg.error) throw lg.error; if (st.error) throw st.error;
       const P = pr.data.map(r => Object.assign(r, { updated_at: iso(r.updated_at) }));
       const L = lg.data.map(r => Object.assign(r, { at: iso(r.at) }));
+      /* курсор сдвигается только после разбора (12.12.2026): ошибка в onRemote прежде теряла пришедшее навсегда — курсор уже ушёл вперёд */
+      if (EK.onRemote) EK.onRemote({ progress: P, log: L, settings: (st.data && st.data.data) || {} });
       if (P.length) cur.p = iso(P[P.length - 1].synced_at);
       if (L.length) cur.l = iso(L[L.length - 1].created_at);
       writeJ(K('cursor'), cur);
-      if (EK.onRemote) EK.onRemote({ progress: P, log: L, settings: (st.data && st.data.data) || {} });
       setStatus(EK.pending() ? 'pending' : 'synced');
     } catch (e) {
       console.warn('sync', e);
       setStatus(navigator.onLine ? 'error' : 'offline');
     } finally {
       busy = false;
-      if (again) { again = false; later(); }
+      if (again) { again = false; document.visibilityState === 'hidden' ? sync() : later(); }  /* свёрнуто — не ждать: вкладку вот-вот заморозят */
     }
   }
   EK.sync = sync;
@@ -205,9 +207,26 @@
     const { data, error } = await sb.rpc('is_admin');
     if (!error) { EK.admin = data === true; writeJ(k, EK.admin); }
   }
-  document.addEventListener('visibilitychange', () => sync());  /* вернулся — подтянуть; ушёл — отправить */
-  /* открыто долго — раз в 2 минуты подтянуть занятия с других устройств (статистика на телефоне, 29.11.2026) */
-  setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) sync(); }, 120000);
+  /* вернулся — подтянуть; ушёл — отправить. setTimeout 0: сперва обработчики app.js (кусок времени в очередь, vrFlush), потом
+     отправка — прежде последний кусок минут ждал следующего открытия: свёрнутую вкладку Android замораживает раньше 1,5 с */
+  document.addEventListener('visibilitychange', () => setTimeout(sync, 0));
+  addEventListener('pagehide', () => setTimeout(sync, 0));
+  /* открыто — раз в 30 с подтянуть с других устройств (было 2 мин, 12.12.2026); главный путь — Realtime ниже */
+  setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) sync(); }, 30000);
+  /* Realtime (12.12.2026, Ваше слово: «можно сделать, чтобы быстрее»): сервер сам говорит об изменении в log, progress,
+     settings этого человека (публикация supabase_realtime, RLS — только своё) → тот же sync через 0,4 с; своё эхо
+     (2,5 с после своей отправки) не зовёт. Связь порвалась — клиент переподключается сам; опрос остаётся запасным */
+  let rtT = 0;
+  EK.realtime = () => {
+    if (DEV || !sb || EK.guest || !EK.uid || ONLY_LEX || EK.rt) return;
+    const go = () => { if (Date.now() - ownT < 2500) return; clearTimeout(rtT); rtT = setTimeout(sync, 400); };
+    const f = 'user_id=eq.' + EK.uid;
+    EK.rt = sb.channel('sync-' + EK.uid)
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'log', filter: f }, go)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'progress', filter: f }, go)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'settings', filter: f }, go)
+      .subscribe(st => { if (st === 'SUBSCRIBED') sync(); });  /* (пере)подключился — догнать пропущенное */
+  };
   addEventListener('online', () => sync());
   addEventListener('offline', () => setStatus('offline'));
 
