@@ -2065,7 +2065,7 @@ function renderStat() {
   const fr = n => `${nf(n)} ${plural(n, 'фраза', 'фразы', 'фраз')}`, due = dueList(lang).length;
   const R = [
     ['skor', 'Повторение', `пройдено ${fr(cnt.povt.size)}`], ['bt', 'Обратный перевод', `проверено ${fr(cnt.bt.size)}`],
-    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', sbStep(lang) === SB_MIX ? 'блоки «ИС»' : `ступень ${sbStep(lang)} · ${sbLevel(lang)}`],
+    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', sbStep(lang) === SB_MIX ? 'смесь падежей' : `ступень ${sbStep(lang)} · ${sbLevel(lang)}`],
     ['nasluh', 'На слух', ''], ['ves', 'Весь текст', ''], ['home', 'Список фраз', '']
   ].filter(r => (per[r[0]] || 0) >= 30);
   $('stRezh').classList.toggle('hidden', !R.length);
@@ -2109,8 +2109,9 @@ const LADDER_EL = [
   { k: 'Г3', t: 'глаголы группы Γ (-ομαι, -άμαι)', ex: 'ντύνομαι, ντυνόμουν, ντύθηκα, θα ντυθώ' },
   { k: 'И4', t: 'имена: трудные типы', ex: '-ης / -ας, ж. р. на -ος, πολύς, -ύς' },
   { k: 'Г4', t: 'слабые местоимения и повелительное', ex: 'το έφαγα · δώσ’ το μου' },
-  /* блоки «ИС» (10.12.2026, docs/soberi.md): 4 блока по 20 фраз, вин. и род., ед. и мн. вперемешку, слова новые и не повторяются */
-  { k: 'ИС', t: 'блоки: вин. и род., ед. и мн. вперемешку', ex: 'τον μεγάλο σκύλο · των μικρών παιδιών' }
+  /* блоки «ИС» (10.12.2026, docs/soberi.md): 4 блока по 20 фраз, вин. и род., ед. и мн. вперемешку, слова новые и не повторяются.
+     ИС = имена, смесь; на экране расшифровано — «смесь имён», в заголовке и на главной «смесь падежей» (Ваше слово 12.12.2026: «не разобрался») */
+  { k: 'ИС', t: 'смесь имён: вин. и род., ед. и мн. ч. вперемешку', ex: 'τον μεγάλο σκύλο · των μικρών παιδιών' }
 ];
 /* английский (28.11.2026, docs/grammatika.md): порядок — курс Р. Сафина (таблицы do, be, have, have been), поверх — упор Антона:
    порядок слов в вопросе (П), времена (Т, Д, В4), неправильные глаголы (Н), глагольное управление (У, Г1); семь тем сверх Сафина —
@@ -2238,7 +2239,7 @@ async function sbGo(step, again = null) {
   if (!SBSTART[l]) await sbLoad(l);
   const chain = again || sbStock(step, l)[0];
   const lv = again ? sbLv(again, l) : sbLevel(l), isBlk = !!(chain && chain.block) || sbHasBlocks(step, l, lv), old1 = !!(chain && !chain.block && step !== SB_MIX && sbHasBlocks(step, l, lv));
-  const ttl = step === SB_MIX ? `Собери · ИС · блок ${chain ? chain.block : '—'} из 4` : isBlk ? `Собери · ${step} · ${lv}${chain ? (old1 ? ' · прежняя цепочка' : ' · блок ' + chain.block) : ''}` : `Собери · ${step} · ${lv}`;
+  const ttl = step === SB_MIX ? `Собери · смесь падежей · блок ${chain ? chain.block : '—'} из 4` : isBlk ? `Собери · ${step} · ${lv}${chain ? (old1 ? ' · прежняя цепочка' : ' · блок ' + chain.block) : ''}` : `Собери · ${step} · ${lv}`;
   $('gTtl').textContent = ttl;
   $('gEnd').classList.add('hidden');
   document.querySelector('#sbgo .card').classList.toggle('hidden', !chain);
@@ -2282,6 +2283,7 @@ function goRender() {
   /* «Новые слова» (Ваше слово 12.12.2026): заголовок сворачивает список, по умолчанию свёрнут; слово — статья «Словаря»;
      существительное — с артиклем (заголовок статьи словаря, когда он открыт). «Показать опору» убрана — опоры нет */
   const gl = go.chain.gloss || {}, nw = (it.blocks || []).filter(b => gl[b]);
+  if (nwAt.go !== go || nwAt.k !== go.k) { nwOpen = false; nwAt = { go, k: go.k }; }  /* новая карточка — снова свёрнуты, открытость прошлой не переносится (Ваше слово 12.12.2026) */
   $('gNew').innerHTML = `<button class="nw-h" id="gNewH" aria-expanded="${nwOpen}">Новые слова</button><div class="nw-list${nwOpen ? '' : ' hidden'}">`
     + shuffle(nw).map(b => `<button class="nw" data-slv="${esc(b)}"><span class="el" lang="el">${esc(b)}</span><i>${esc(gl[b])}</i></button>`).join('') + '</div>';
   $('gNew').classList.toggle('hidden', !nw.length);
@@ -2321,8 +2323,11 @@ function goRender() {
    Эталон el[0] режется по разметке words на части: именная группа (предлог, указательное, артикль, прилагательные,
    существительное, слабое притяжательное после него), глагол с δεν/μην/θα/να и слабыми местоимениями, наречие (наречие
    перед прилагательным, наречием или предлогом — с ними), прочее по слову. Части переставляются во все порядки.
-   Не переставляем: вопрос, запятую, союз, больше одного глагола, больше 6 частей. Две именные группы без предлога
-   меняются местами, только если артикли у них разные (το σκυλί … το παιδί — кто кого, по форме не понять). */
+   Не переставляем: запятую и второе предложение, союз, больше одного глагола, больше 6 частей. Две именные группы без предлога
+   меняются местами, только если артикли у них разные (το σκυλί … το παιδί — кто кого, по форме не понять); личное местоимение
+   (εγώ, εσύ, εμένα…) падеж видно по форме — оно меняется с любой группой.
+   Вопрос (12.12.2026, Ваше «я в принципе про подход»: «Γιατί πάντα πληρώνω τον λογαριασμό εγώ;» было «не знаю») переставляется
+   так же; вопросительное слово (с предлогом перед ним: «Με τι»; τι/ποιος/πόσος — с существительным за ним: «Τι ώρα») стоит первым. */
 const sbPlain = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ς/g, 'σ');
 const SB_PT = new Set(['δεν', 'δε', 'μην', 'μη', 'θα', 'να']), SB_STOP = new Set(['και', 'αλλα', 'που', 'οτι', 'οταν', 'γιατι', 'αν', 'πωσ', 'ποτε', 'τι', 'ποιοσ', 'ομωσ', 'η']);
 function sbKind(w) {
@@ -2333,12 +2338,15 @@ function sbKind(w) {
   if (/союз|вопр|относ/.test(g) || (SB_STOP.has(l) && !/^артикль/.test(g))) return 'stop';
   if (/слаб/.test(g)) return 'cl';
   if (/^сущ/.test(g)) return 'n';
-  if (/^прил|указ|^числ|притяж/.test(g)) return 'adj';
+  if (/^прил|указ|^числ|притяж/.test(g) || l === 'καθε') return 'adj';  /* κάθε μέρα — одна группа (12.12.2026: «ψάχνετε κάθε σε όλο το σπίτι μέρα») */
   if (/^нареч/.test(g)) return 'adv';
   if (/^гл|наст|аор|буд|παρατ|повел|сосл/.test(g)) return 'v';
   return 'x';
 }
 const SB_ORD = new Map();
+const SB_QW = new Set(['γιατι', 'που', 'ποτε', 'πωσ', 'μηπωσ', 'τι', 'ποιοσ', 'ποια', 'ποιο', 'ποιοι', 'ποιεσ', 'ποιον', 'ποιουσ', 'ποιου', 'ποιασ', 'ποιων',
+  'ποσο', 'ποση', 'ποσα', 'ποσοι', 'ποσεσ', 'ποσουσ', 'ποσων']);
+const SB_PRON = { 'εγω': 'им', 'εσυ': 'им', 'εμεισ': 'им', 'εσεισ': 'им', 'εμενα': 'вин', 'εσενα': 'вин', 'σενα': 'вин', 'εμασ': 'вин', 'εσασ': 'вин' };
 /* перестановки — от каждого эталона, не только от el[0] (10.12.2026: «…δείχνουν τις παλιές ταινίες στα παιδιά…» не принималось —
    разметка words описывает el[0] без τις, а вариант с артиклем не переставлялся). Разметка для другого эталона — из words el[0]:
    слово в слово; лишний артикль перед словом вставляется (падеж и число — от следующего слова), недостающий — пропускается;
@@ -2351,7 +2359,7 @@ function sbWordsFor(src, W) {
     const t = sbPlain(T[i]), more = (T.length - i) - (W.length - j);  /* >0 — в варианте слов больше, <0 — меньше */
     if (j < W.length && t === sbPlain(W[j].t)) { out.push({ ...W[j], t: T[i] }); j++; continue; }
     if (more < 0 && sbKind(W[j]) === 'art') { j++; i--; continue; }  /* нет артикля эталона */
-    if (more > 0 && j < W.length && SB_ART.has(t) && !/\+/.test(W[j].l || '')) { out.push({ t: T[i], l: 'ο', g: 'артикль, ' + String(W[j].g || '').split(',').slice(1).join(',').trim() }); continue; }
+    if (more > 0 && j < W.length && SB_ART.has(t) && !/\+/.test(W[j].l || '') && ['n', 'adj'].includes(sbKind(W[j]))) {  /* τους перед глаголом — местоимение, не артикль */ out.push({ t: T[i], l: 'ο', g: 'артикль, ' + String(W[j].g || '').split(',').slice(1).join(',').trim() }); continue; }
     if (!more && j < W.length && !W.some(w => sbPlain(w.t) === t) && !T.some(x => sbPlain(x) === sbPlain(W[j].t))) { out.push({ ...W[j], t: T[i] }); j++; continue; }  /* другое слово на том же месте: κυνηγά — κυνηγάει */
     return null;
   }
@@ -2363,12 +2371,20 @@ function sbOrders(it, lang = 'el') {
   (it.el || []).forEach((src, k) => { const W = k ? sbWordsFor(src, it.words || []) : (it.words || []); if (W) sbOrders1(src, W).forEach(x => all.add(x)); });
   return [...all];
 }
-function sbOrders1(src, W) {
-  const key = src + '|' + JSON.stringify(W);
+function sbOrders1(src, W0) {
+  const key = src + '|' + JSON.stringify(W0);
   if (SB_ORD.has(key)) return SB_ORD.get(key);
   const out = [];
   SB_ORD.set(key, out);
-  if (W.length < 2 || /[;;,·]/.test(src) || tok(src).length !== W.flatMap(w => tok(w.t)).length) return out;
+  if (W0.length < 2 || /[.!…;;,·:]/.test(src.replace(/[.!…;;]+\s*$/, '')) || tok(src).length !== W0.flatMap(w => tok(w.t)).length) return out;
+  // вопрос: вопросительное слово (с предлогом перед ним) остаётся первым, у τι/ποιος/πόσος — и существительное за ним
+  let h = 0;
+  if (/[;;]\s*$/.test(src)) {
+    const K0 = W0.map(sbKind), i = K0[0] === 'prep' ? 1 : 0, q = i < W0.length ? sbPlain(W0[i].t) : '';
+    if (SB_QW.has(q)) { h = i + 1; if (/^(τι|ποι|ποσ)/.test(q)) while (h < W0.length && (K0[h] === 'n' || K0[h] === 'adj')) h++; }
+  }
+  const H = W0.slice(0, h).map(w => w.t), W = W0.slice(h);
+  if (W.length < 2) return out;
   const K = W.map(sbKind);
   if (K.includes('stop') || K.filter(k => k === 'v').length !== 1) return out;
   const grp = new Array(W.length).fill(-1); let ng = 0;
@@ -2396,9 +2412,12 @@ function sbOrders1(src, W) {
   const parts = []; grp.forEach((g, j) => { if (j && grp[j - 1] === g) parts[parts.length - 1].push(j); else parts.push([j]); });
   if (parts.length < 2 || parts.length > 6 || new Set(grp).size !== parts.length) return out;
   // именные части без предлога: ключ — артикль; две без артикля или с одинаковым артиклем меняться местами не могут
-  const nomKey = p => { const k0 = K[p[0]]; if (k0 === 'prep' || !p.some(j => K[j] === 'n' || K[j] === 'adj' || K[j] === 'x')) return undefined; return k0 === 'art' ? sbPlain(W[p[0]].t) : null; };
+  const nomKey = p => {
+    const pr = p.length === 1 && (SB_PRON[sbPlain(W[p[0]].t)] || ((W[p[0]].g || '').match(/личн\.,\s*(им|вин)/) || [])[1]);
+    if (pr) return 'pr-' + pr;  // εγώ … τον λογαριασμό — падеж местоимения виден по форме
+    const k0 = K[p[0]]; if (k0 === 'prep' || !p.some(j => K[j] === 'n' || K[j] === 'adj' || K[j] === 'x')) return undefined; return k0 === 'art' ? sbPlain(W[p[0]].t) : null; };
   const keys = parts.map(nomKey), proper = j => /собств/.test(W[j].g || '');
-  const end = (src.match(/[.!…]+\s*$/) || [''])[0].trim();
+  const end = (src.match(/[.!…;;]+\s*$/) || [''])[0].trim();
   const perm = (rest, acc) => {
     if (!rest.length) {
       for (let a = 0; a < acc.length; a++) for (let b = a + 1; b < acc.length; b++) {
@@ -2408,10 +2427,10 @@ function sbOrders1(src, W) {
       if (acc.every((p, k) => p === k)) return;
       const ws = acc.flatMap(p => parts[p]).map((j, k) => {
         let t = W[j].t;
-        if (j === 0 && !proper(j)) t = t.charAt(0).toLowerCase() + t.slice(1);
-        return k === 0 ? t.charAt(0).toUpperCase() + t.slice(1) : t;
+        if (j === 0 && !h && !proper(j)) t = t.charAt(0).toLowerCase() + t.slice(1);
+        return k === 0 && !h ? t.charAt(0).toUpperCase() + t.slice(1) : t;
       });
-      out.push(ws.join(' ') + end);
+      out.push([...H, ...ws].join(' ') + end);
       return;
     }
     rest.forEach((p, k) => perm(rest.filter((_, q) => q !== k), [...acc, p]));
@@ -2432,7 +2451,7 @@ function sbBest(a, it, cid) {
   best.alt = !it.el.includes(best.v);
   return best;
 }
-let nwOpen = false;  /* «Новые слова» свёрнуты при каждом запуске (Ваше слово 12.12.2026) */
+let nwOpen = false, nwAt = {};  /* «Новые слова» свёрнуты на каждой новой карточке; внутри карточки (проверка, «ещё раз») — как оставил человек (Ваше слово 12.12.2026) */
 $('gNew').addEventListener('click', e => {
   if (!e.target.closest('#gNewH')) return;
   nwOpen = !nwOpen; $('gNewH').setAttribute('aria-expanded', String(nwOpen)); $('gNew').querySelector('.nw-list').classList.toggle('hidden', !nwOpen);
