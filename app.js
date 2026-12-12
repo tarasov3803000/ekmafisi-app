@@ -2065,7 +2065,7 @@ function renderStat() {
   const fr = n => `${nf(n)} ${plural(n, 'фраза', 'фразы', 'фраз')}`, due = dueList(lang).length;
   const R = [
     ['skor', 'Повторение', `пройдено ${fr(cnt.povt.size)}`], ['bt', 'Обратный перевод', `проверено ${fr(cnt.bt.size)}`],
-    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', sbStep(lang) === SB_MIX ? 'смесь падежей' : `ступень ${sbStep(lang)} · ${sbLevel(lang)}`],
+    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', sbStep(lang) === SB_MIX ? 'блоки «ИС»' : `ступень ${sbStep(lang)} · ${sbLevel(lang)}`],
     ['nasluh', 'На слух', ''], ['ves', 'Весь текст', ''], ['home', 'Список фраз', '']
   ].filter(r => (per[r[0]] || 0) >= 30);
   $('stRezh').classList.toggle('hidden', !R.length);
@@ -2109,9 +2109,8 @@ const LADDER_EL = [
   { k: 'Г3', t: 'глаголы группы Γ (-ομαι, -άμαι)', ex: 'ντύνομαι, ντυνόμουν, ντύθηκα, θα ντυθώ' },
   { k: 'И4', t: 'имена: трудные типы', ex: '-ης / -ας, ж. р. на -ος, πολύς, -ύς' },
   { k: 'Г4', t: 'слабые местоимения и повелительное', ex: 'το έφαγα · δώσ’ το μου' },
-  /* блоки «ИС» (10.12.2026, docs/soberi.md): 4 блока по 20 фраз, вин. и род., ед. и мн. вперемешку, слова новые и не повторяются.
-     ИС = имена, смесь; на экране расшифровано — «смесь имён», в заголовке и на главной «смесь падежей» (Ваше слово 12.12.2026: «не разобрался») */
-  { k: 'ИС', t: 'смесь имён: вин. и род., ед. и мн. ч. вперемешку', ex: 'τον μεγάλο σκύλο · των μικρών παιδιών' }
+  /* блоки «ИС» (10.12.2026, docs/soberi.md): 4 блока по 20 фраз, вин. и род., ед. и мн. вперемешку, слова новые и не повторяются */
+  { k: 'ИС', t: 'блоки: вин. и род., ед. и мн. вперемешку', ex: 'τον μεγάλο σκύλο · των μικρών παιδιών' }
 ];
 /* английский (28.11.2026, docs/grammatika.md): порядок — курс Р. Сафина (таблицы do, be, have, have been), поверх — упор Антона:
    порядок слов в вопросе (П), времена (Т, Д, В4), неправильные глаголы (Н), глагольное управление (У, Г1); семь тем сверх Сафина —
@@ -2239,7 +2238,7 @@ async function sbGo(step, again = null) {
   if (!SBSTART[l]) await sbLoad(l);
   const chain = again || sbStock(step, l)[0];
   const lv = again ? sbLv(again, l) : sbLevel(l), isBlk = !!(chain && chain.block) || sbHasBlocks(step, l, lv), old1 = !!(chain && !chain.block && step !== SB_MIX && sbHasBlocks(step, l, lv));
-  const ttl = step === SB_MIX ? `Собери · смесь падежей · блок ${chain ? chain.block : '—'} из 4` : isBlk ? `Собери · ${step} · ${lv}${chain ? (old1 ? ' · прежняя цепочка' : ' · блок ' + chain.block) : ''}` : `Собери · ${step} · ${lv}`;
+  const ttl = step === SB_MIX ? `Собери · ИС · блок ${chain ? chain.block : '—'} из 4` : isBlk ? `Собери · ${step} · ${lv}${chain ? (old1 ? ' · прежняя цепочка' : ' · блок ' + chain.block) : ''}` : `Собери · ${step} · ${lv}`;
   $('gTtl').textContent = ttl;
   $('gEnd').classList.add('hidden');
   document.querySelector('#sbgo .card').classList.toggle('hidden', !chain);
@@ -2283,7 +2282,6 @@ function goRender() {
   /* «Новые слова» (Ваше слово 12.12.2026): заголовок сворачивает список, по умолчанию свёрнут; слово — статья «Словаря»;
      существительное — с артиклем (заголовок статьи словаря, когда он открыт). «Показать опору» убрана — опоры нет */
   const gl = go.chain.gloss || {}, nw = (it.blocks || []).filter(b => gl[b]);
-  if (nwAt.go !== go || nwAt.k !== go.k) { nwOpen = false; nwAt = { go, k: go.k }; }  /* новая карточка — снова свёрнуты, открытость прошлой не переносится (Ваше слово 12.12.2026) */
   $('gNew').innerHTML = `<button class="nw-h" id="gNewH" aria-expanded="${nwOpen}">Новые слова</button><div class="nw-list${nwOpen ? '' : ' hidden'}">`
     + shuffle(nw).map(b => `<button class="nw" data-slv="${esc(b)}"><span class="el" lang="el">${esc(b)}</span><i>${esc(gl[b])}</i></button>`).join('') + '</div>';
   $('gNew').classList.toggle('hidden', !nw.length);
@@ -2451,7 +2449,7 @@ function sbBest(a, it, cid) {
   best.alt = !it.el.includes(best.v);
   return best;
 }
-let nwOpen = false, nwAt = {};  /* «Новые слова» свёрнуты на каждой новой карточке; внутри карточки (проверка, «ещё раз») — как оставил человек (Ваше слово 12.12.2026) */
+let nwOpen = false;  /* «Новые слова» свёрнуты при каждом запуске (Ваше слово 12.12.2026) */
 $('gNew').addEventListener('click', e => {
   if (!e.target.closest('#gNewH')) return;
   nwOpen = !nwOpen; $('gNewH').setAttribute('aria-expanded', String(nwOpen)); $('gNew').querySelector('.nw-list').classList.toggle('hidden', !nwOpen);
