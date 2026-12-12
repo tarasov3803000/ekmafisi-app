@@ -568,6 +568,9 @@ main:has(> .dock:not(.hidden)) { padding-bottom: calc(124px + env(safe-area-inse
 .dock.mini .ic.play .gl svg { width: 20px; height: 20px; }
 main:has(> .dock.mini:not(.hidden)) { padding-bottom: calc(76px + env(safe-area-inset-bottom)) !important; }
 #check .card, #sbgo .card { scroll-margin-bottom: calc(76px + env(safe-area-inset-bottom)); }
+/* «Собери»: греческое — кеглем русской фразы (Ваше слово 12.12.2026), ×1,06 — строчные Literata ниже, чем у Manrope
+   (замер: «ο» 0,52 кегля против «о» 0,55): поле, сверка, новые слова */
+#sbgo .ta > .ta-g, #sbgo .ta > textarea, #sbgo .cmp .el, #sbgo .blocks { font-size: calc(var(--t-2xl) * 1.06); }
 #cS3, #gS3, #cMine, #gMine, #cJudge, #gJudge, #gNav { scroll-margin-bottom: calc(84px + env(safe-area-inset-bottom)); }
 .playw { display: grid; justify-items: center; gap: 2px; }
 .ic.play { width: 68px; height: 68px; }
