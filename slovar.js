@@ -874,7 +874,7 @@ const sozdat = LANG => {
 .slv-tbstr p { margin: 0; font-size: var(--t-m); }
 .slv-tbstr .k { color: var(--muted); }
 .slv-tbstr [lang="el"] { font: var(--t-l) var(--f-el); }
-.slv-tbstr small { font-size: .8em; color: var(--muted); }
+.slv-tbstr small { font-size: inherit; color: var(--muted); }
 /* переключатель залога Е/П — рядом с 🔊, оба в высоту строки заголовка (27.11.2026) */
 .slv-zal { flex: none; width: 1.15em; height: 1.15em; border: 0; border-radius: .26em; background: var(--accent-soft); color: var(--accent); padding: 0; cursor: pointer; display: inline-grid; place-items: center; font-size: inherit; -webkit-tap-highlight-color: transparent; }
 .slv-zal span { font: 700 .56em/1 var(--f-ui); }
@@ -888,7 +888,7 @@ const sozdat = LANG => {
 .slv-tb tbody th { width: 5.6em; }  /* столбец форм — на одном месте во всех блоках */
 .slv-tb thead th { font-weight: 700; }
 .slv-tb td { padding: 3px 8px 3px 0; vertical-align: top; }
-.slv-tb small { font-size: .8em; color: var(--muted); }
+.slv-tb small { font-size: inherit; color: var(--muted); }
 .slv-tbwait { color: var(--muted); }
 .slv-tbnote { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: var(--t-s); }
 .slv-nota { display: grid; gap: 8px; }
@@ -1165,7 +1165,8 @@ const sozdat = LANG => {
     const say = cs => { const t = cs.map(c => ff(c)[0]).filter(Boolean).join(', ');  /* из вариантов клетки — первый */ return t ? ` class="slv-tbsay" data-fsay="${esc(t)}" data-lang="${LANG}"` : ''; };
     const tr = (r, cells, mn, sc) => `<tr${mn ? ' class="mn"' : ''}><th${say(sc || cells)}>${esc(r)}</th>${cells.map(c => `<td>${c ? cell(c, sc ? false : undefined) : ''}</td>`).join('')}</tr>`;
     const trs = (rows, srows) => rows.map(([r, c], k) => tr(r, c, k && MN.has(r) && !MN.has(rows[k - 1][0]), srows && srows[k][1])).join('');
-    const sec = (zag, ru, z, inner, kl, sh) => `<section class="slv-tb${kl || ''}" data-v="${esc(zag)}" data-z="${esc(z)}"><h3${sh || ''}><span lang="el">${esc(zag)}</span>${ru ? `<span class="ru">${esc(ru)}</span>` : ''}</h3><table lang="el">${inner}</table></section>`;
+    /* заголовок «Κλίση» не пишется (Ваше слово 12.12.2026): таблица склонения понятна и без него; редкая форма — серым тем же кеглем */
+    const sec = (zag, ru, z, inner, kl, sh) => `<section class="slv-tb${kl || ''}" data-v="${esc(zag)}" data-z="${esc(z)}">${zag === 'Κλίση' && !ru ? '' : `<h3${sh || ''}><span lang="el">${esc(zag)}</span>${ru ? `<span class="ru">${esc(ru)}</span>` : ''}</h3>`}<table lang="el">${inner}</table></section>`;
     for (let i = 0; i < bloki.length; i++) {
       let [zag, ru, cols, rows] = bloki[i];
       if (!rows.length) { h += `<p class="slv-tbnote" lang="ru">${esc(ru)}</p>`; continue; }  /* «составлено по образцу …», «таблица слова …» */
