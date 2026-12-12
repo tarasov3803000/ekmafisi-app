@@ -566,9 +566,21 @@ const sozdat = LANG => {
     for (let j = lo; j < f.k.length && f.k[j].startsWith(k) && (sPre || f.k[j] === k) && pre.length < 600; j++) (f.k[j] === k ? ex : pre).push(f.i[j]);
     return [ex.sort(byRk), pre.sort(byRk)];
   }
+  /* θ в ключе — t, а на слух её пишут и «ф» («кафизо» → καθίζω; Ваше слово 12.12.2026): точного нет — каждая f (до трёх)
+     пробуется и как t; совпавшее по f — первым */
+  function fonSearchTh(k, sPre) {
+    const r = fonSearch(k, sPre);
+    if (r[0].length) return r;
+    const pos = [...k].map((c, i) => c === 'f' ? i : -1).filter(i => i >= 0).slice(0, 3);
+    for (let m = 1; m < 1 << pos.length; m++) {
+      const v = [...k]; pos.forEach((p, b) => { if (m >> b & 1) v[p] = 't'; });
+      const x = fonSearch(v.join(''), sPre); r[0].push(...x[0]); r[1].push(...x[1]);
+    }
+    return [[...new Set(r[0])], [...new Set(r[1])]];
+  }
   function fonFraza(q, fon, sPre) {  /* фразы нет заголовком («я су») — каждое слово само: γεια, σου */
-    const r = fonSearch(fon(q), sPre), w = q.split(/\s+/).filter(Boolean);
-    if (!r[0].length && w.length > 1) r[0] = [...new Set(w.flatMap(x => fonSearch(fon(x), false)[0]))];
+    const r = fonSearchTh(fon(q), sPre), w = q.split(/\s+/).filter(Boolean);
+    if (!r[0].length && w.length > 1) r[0] = [...new Set(w.flatMap(x => fonSearchTh(fon(x), false)[0]))];
     return r;
   }
   function search(q) {
@@ -870,6 +882,9 @@ const sozdat = LANG => {
 .slv-psh .f { font: 600 var(--t-l)/1.2 var(--f-el); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .slv-psh .slv-link.f { color: var(--accent); text-decoration: none; }
 .slv-psh .slv-exsay { margin: 0; top: 0; }
+/* пояснение под ссылкой, когда «страдательный» — другой глагол (καθίζω → κάθομαι; 12.12.2026) */
+.slv-psp { margin: 2px 0 0; font-size: var(--t-s); line-height: 1.45; color: var(--muted); }
+.slv-psp [lang] { font-family: var(--f-el); color: var(--ink); }
 .slv-ph { display: grid; gap: 6px; }
 .slv-ph div { font-size: var(--t-s); }
 .slv-ph .e { font: var(--t-m) var(--f-el); }
@@ -1663,11 +1678,17 @@ const sozdat = LANG => {
       const znach = (zs, ps, skryt) => '<ol class="slv-z">' + zs.map((z, zi) => skryt && skryt.includes(zi) ? '' : `<li><span class="ru">${z.lb ? `<span class="lb">${esc(z.lb)}</span>` : ''}${esc(z.ru)}</span>${z.ex ? '<ul class="slv-ex">' + z.ex.map((x, xi) =>
         `<li><span class="e" lang="${LANG}">${slova(x.el)}</span><button class="slv-exsay" data-z="${zi}" data-x="${xi}"${ps ? ' data-ps="1"' : ''} aria-label="Произнести пример">${SPK}</button>${exStarHtml(x.el, zi, xi, PRL, ps)}${SRC[x.src] ? `<span class="slv-src">${SRC[x.src]}</span>` : ''}<span class="r">${esc(x.ru)}</span></li>`).join('') + '</ul>' : ''}</li>`).join('') + '</ol>';
       const ps = s.ps;
+      /* пояснение у ссылки: греческое — греческим шрифтом (καθ-, κάθισα, θα καθίσω) */
+      const psGr = x => esc(x).replace(/-?[\u0370-\u03ff\u1f00-\u1fff]+-?(?:,? [\u0370-\u03ff\u1f00-\u1fff]+-?)*/g, m => `<span lang="${LANG}">${m}</span>`);
       h += znach(s.z, false, ps && ps.z ? ps.h : null);
       /* страдательный залог глагола (Ваше слово 10.12.2026, «1000 частотных»; tools/slovar_passiv.py): всегда под значениями —
          на телефоне П ведёт к таблицам, не в статью. Форма — своя статья (βρίσκομαι) — ссылкой на неё */
       if (ps) h += `<h2 class="slv-psh"><span lang="el">Παθητική φωνή</span>${ps.k ? `<button class="slv-link f" lang="${LANG}" data-l="${esc(ps.f)}">${esc(ps.f)} ›</button>`
-        : `<span class="f" lang="${LANG}">${esc(ps.f)}</span>${fsay([ps.f])}`}</h2>` + (ps.z ? znach(ps.z, true) : '');
+        : `<span class="f" lang="${LANG}">${esc(ps.f)}</span>${fsay([ps.f])}`}</h2>` + (ps.p ? `<p class="slv-psp">${psGr(ps.p)}</p>` : '')
+        + (ps.z ? znach(ps.z, true) : '');
+      /* обратно — у отложительного (κάθομαι): глагол того же корня, что берёт «действительное» значение (καθίζω; 12.12.2026) */
+      if (s.ak) h += `<h2 class="slv-psh"><span lang="el">Ενεργητική φωνή</span><button class="slv-link f" lang="${LANG}" data-l="${esc(s.ak.f)}">${esc(s.ak.f)} ›</button></h2>`
+        + `<p class="slv-psp">${psGr(s.ak.p)}</p>`;
       h += pamHtml(l);  /* памятка (app/pamyatki.js) — после значений, до выражений */
       const vyr = [...nr.vyr, ...(s.f || [])];  /* образцы из заметки — первыми */
       if (vyr.length) h += '<h2>Выражения</h2><div class="slv-ph">' + vyr.map(x => `<div>${x.lb ? `<span class="lb">${esc(x.lb)}</span> ` : ''}<span class="e" lang="${LANG}">${slova(x.el)}</span>${x.ru ? ' — ' + esc(x.ru) : ''}</div>`).join('') + '</div>';

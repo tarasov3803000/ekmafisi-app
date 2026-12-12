@@ -1476,6 +1476,18 @@ function sim(u, o) {  /* 2 — то же слово (без ударений), �
 const FUNC = new Set(['στον', 'στην', 'στουσ', 'στισ', 'στων', 'αυτοσ', 'αυτη', 'αυτο', 'αυτου', 'αυτησ', 'αυτον', 'αυτην', 'αυτοι', 'αυτεσ', 'αυτα', 'αυτων', 'αυτουσ',
   'εμεισ', 'εσεισ', 'εμενα', 'εσενα', 'ενασ', 'εναν', 'ενοσ', 'μιασ', 'μιαν', 'τουσ', 'προσ', 'χωρισ', 'μεχρι', 'κατα', 'μετα', 'παρα', 'αντι', 'οποιοσ', 'οποια', 'οποιο', 'ποιοσ', 'ποια', 'ποιο',
   'this', 'that', 'these', 'those', 'them', 'they', 'their', 'theirs', 'your', 'yours', 'with', 'from', 'into', 'onto', 'over', 'about', 'what', 'which', 'whom', 'whose']);
+/* конечное -ν (12.12.2026, Ваше слово: «στη κοινότητα» было «не знаю»): την/τη, στην/στη, δεν/δε, μην/μη — одно слово, ν — только
+   правописание (правило d-nu «Справочника»), падеж и род верны. Написано по правилу перед следующим словом эталона — верно, даже если
+   эталон иначе; против правила — «с трудом», не «не знаю». δεν, μην с ν — верно и перед прочими согласными (δεν θα — живое письмо).
+   αυτή/αυτήν сюда не входят: αυτή — ещё и именительный падеж */
+const NU = new Set(['την', 'στην', 'δεν', 'μην']);
+const nuB = w => gl(w).map(gb).join('');
+const nuPair = (u, o) => { const a = nuB(u), b = nuB(o); return a !== b && (NU.has(a) ? a.slice(0, -1) === b : NU.has(b) && b.slice(0, -1) === a); };
+function nuOk(u, next) {  /* слово человека стоит по правилу перед next (следующее слово эталона) */
+  const a = nuB(u), n = next ? nuB(next) : '';
+  const keep = !n || /^[αεηιουω]/.test(n) || /^(κ|π|τ|ξ|ψ|μπ|ντ|γκ|τσ|τζ)/.test(n);
+  return a.endsWith('ν') ? keep || a === 'δεν' || a === 'μην' : !keep;
+}
 /* оценка слова: 0 — верно (ошибки только в ударениях — тоже верно), 1 — одна буква в смысловом слове длиннее трёх букв, 2 — иначе */
 function wordGrade(u, o) {
   const A = gl(u).map(gb), B = gl(o).map(gb), d = lev(A, B)[A.length][B.length];
@@ -1509,7 +1521,8 @@ function diff(user, orig, lang) {
     const qs = own(pb, k), q0 = mb[qs[0]], ka0 = q0 !== null ? pa[q0].k : -1;
     if (qs.length === 1 && q0 !== null && A[ka0].parts.length === 1) {  /* слово против слова — по буквам (ударение — пометкой) */
       if ((lang === 'en' && pa[q0].p === pb[qs[0]].p) || stretched(A[ka0].w, x.w) || accVar(A[ka0].w, x.w) || foreign(x.w, lang)) { U[ka0] = esc(A[ka0].w); O[k] = esc(x.w); gw[k] = 0; }  /* colour = color, I = i; Ahhh = Ah; чужое письмо */
-      else { [U[ka0], O[k]] = charDiff(A[ka0].w, x.w); O[k] = whole(O[k], x.w); gw[k] = wordGrade(A[ka0].w, x.w); UO[k] = A[ka0].w; }
+      else if (lang !== 'en' && nuPair(A[ka0].w, x.w) && nuOk(A[ka0].w, B[k + 1] && B[k + 1].w)) { U[ka0] = esc(A[ka0].w); O[k] = esc(x.w); gw[k] = 0; }  /* τη θάλασσα при эталоне την θάλασσα — по правилу */
+      else { [U[ka0], O[k]] = charDiff(A[ka0].w, x.w); O[k] = whole(O[k], x.w); gw[k] = lang !== 'en' && nuPair(A[ka0].w, x.w) ? 1 : wordGrade(A[ka0].w, x.w); UO[k] = A[ka0].w; }
       okU[ka0] = true; uw[ka0] = gw[k];
     } else if (qs.every(q => mb[q] !== null && pa[mb[q]].p === pb[q].p)) {  /* все части совпали — верно, как бы ни было записано (I'm = I am) */
       O[k] = esc(x.w); gw[k] = 0;
