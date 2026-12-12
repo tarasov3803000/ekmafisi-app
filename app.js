@@ -1890,7 +1890,7 @@ function checkRender() {
   if (!res) {
     $('cSlot').innerHTML = taHtml('cIn', M.lang || 'el', p.ru);
     if (ck.keep) $('cIn').value = ck.keep;
-    taFitTo($('cIn'), TX(p));
+    taFitTo($('cIn'), TX(p)); taFocus('cIn');
   } else $('cSlot').innerHTML = `<div class="cmp">${res.a ? `<span class="el you">${res.d.u}</span>` : ''}<span class="el">${res.a ? (res.fixed ? res.d.o : origTap(res.d, p)) : `<span class="miss">${wordsHtml(p)}</span>`}</span><span class="grade ${res.g}">${GRADE_LBL[res.g]}</span></div>`;
   wPopHide(); $('cGloss').classList.add('hidden');
   $('cJudge').classList.toggle('hidden', !(res && res.note)); $('cJudge').textContent = (res && res.note) || '';
@@ -1908,6 +1908,9 @@ function checkRender() {
 /* после сверки — последнее видимое из кнопок ответа над нижним рядом звука (при крупном масштабе оно уходило под ряд) */
 const seeLast = ids => afterShow(() => { const b = ids.map($).filter(x => !x.classList.contains('hidden')).pop(); if (b) b.scrollIntoView({ block: 'nearest' }); });
 const taHtml = (id, lang, label) => `<div class="ta"><div class="ta-g" aria-hidden="true"></div><textarea id="${id}" lang="${esc(lang)}" rows="1" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" aria-label="${esc(label)}"></textarea></div>`;
+/* новая фраза — курсор сразу в поле ввода, во всех режимах (Ваше слово 12.12.2026): поле рисуется заново на каждой
+   карточке; экран ещё въезжает — фокус после смены (afterShow) */
+const taFocus = id => afterShow(() => { const t = $(id); if (t) t.focus({ preventScroll: true }); });
 function taFitTo(t, o) { t.dataset.o = o; const v = t.value; t.previousElementSibling.textContent = (v.length > o.length ? v : o) + ' '; }
 document.addEventListener('input', e => { const t = e.target; if (t.matches('.ta textarea[data-o]')) taFitTo(t, t.dataset.o); });
 /* принятые «Моё верно» в «Проверке» — по фразе ({ 'текст:фраза': [варианты] }), на всех устройствах (настройка mine): сверка берёт и их */
@@ -1950,7 +1953,7 @@ $('cMine').onclick = async () => {
   }
   checkRender();
 };
-$('cAgain').onclick = () => { stop(); ck.keep = ck.res.g === 'g' ? ck.res.a : ''; ck.res = null; checkRender(); $('cIn').focus({ preventScroll: true }); window.scrollTo(0, 0); };
+$('cAgain').onclick = () => { stop(); ck.keep = ck.res.g === 'g' ? ck.res.a : ''; ck.res = null; checkRender(); window.scrollTo(0, 0); };
 $('cOn').onclick = () => { if (ck.res) projti(M.lang || 'el'); ckStep(1, true); };
 /* к пройденной фразе и обратно (⌘← / ⌘→, 09.12.2026: «Следующая» нажата случайно): фраза — как её оставили (сверка, оценка);
    оценка ставится по первой попытке, повторно не ставится (tries). Дальше пройденного — только «Следующая» */
@@ -2365,7 +2368,7 @@ function goRender() {
   if (!r) {
     $('gSlot').innerHTML = taHtml('gIn', go.lang, it.ru);
     if (go.keep) $('gIn').value = go.keep;
-    taFitTo($('gIn'), it.el.reduce((a, b) => b.length > a.length ? b : a, ''));
+    taFitTo($('gIn'), it.el.reduce((a, b) => b.length > a.length ? b : a, '')); taFocus('gIn');
   } else {
     const g = go.grades[go.q[go.k]] || r.g;
     $('gSlot').innerHTML = `<div class="cmp">${r.a ? `<span class="el you">${r.d.u}</span>` : ''}<span class="el">${r.a ? r.d.o : `<span class="miss">${esc(r.v)}</span>`}</span><span class="grade ${g}">${GRADE_LBL[g]}</span></div>`
@@ -2546,7 +2549,7 @@ function sbMark(k, c, a) {
 }
 $('gAgain').onclick = () => {
   stop(); sbHush();
-  go.keep = ''; go.res = null; goRender(); $('gIn').focus({ preventScroll: true }); window.scrollTo(0, 0);
+  go.keep = ''; go.res = null; goRender(); window.scrollTo(0, 0);
 };
 $('gOn').onclick = () => {
   sbHush();
