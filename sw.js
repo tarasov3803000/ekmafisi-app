@@ -1,6 +1,6 @@
 /* Экмафиси — service worker. Оболочка (страница, код, значки, шрифты) — в кэш при установке, отдаётся из кэша.
    Тексты, словарь и звук сюда не попадают: их кладёт в свой кэш сама страница (sync.js) после входа. */
-const VERSION = '9d2b501596';  /* tools/app.py site ставит сюда отпечаток файлов оболочки */
+const VERSION = '1dbe0d9b12';  /* tools/app.py site ставит сюда отпечаток файлов оболочки */
 const SHELL = 'ekmafisi-shell-' + VERSION;
 const FILES = ['./', 'index.html', 'tokeny.css', 'app.js', 'sync.js', 'slovar.js', 'pravopis.js', 'sklon.js', 'poryadok.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];

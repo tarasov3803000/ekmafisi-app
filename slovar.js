@@ -11,7 +11,8 @@
    Оба — один раз, распаковка DecompressionStream, распакованными в свой кэш. Открытие — только чтение байтов из кэша:
    ни JSON.parse всего словаря, ни построения указателя (было 1,5 с на телефоне); статья разбирается, когда открыта.
    Поэтому и Web Worker не понадобился: разбирать в нём нечего. Замер по шагам — Slovar.zamer (в консоли при открытии).
-   Поиск: греческий без ударений и по всем формам; латиница (транслитерация); русский — по словам значений вне скобок.
+   Поиск: греческий без ударений и по всем формам; латиница (транслитерация); русский — по словам значений вне скобок;
+   греческое русскими буквами и латиницей «на слух» — по ключу звучания заголовков (fonGr / fonRu / fonLa, 12.12.2026).
    Звук слова и примера: голос Azure — озвученный заранее (el/zvuk-slov/<голос>/<a>.mp4, el/zvuk-prim/<голос>/<a>.mp4),
    иначе по запросу через функцию golos (el/zvuk-zapros/<голос>/<sha16>.mp3); всё — в кэш при первом нажатии.
    Нет сети, предел месяца или отказ — голос телефона el-GR.
@@ -106,7 +107,7 @@ const sozdat = LANG => {
     return loading || (loading = (async () => {
       const c = await caches.open(CACHE), p = await pointer(c); mark('ptr');
       let got = 0; const prog = n => { got += n; onProgress && onProgress(got / ((p.gzI + p.gzS) || 2.3e7)); };
-      D = await otkryt(c, p, prog, true); mark('ready');
+      D = await otkryt(c, p, prog, true); mark('ready'); fonZaranee();
       D.sP.then(async () => {
         await c.put(ckey(PTR), new Response(JSON.stringify(p)));  /* версия — в кэш, когда все файлы там */
         console.info('slovar: открыт, мс от начала страницы', JSON.stringify(zamer));
@@ -134,7 +135,7 @@ const sozdat = LANG => {
         await d.sP;
         await c.put(ckey(PTR), new Response(JSON.stringify(n)));
         if (String(n.tablicyF) !== String(p.tablicyF)) { TB.clear(); tbLoading.clear(); }
-        D = d;
+        D = d; fonZaranee();
         await uborka(c, n);
         tbVse().catch(() => {});
         console.info('slovar: новая версия —', n.index, n.popravka || 'без поправки', `(${n.popravkaN || 0} статей)`);
@@ -515,6 +516,58 @@ const sozdat = LANG => {
     hits.forEach(h => out.push(...h));
     return [...new Set([...out, ...pre(w.length > 1 ? w.join(' ') : w[0]), ...pre(w[w.length - 1])])];
   }
+  /* --- поиск греческого по звучанию (Ваше слово 12.12.2026: «ипсос» → ύψος): заголовок, запрос русскими буквами и латиница
+     сводятся к одному грубому ключу звучания — ι η υ ει οι → i, ω → o, αι → e, ου → u, αυ/ευ → av/af, ev/ef; μπ ντ γκ → b d g,
+     γ перед ε ι η υ → «й» (γεια = «я»), θ → t, χ → h, ξ → ks, ψ → ps; двойные — одной, mb nd ng → b d g, пробелы долой.
+     Указатель — из заголовков, при первом таком запросе (на D: новая версия словаря — заново) */
+  const GV = 'θκξπστφχψ', GF = 'εηιυ';  /* глухие (после αυ ευ — f); гласные, перед которыми γ — «й» */
+  const GM = { α: 'a', β: 'v', γ: 'g', δ: 'd', ε: 'e', ζ: 'z', η: 'i', θ: 't', ι: 'i', κ: 'k', λ: 'l', μ: 'm', ν: 'n', ξ: 'ks', ο: 'o',
+    π: 'p', ρ: 'r', σ: 's', τ: 't', υ: 'i', φ: 'f', χ: 'h', ψ: 'ps', ω: 'o' };
+  const fin = s => s.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1').replace(/mb/g, 'b').replace(/nd/g, 'd').replace(/ng/g, 'g').replace(/(.)\1+/g, '$1');
+  function fonGr(w) {
+    const s = w.normalize('NFD').toLowerCase().replace(/([αεοη])[̀́͂]([ιυ])/g, '$1|$2')  /* τσάι, ρολόι: ударение на первой — не двугласный */
+      .replace(/[̀-̇̉-ͯ]/g, '').replace(/ς/g, 'σ');  /* знак над буквой долой, кроме ¨ (ϊ ϋ — не двугласный) */
+    let o = '';
+    for (let x = 0; x < s.length; x++) {
+      const c = s[x], d = s[x + 2] === '̈' ? '' : s[x + 1];  /* ϊ ϋ — не двугласный */
+      const dv = { 'ου': 'u', 'αι': 'e', 'ει': 'i', 'οι': 'i', 'υι': 'i', 'μπ': 'b', 'ντ': 'd', 'γκ': 'g', 'γγ': 'ng', 'γχ': 'nh', 'γξ': 'nks', 'τσ': 'ts', 'τζ': 'dz' }[c + d];
+      if (dv) { o += dv; x++; continue; }
+      if ((c === 'α' || c === 'ε') && d === 'υ') { const n = s[x + 2]; o += (c === 'α' ? 'a' : 'e') + (!n || GV.includes(n) || !GM[n] ? 'f' : 'v'); x++; continue; }
+      if (c === 'γ' && GF.includes(s[x + 1] || '')) { o += 'i'; continue; }
+      o += GM[c] || '';
+    }
+    return fin(o);
+  }
+  const RM = { а: 'a', б: 'b', в: 'v', г: 'g', д: 'd', е: 'e', ё: 'io', ж: 'z', з: 'z', и: 'i', й: 'i', к: 'k', л: 'l', м: 'm', н: 'n', о: 'o',
+    п: 'p', р: 'r', с: 's', т: 't', у: 'u', ф: 'f', х: 'h', ц: 'ts', ч: 'ts', ш: 's', щ: 's', ы: 'i', э: 'e', ю: 'iu', я: 'ia' };
+  const fonRu = w => fin(w.toLowerCase().replace(/дж/g, 'dz').replace(/./g, c => RM[c] || ''));
+  const fonLa = w => fin(lat(w).replace(/th/g, 't').replace(/dh/g, 'd').replace(/[ck]h/g, 'h').replace(/gh/g, 'g').replace(/ph/g, 'f')
+    .replace(/ou/g, 'u').replace(/ai/g, 'e').replace(/[eoy]i/g, 'i').replace(/([ae])u(?=([tkxpsfh]|$))/g, '$1f').replace(/([ae])u/g, '$1v')
+    .replace(/mp/g, 'b').replace(/nt/g, 'd').replace(/gk/g, 'g').replace(/tz/g, 'dz').replace(/x/g, 'ks').replace(/[yj]/g, 'i').replace(/[cq]/g, 'k').replace(/w/g, 'v'));
+  function fonIx() {  /* { k: ключи по порядку, i: номера статей } — из лемм основы и поправки */
+    if (D.fon) return D.fon;
+    const lem = (d, j) => { const a = d.rO[j]; let b = a; while (d.rB[b] !== 9) b++; return dec.decode(d.rB.subarray(a, b)); };
+    const p = [];
+    for (let i = 0; i < D.n; i++) if (!ubrana(i)) p.push([fonGr(lem(D, i)), i]);
+    if (D.pp) for (let j = 0; j < D.pp.n; j++) p.push([fonGr(lem(D.pp, j)), D.n + j]);
+    p.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+    return D.fon = { k: p.map(x => x[0]), i: p.map(x => x[1]) };
+  }
+  /* указатель звучания — заранее, в простое после открытия (≈0,3 с на Маке): первый русский запрос его не ждёт */
+  function fonZaranee() { if (EL) (window.requestIdleCallback || setTimeout)(() => { if (D && !D.fon) { fonIx(); mark('fon'); } }, { timeout: 4000 }); }
+  function fonSearch(k, sPre) {  /* [точные, начинаются с k] — каждые по частоте */
+    if (k.length < 2) return [[], []];
+    const f = fonIx(); let lo = 0, hi = f.k.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (f.k[m] < k) lo = m + 1; else hi = m; }
+    const ex = [], pre = [];
+    for (let j = lo; j < f.k.length && f.k[j].startsWith(k) && (sPre || f.k[j] === k) && pre.length < 600; j++) (f.k[j] === k ? ex : pre).push(f.i[j]);
+    return [ex.sort(byRk), pre.sort(byRk)];
+  }
+  function fonFraza(q, fon, sPre) {  /* фразы нет заголовком («я су») — каждое слово само: γεια, σου */
+    const r = fonSearch(fon(q), sPre), w = q.split(/\s+/).filter(Boolean);
+    if (!r[0].length && w.length > 1) r[0] = [...new Set(w.flatMap(x => fonSearch(fon(x), false)[0]))];
+    return r;
+  }
   function search(q) {
     q = chist(q.trim()); if (!q) return [];
     if (!EL && !isRu(q)) return searchEn(q);
@@ -530,7 +583,7 @@ const sozdat = LANG => {
     }
     if (isRu(q)) {
       const words = ru(q).split(/[^а-яa-z-]+/).filter(w => w.length > 1 && !STOP.has(w));
-      if (!words.length) return [];
+      if (!words.length) return EL ? fonFraza(q, fonRu, true).flat() : [];
       let common = null;
       for (const w of words) {
         const s = prefixAll('ru', w, 400, new Set(exactAll('ru', w)));
@@ -548,10 +601,19 @@ const sozdat = LANG => {
         return best;
       };
       const sc = new Map([...(common || [])].map(i => [i, score(i)]));
-      return [...sc.keys()].sort((a, b) => sc.get(a) - sc.get(b) || byRk(a, b));
+      const out = [...sc.keys()].sort((a, b) => sc.get(a) - sc.get(b) || byRk(a, b));
+      if (!EL) return out;
+      /* греческое русскими буквами: сначала значения, где запрос — целое слово («мама», «дом»), потом греческие слова, что так
+         звучат («боро» → μπορώ), потом значения, где запрос — начало слова («бороться»); начало греческого слова — когда
+         целым словом в значениях не нашлось */
+      const sil = out.filter(i => sc.get(i) < 3), sl = out.filter(i => sc.get(i) === 3);
+      const [fe, fp] = fonFraza(q, fonRu, !sil.length);
+      return [...new Set([...sil, ...fe, ...sl, ...fp])];
     }
     const k = lat(q), ex = new Set(exactAll('la', k)), s = prefixAll('la', k, 600, new Set(ex));
-    return [...s].sort((a, b) => ex.has(b) - ex.has(a) || byRk(a, b));
+    const out = [...s].sort((a, b) => ex.has(b) - ex.has(a) || byRk(a, b));
+    const [fe, fp] = fonFraza(q, fonLa, !out.length);  /* латиница не по Викисловарю (ipsos, kalimera) — по звучанию */
+    return [...new Set([...out, ...fe, ...fp])];
   }
 
   /* --- звук: Azure из хранилища (в кэш), иначе голос телефона --- */
