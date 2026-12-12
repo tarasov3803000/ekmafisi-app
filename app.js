@@ -451,7 +451,11 @@ const urlOf = h => h ? '#' + h : location.pathname + location.search;
 const depth = () => (history.state && history.state.d) || 0;
 const curHash = () => location.hash.slice(1);
 let lastD = 0;  /* глубина прошлой записи: «назад» по истории — переход влево */
-function push(hash, sheet) { history.pushState({ d: depth() + 1, sheet: sheet || null }, '', urlOf(hash)); lastD = depth(); navDir = 'fwd'; }
+/* s — сколько шагов подряд в окне поверх (статья → таблицы → слово примера…): нажатие мимо окна снимает их все разом (Ваше слово 12.12.2026) */
+function push(hash, sheet) {
+  const pr = history.state && history.state.sheet, s = sheet && sheet.k !== 'nsd' && pr && pr.k !== 'nsd' ? (history.state.s || 1) + 1 : 1;
+  history.pushState({ d: depth() + 1, sheet: sheet || null, s }, '', urlOf(hash)); lastD = depth(); navDir = 'fwd';
+}
 function goTo(fallback) { history.replaceState({ d: 0, sheet: null }, '', urlOf(fallback)); navDir = 'back'; applyLoc(); }
 /* шаг истории не сдвинулся (запись потеряна при перезапуске окна, назад — тот же экран): кнопка не молчит, ведёт на fallback (09.12.2026) */
 function backOr(n, fallback) { const from = location.href, d0 = depth(); history.go(-n); setTimeout(() => { if (location.href === from && depth() === d0) goTo(fallback); }, 400); }
@@ -908,11 +912,36 @@ function openSheet(sh) {
   $('etym').classList.toggle('e-slv', slv);  /* статья словаря — без шапки «Словарь» (Ваше слово 09.12.2026); не «slv»: так зовётся сетка словаря (slovar.js), окно сжималось и вставало посередине */
   if (slv) slvE(sh.lang).show(sh.l, sh.m);
   else sh.k === 'hist' ? renderHist() : sh.k === 'pis' ? renderPis(sh) : sh.k === 'skl' ? renderSkl(sh) : sh.k === 'senses' ? renderSenses(sh.l) : sh.k === 'word' ? renderWord(sh.l) : renderEtym(sh.l);
-  $('etym').classList.remove('hidden'); document.body.style.overflow = 'hidden';
+  $('etym').classList.remove('hidden'); document.body.style.overflow = 'hidden'; ewLater();
 }
 function closeSheet() { sheetNow = null; $('etym').classList.add('hidden'); document.body.style.overflow = ''; }
-/* от 1000 px окно поверх — панель справа (27.11.2026): нажатие на затемнённую часть слева закрывает его, как «назад» */
-$('etym').addEventListener('click', e => { if (e.target === $('etym') && e.clientX < $('etym').getBoundingClientRect().left) history.back(); });
+/* от 1000 px окно поверх — панель справа (27.11.2026): нажатие на затемнённую часть слева закрывает окно целиком —
+   все его шаги разом, не «назад» на шаг (было: от таблиц — к статье; Ваше слово 12.12.2026). Записи до входа в окно нет — убираем на месте */
+function sheetZakryt() {
+  const n = (history.state && history.state.sheet && history.state.s) || 1, sh = sheetNow;
+  history.go(-n);
+  setTimeout(() => { if (sheetNow === sh && sh) { history.replaceState({ d: depth(), sheet: null, s: 1 }, '', location.href); closeSheet(); } }, 400);
+}
+$('etym').addEventListener('click', e => { if (e.target === $('etym') && e.clientX < $('etym').getBoundingClientRect().left) sheetZakryt(); });
+/* таблицы не влезают в окно (крупный шрифт, прилагательное в три рода) — окно шире на недостающее, до полосы 160 px слева;
+   влезли — снова 680 px (Ваше слово 12.12.2026). Недостача ряда — сумма по таблицам ряда: они делят ширину поровну */
+const MQW = matchMedia('(min-width: 1000px)');
+function ewFit() {
+  const et = $('etym');
+  et.style.removeProperty('--ew');
+  if (et.classList.contains('hidden') || !MQW.matches) return;
+  for (let i = 0; i < 4; i++) {
+    const w = et.getBoundingClientRect().width, max = innerWidth - 160, ryad = new Map();
+    et.querySelectorAll('.slv-tb').forEach(t => { const d = t.scrollWidth - t.clientWidth; if (d > 0) { const y = Math.round(t.getBoundingClientRect().top); ryad.set(y, (ryad.get(y) || 0) + d); } });
+    const need = Math.max(0, ...ryad.values());
+    if (!need || w >= max) break;
+    et.style.setProperty('--ew', Math.min(max, Math.ceil(w + need + 6)) + 'px');
+  }
+}
+let ewRaf = 0;
+const ewLater = () => { cancelAnimationFrame(ewRaf); ewRaf = requestAnimationFrame(ewFit); };
+new MutationObserver(ewLater).observe($('etym'), { childList: true, subtree: true });
+addEventListener('resize', ewLater);
 /* Esc — окно поверх закрывается, как «назад» (09.12.2026): на компьютере кнопки «← назад» у статьи словаря нет */
 addEventListener('keydown', e => { if (e.key === 'Escape' && sheetNow && !e.defaultPrevented) { e.preventDefault(); history.back(); } });
 /* ⌘← / ⌘→ (на Windows и Linux Alt+← / Alt+→), ⌘[ / ⌘] — назад и вперёд, как в Chrome, на всех экранах (09.12.2026).

@@ -427,8 +427,8 @@ textarea { width: 100%; min-height: 64px; font: var(--t-l)/1.4 var(--f-el); bord
   main#slovar { max-width: 1600px; }
   body:has(#slovar:not(.hidden)) .tbar > div { max-width: 1600px; }
   #slvBox { --slv-top: 64px; }
-  #etym.sheet { left: auto; width: min(680px, 100vw); border-left: 1px solid var(--line); box-shadow: -12px 0 40px rgb(0 0 0 / .18); }
-  #etym.sheet::before { content: ''; position: fixed; top: 0; bottom: 0; left: 0; right: min(680px, 100vw); background: rgb(0 0 0 / .28); cursor: pointer; }
+  #etym.sheet { left: auto; width: var(--ew, min(680px, 100vw)); border-left: 1px solid var(--line); box-shadow: -12px 0 40px rgb(0 0 0 / .18); }
+  #etym.sheet::before { content: ''; position: fixed; top: 0; bottom: 0; left: 0; right: var(--ew, min(680px, 100vw)); background: rgb(0 0 0 / .28); cursor: pointer; }
   #etym.sheet > div { max-width: none; }
 }
 .sheet .icon { border: 0; background: none; padding: 8px; color: var(--muted); display: inline-flex; }
