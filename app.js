@@ -2346,11 +2346,12 @@ function goRender() {
      (упражнение тренирует формы, не вспоминание слов). «Опора» — остальные слова шага; прятать нечего — ссылки нет
      (10.12.2026, Ваше: «написано „без опоры“ — и всё равно её показывает, только по-другому») */
   /* «Новые слова» (Ваше слово 12.12.2026): заголовок сворачивает список, по умолчанию свёрнут; слово — статья «Словаря»;
+     перевода в списке нет — слова через « · », перевод — в статье (Ваше слово 12.12.2026);
      существительное — с артиклем (заголовок статьи словаря, когда он открыт). «Показать опору» убрана — опоры нет */
   const gl = go.chain.gloss || {}, nw = (it.blocks || []).filter(b => gl[b]);
   if (nwAt.go !== go || nwAt.k !== go.k) { nwOpen = false; nwAt = { go, k: go.k }; phNew(); }  /* новая карточка — снова свёрнуты, открытость прошлой не переносится (Ваше слово 12.12.2026) */
   $('gNew').innerHTML = `<button class="nw-h" id="gNewH" aria-expanded="${nwOpen}">Новые слова</button><div class="nw-list${nwOpen ? '' : ' hidden'}">`
-    + shuffle(nw).map(b => `<button class="nw" data-slv="${esc(b)}"><span class="el" lang="el">${esc(b)}</span><i>${esc(gl[b])}</i></button>`).join('') + '</div>';
+    + shuffle(nw).map(b => `<button class="nw" data-slv="${esc(b)}"><span class="el" lang="el">${esc(b)}</span></button>`).join('<span class="nw-sep"> · </span>') + '</div>';
   $('gNew').classList.toggle('hidden', !nw.length);
   if (window.Slovar && Slovar.statya) nw.forEach(b => Slovar.statya(b).then(s => {
     const w = s && /^(ο|η|το)(\/(ο|η|το))*\s/.test(s.s || '') && $('gNew').querySelector(`.nw[data-slv="${CSS.escape(b)}"] .el`);
@@ -2368,7 +2369,7 @@ function goRender() {
   } else {
     const g = go.grades[go.q[go.k]] || r.g;
     $('gSlot').innerHTML = `<div class="cmp">${r.a ? `<span class="el you">${r.d.u}</span>` : ''}<span class="el">${r.a ? r.d.o : `<span class="miss">${esc(r.v)}</span>`}</span><span class="grade ${g}">${GRADE_LBL[g]}</span></div>`
-      + (r.alt && r.g === 'g' && !r.judged ? `<p class="muted">Другой порядок слов — тоже верно. Эталон: ${esc(it.el[0])}${go.lang === 'el' && window.Poryadok ? ' <button class="pv-rule" data-sp="por">Порядок слов ›</button>' : ''}</p>` : '');
+      + (r.alt && r.g === 'g' && !r.judged ? `<p class="muted">Эталон: ${esc(it.el[0])}${go.lang === 'el' && window.Poryadok ? ' <button class="pv-rule" data-sp="por">Порядок слов ›</button>' : ''}</p>` : '');
   }
   $('gCheck').classList.toggle('hidden', !!r);
   $('gPlayRow').classList.toggle('hidden', !final);
