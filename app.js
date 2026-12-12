@@ -949,7 +949,7 @@ function renderPis(sh) {
     <div class="small muted">${esc(cap(ru.split(/;\s*/)[0]))}${t.toLowerCase() !== l ? ` · форма слова <span class="el" lang="el">${esc(l)}</span>` : ''}</div>
     ${Pravopis.listHtml(pl)}
     <button class="ety-row" data-slv="${esc(l)}"><span class="k">Словарь ›</span><span class="g el" lang="el">${esc(l)}</span></button>${e ? Slovar.etimRow(l, e) : ''}
-    <p class="small muted pv-foot">Окончание, суффикс и приставку определил код по правилам Справочника; корень — из статьи о происхождении (написана ИИ, человеком не проверена)${o ? '' : e ? '; в статье этого слова раздела «Как пишется» ещё нет — корень надо просто запомнить' : '; статьи об этом слове ещё нет — корень надо просто запомнить'}.</p></div>`;
+    </div>`;  /* без приписки о том, кто разобрал (Ваше слово 12.12.2026) */
   if (e === undefined) Slovar.etim(l).then(() => { if (sheetNow === sh) renderPis(sh); }, () => {});  /* статьи ещё открываются — перерисовать, когда откроются */
 }
 /* листок «Склонение»: полная таблица слова (код, app/sklon.js) и «Тип ›» — в Справочник; sh — { l лемма, p часть речи, r перевод } */
@@ -980,8 +980,8 @@ function renderHist() {
 }
 /* нажатия внутри карточки и окон — одним слушателем: «Значения» и data-etym открывают своё окно */
 document.addEventListener('click', e => {
-  const sk = e.target.closest('[data-skl]');  /* «Склонение ›» и слова Справочника → листок «Склонение» */
-  if (sk && !sk.closest('.slv')) { e.stopPropagation(); push(curHash(), { k: 'skl', l: sk.dataset.skl, p: sk.dataset.skp || '', r: sk.dataset.skr || '' }); openSheet(history.state.sheet); return; }
+  const sk = e.target.closest('[data-skl]');  /* «Склонение ›» и слова Справочника → таблицы слова в «Словаре» (Ваше слово 12.12.2026: таблица везде одна) */
+  if (sk && !sk.closest('.slv')) { e.stopPropagation(); push('slovar/' + encodeURIComponent(sk.dataset.skl) + '/tab'); applyLoc(); return; }
   const pt = e.target.closest('[data-pt]');  /* «Как пишется ›» и «Почему эта буква ›» → листок */
   if (pt) { e.stopPropagation(); push(curHash(), { k: 'pis', t: pt.dataset.pt, l: pt.dataset.pl, p: pt.dataset.pp || '', r: pt.dataset.pr || '', u: pt.dataset.pu || '' }); openSheet(history.state.sheet); return; }
   const ru = e.target.closest('[data-rule]'), ch = e.target.closest('[data-ch]');  /* правило и глава «Справочника» */

@@ -259,6 +259,16 @@ const Pravopis = (() => {
   const clsOf = pos => /^гл/.test(pos || '') ? 'v' : /^прич/.test(pos || '') ? 'a' : /^прил/.test(pos || '') ? 'a' : /^сущ/.test(pos || '') ? 'n' : '';
   const genOf = pos => { const m = /^сущ\.\s*(.+)$/.exec(pos || ''); return m ? m[1] : ''; };
 
+  /* правило по морфеме из поля o («υ в συ-», «η в -ησ-»): приставка — правила p-*, суффикс — s-* и -ησ-/-ηθ-/-ηκ-; нет — null */
+  function morfRule(pz, txt) {
+    const m = bs(((String(txt).split(' в ')[1] || '').match(GR) || [''])[0].replace(/-/g, '')); if (!m) return null;
+    const ids = Object.keys(RB).filter(k => k.startsWith(pz) || (pz === 's-' && k === 'i-eta-aor'));
+    for (const k of ids) {
+      const toks = (RB[k].t.match(GR) || []).map(t => bs(t.replace(/-/g, ''))).filter(Boolean);
+      if (toks.some(t => pz === 'p-' ? t.startsWith(m) || m.startsWith(t) : t === m || t.startsWith(m) || m.startsWith(t))) return k;
+    }
+    return null;
+  }
   /* зоны слова: для каждой буквы — { part, rule } от приставки, окончания, суффикса; остальное — корень */
   function zones(B, F, pos, lemB, lemF) {
     const n = B.length, Z = new Array(n).fill(null), cls = clsOf(pos);
@@ -311,7 +321,9 @@ const Pravopis = (() => {
       const row = !(z && z.part === 'окончание') && orows.find(x => !x.used && x.k === base);
       if (row) {
         row.used = true; part = row.r[1] || part; why = row.r[2] || why;
-        r = (row.r[1] === 'корень' || !z) && (u.s === 'и' || u.s === 'о' || u.s === 'е') ? (u.s === 'и' ? 'r-i' : u.s === 'о' ? 'r-o' : 'r-e') : r;
+        const pz = row.r[1] === 'приставка' ? 'p-' : row.r[1] === 'суффикс' ? 's-' : '';
+        if (pz && (!z || z.part !== row.r[1])) r = morfRule(pz, row.r[0]);  /* приставка и суффикс из статьи — своё правило, не корня (Ваше слово 12.12.2026) */
+        else r = (row.r[1] === 'корень' || !z) && (u.s === 'и' || u.s === 'о' || u.s === 'е') ? (u.s === 'и' ? 'r-i' : u.s === 'о' ? 'r-o' : 'r-e') : r;
       } else if (!z) {
         if (u.s === 'дв') r = 'd-dbl'; else if (u.s === 'нг') r = 'd-ng'; else if (u.s === 'ев') r = 'd-ev';
         else r = u.s === 'и' ? 'r-i' : u.s === 'о' ? 'r-o' : 'r-e';

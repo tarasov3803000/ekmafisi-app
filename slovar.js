@@ -434,8 +434,7 @@ const sozdat = LANG => {
       ${sec('В русском, английском, латыни', e.v && `<ul class="ety-fam">${e.v.map(([w, lg, n]) => `<li><b>${esc(w)}</b> <span class="ety-lng">${esc([lg, n].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>`)}
       ${sec('В церковном языке', e.c && `<p>${eSlova(e.c, l, e.k)}</p>`)}
       ${e.h ? `<aside class="ety-hook"><h3>Зацепка</h3><p>${eSlova(e.h, l, e.k)}</p></aside>` : ''}
-      <details class="ety-ist"><summary>Источники</summary>${e.i ? `<ol>${e.i.map(eIst).join('')}</ol>` : ''}
-        <p>Написано ИИ (Claude) по материалам Викисловаря (CC BY-SA) и проверено кодом; человеком не проверено.</p></details></article>`;
+      ${e.i ? `<details class="ety-ist"><summary>Источники</summary><ol>${e.i.map(eIst).join('')}</ol></details>` : ''}${WIKI}</article>`;
   }
   /* строка «Происхождение ›» с выжимкой — в статье словаря и в карточке слова Экмафиси */
   /* история просмотров статей о происхождении — общая с Экмафиси: тот же адрес github.io — то же хранилище, ключ ekmafisi.<id>.etym,
@@ -460,8 +459,10 @@ const sozdat = LANG => {
   const bezArt = w => String(w || '').replace(/^(ο|η|το|οι|τα)\s+/, '');  /* заголовок словаря — с артиклем (ο δορυφόρος): разбирается слово без него */
   /* часть речи для разбора окончаний: у существительного в словаре — «сущ.» без рода; род — по артиклю заголовка */
   const pisPos = s => { const p = s.p || '', a = (String(s.s || '').match(/^(ο|η|το)\s/) || [])[1]; return /^сущ\.?$/.test(p.trim()) && a ? 'сущ. ' + { 'ο': 'м.', 'η': 'ж.', 'το': 'ср.' }[a] : p; };
-  const etyRows = (l, s, e) => (e ? etimRow(l, e) : '') + (EL && window.Pravopis && s ? Pravopis.rowHtml(bezArt(s.s), l, pisPos(s), e && e.o, `data-pis="${esc(l)}"`) : '')
-    + (EL && window.Sklon && s ? Sklon.rowHtml(l, pisPos(s), `data-skl="${esc(l)}"`) : '');  /* «Склонение ›» (10.12.2026, app/sklon.js) */
+  /* под статьёй (Ваше слово 12.12.2026): «Как пишется ›» — раскрывается здесь же; «Происхождение ›» нет (вход — долгим касанием слова),
+     «Склонение ›» нет (таблица — касанием слова) */
+  const etyRows = (l, s, e) => EL && window.Pravopis && s ? Pravopis.rowHtml(bezArt(s.s), l, pisPos(s), e && e.o, `data-pis="${esc(l)}"`) : '';
+  const WIKI = '<p class="slv-wiki">Викисловарь</p>';  /* подпись источника — CC BY-SA её требует (Ваше слово 12.12.2026: одним словом) */
   const etimRow = (l, e) => e && e.g ?`<button class="ety-row" data-ety="${esc(l)}"><span class="k">Происхождение ›</span><span class="g">${esc(e.g)}</span></button>` : '';
 
   /* --- поиск: двоичный по ключам-байтам UTF-8 (порядок байтов = порядок, в котором их сложил tools/slovar_telefon.py) --- */
@@ -725,6 +726,12 @@ const sozdat = LANG => {
 .slv-tbsay { cursor: pointer; -webkit-tap-highlight-color: transparent; border-radius: 4px; }
 .slv-tbsay:active { background: var(--accent-soft); }
 .slv-tbsay.on { color: var(--accent); }
+.slv-tb b.sk-u { font-weight: inherit; color: inherit; text-decoration: none; }  /* сдвинувшееся ударение — только цветом (12.12.2026) */
+.slv-tb b.sk-u.sk-sh { color: var(--accent); }
+.slv-wiki { margin: 20px 0 0; font-size: var(--t-xs, 12px); color: var(--muted); }
+.ety-on .ety-shapka h2 { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.pv-in { margin: 4px 0 8px; }
+.sk-tiprow { margin-top: 12px; }
 .slv-tb { border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; overflow-x: auto; }
 .slv-tb h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6em; font: 700 var(--t-m)/1.3 var(--f-el); }
 .slv-tb h3 .ru { font: 400 var(--t-m)/1.3 var(--f-ui); color: var(--muted); }
@@ -948,27 +955,73 @@ const sozdat = LANG => {
   const ART_TB = { 'Ενικός': { 'Ονομ.': ['ο', 'η', 'το'], 'Γεν.': ['του', 'της', 'του'], 'Αιτ.': ['τον', 'την', 'το'] },
     'Πληθυντικός': { 'Ονομ.': ['οι', 'οι', 'τα'], 'Γεν.': ['των', 'των', 'των'], 'Αιτ.': ['τους', 'τις', 'τα'] } };
   const ROD_TB = { 'αρσ.': 0, 'θηλ.': 1, 'ουδ.': 2 };
+  /* звательный (Ваше слово 12.12.2026): строка «Κλητ.» видна у мужского на -ος и там, где звательный — исключение;
+     средний и женский (= им.), мужской на -ας, -ης, -ές… (им. без -ς) — понятно и так, строки нет */
+  const ARTS = /^(ο|η|το|οι|τα|του|της|τον|την|τη|των|τους|τις)\s+/;
+  const bezA = f => String(f || '').replace(ARTS, '');
+  const bezUd = f => f.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC');
+  const zvNado = (zag, cols, rows) => {
+    const nom = rows.find(r => r[0] === 'Ονομ.'), voc = rows.find(r => r[0] === 'Κλητ.');
+    if (!nom || !voc) return true;
+    const a0 = ((ffM(nom[1][0])[0] || '').match(ARTS) || [])[1], gN = a0 === 'ο' ? 'm' : a0 === 'το' ? 'n' : 'f';
+    return cols.some((c, j) => {
+      const g = ROD_TB[c] !== undefined ? 'mfn'[ROD_TB[c]] : gN, ed = ROD_TB[c] !== undefined ? zag === 'Ενικός' : j === 0;
+      const n = bezA(ffM(nom[1][j])[0]), v = bezA(ffM(voc[1][j])[0]);
+      if (!n || !v) return false;
+      if (g === 'm' && ed && /ος$/.test(bezUd(n))) return true;
+      return v !== (g === 'm' && ed ? n.replace(/ς$/, '') : n);
+    });
+  };
+  /* сдвинувшееся ударение — цветом (Ваше слово 12.12.2026: «выдели ударение цветом, не красным»); k0 — ударный слог леммы */
+  const udar = (f, k0) => {
+    if (!window.Sklon || k0 == null || k0 < 0) return esc(f);
+    const m = f.match(ARTS), w = m ? f.slice(m[0].length) : f;
+    if (/\s/.test(w) || Sklon.syls(w).k === k0) return esc(f);
+    return (m ? esc(m[0]) : '') + Sklon.hl(w, k0);
+  };
+  /* таблица из кода (app/sklon.js) — слову без таблицы Викисловаря, в том же виде */
+  const RODY_C = [['Ονομ.', 'n'], ['Γεν.', 'g'], ['Αιτ.', 'a'], ['Κλητ.', 'v']];
+  function skBloki(l, pos) {
+    const F = window.Sklon && EL && Sklon.formy(l, pos); if (!F) return null;
+    const ch = (w, a) => !w || w === '—' ? [] : w.split(', ').map(x => a ? a + ' ' + x : x);
+    const N = { s: 'Ενικός', p: 'Πληθυντικός' };
+    if (!F.a) {
+      const gi = { m: 0, f: 1, n: 2 }[F.g]; if (gi === undefined) return null;
+      return [['Κλίση', '', [N.s, N.p], RODY_C.map(([r, c]) => [r, ['s', 'p'].map(n => ch(F.f[c + n], c === 'v' ? '' : ART_TB[N[n]][r][gi]))])]];
+    }
+    return ['s', 'p'].map(n => [N[n], '', ['αρσ.', 'θηλ.', 'ουδ.'], RODY_C.map(([r, c]) => [r, ['m', 'f', 'n'].map(g => ch(F.f[g][c + n]))])]);
+  }
+  /* им. мн. ч. с артиклем — из таблиц Викисловаря, иначе из кода (app/sklon.js); нет — '' */
+  async function mnCh(l, s) {
+    const t = s.tb ? await tablicy(l).catch(() => null) : skBloki(l, pisPos(s));
+    const b = (t || []).find(b => b[2][1] === 'Πληθυντικός'), r = b && b[3].find(r => r[0] === 'Ονομ.');
+    const pl = r ? ffM(r[1][1])[0] || '' : '';
+    return pl && bezA(pl) !== bezA(s.s) ? pl : '';
+  }
+  const skTip = (l, pos) => { const t = window.Sklon && EL && Sklon.tip(l, pos); return t ? `<button class="ety-row sk-tiprow" data-sktip="${esc(Sklon.tipId(t))}"><span class="k">Тип ›</span><span class="g">${esc(Sklon.tipName(t))}</span></button>` : ''; };
   const sArt = (zag, col, row, c) => {
     const a = ROD_TB[col] !== undefined && ART_TB[zag] && ART_TB[zag][row] && ART_TB[zag][row][ROD_TB[col]];
     return a && c ? c.map(f => f && !f.startsWith('~') && f !== '—' && !/^(ο|η|το|οι|τα|του|της|τον|την|των|τους|τις) /.test(f) ? a + ' ' + f : f) : c;
   };
+  const ffM = c => (c || []).filter(f => f && !f.startsWith('~') && f !== '—');
   const ff0 = c => (c || []).find(f => f && !f.startsWith('~') && f !== '—');
   const zalBtn = (vs, v) => vs.length > 1 ? `<button class="slv-zal" data-v="${esc(v)}" data-o="${esc(vs.find(x => x !== v))}" aria-label="Залог: ${v === PAS ? 'страдательный' : 'действительный'} — сменить" data-tip="${v === PAS ? 'Страдательный' : 'Действительный'} залог"><span>${zalBukva(v)}</span></button>` : '';
   /* zal — показать только этот залог (переключатель Е/П), null — все. Каждый блок — <section class="slv-tb" data-v="время" data-z="залог"> */
-  function tbHtml(bloki, zal, setka) {  /* setka — широкий экран: времена одного залога одной таблицей «лица × времена» */
+  function tbHtml(bloki, zal, setka, lem) {  /* lem — лемма: у склонения выделяется сдвинувшееся ударение */  /* setka — широкий экран: времена одного залога одной таблицей «лица × времена» */
     let h = '<div class="slv-tbs">', voice = null;
     const vremya = (b, z) => b[2].length === 1 && b[2][0] === z && b[3].length && !TB_NET.has(b[0]) && !TB_PROST[b[0]] && !b[3].every(r => TB_STROKA[r[0]]);
     const lk = b => b[3].map(r => r[0]).join('|'), vSetke = new Set();
-    const cell = c => c.map(f => f.startsWith('~') ? `<small>${esc(f.slice(1))}</small>` : esc(f)).join(', ');
+    const k0 = lem && window.Sklon ? Sklon.syls(lem).k : null;
+    const cell = (c, gl) => c.map(f => f.startsWith('~') ? `<small>${esc(f.slice(1))}</small>` : gl === false ? udar(f, k0) : esc(f)).join(', ');
     /* заголовок строки или столбца — касание читает его формы голосом (Ваше слово 10.12.2026; по запросу, кэш, как 🔊 форм):
        data-fsay ловит общий слушатель. Из клетки — первый вариант; формы с «~» (редкие) и прочерки не читаются */
     const ff = c => (c || []).filter(f => f && !f.startsWith('~') && f !== '—');
     const say = cs => { const t = cs.map(c => ff(c)[0]).filter(Boolean).join(', ');  /* из вариантов клетки — первый */ return t ? ` class="slv-tbsay" data-fsay="${esc(t)}" data-lang="${LANG}"` : ''; };
-    const tr = (r, cells, mn, sc) => `<tr${mn ? ' class="mn"' : ''}><th${say(sc || cells)}>${esc(r)}</th>${cells.map(c => `<td>${c ? cell(c) : ''}</td>`).join('')}</tr>`;
+    const tr = (r, cells, mn, sc) => `<tr${mn ? ' class="mn"' : ''}><th${say(sc || cells)}>${esc(r)}</th>${cells.map(c => `<td>${c ? cell(c, sc ? false : undefined) : ''}</td>`).join('')}</tr>`;
     const trs = (rows, srows) => rows.map(([r, c], k) => tr(r, c, k && MN.has(r) && !MN.has(rows[k - 1][0]), srows && srows[k][1])).join('');
     const sec = (zag, ru, z, inner, kl, sh) => `<section class="slv-tb${kl || ''}" data-v="${esc(zag)}" data-z="${esc(z)}"><h3${sh || ''}><span lang="el">${esc(zag)}</span>${ru ? `<span class="ru">${esc(ru)}</span>` : ''}</h3><table lang="el">${inner}</table></section>`;
     for (let i = 0; i < bloki.length; i++) {
-      const [zag, ru, cols, rows] = bloki[i];
+      let [zag, ru, cols, rows] = bloki[i];
       if (!rows.length) { h += `<p class="slv-tbnote" lang="ru">${esc(ru)}</p>`; continue; }  /* «составлено по образцу …», «таблица слова …» */
       const gl = cols.length === 1, z = gl ? cols[0] : '';
       if (gl && zal && z !== zal) continue;
@@ -1003,8 +1056,9 @@ const sozdat = LANG => {
         h += `<div class="slv-tbstr" data-v="${esc(zag)}" data-z="${esc(z)}">` + rows.map(([r, cells]) => `<p><span class="k" lang="el">${TB_STROKA[r]}</span> — <span lang="el">${cell(bez(r, cells[0]))}</span></p>`).join('') + '</div>';
         continue;
       }
+      if (!gl && !zvNado(zag, cols, rows)) rows = rows.filter(r => !KLIT.test(r[0]));  /* звательный — по правилу zvNado */
       const srows = gl ? rows : rows.map(([r, c]) => [r, c.map((x, j) => sArt(zag, cols[j], r, x))]);  /* для чтения — с артиклем у прилагательного */
-      h += sec(zag, gl ? '' : ru, z, (!gl ? `<thead><tr><th></th>${cols.map((c, j) => `<th${say(srows.filter(r => !KLIT.test(r[0])).map(r => r[1][j]))}>${esc(c)}</th>`).join('')}</tr></thead>` : '')
+      h += sec(zag, '', z, (!gl ? `<thead><tr><th></th>${cols.map((c, j) => `<th${say(srows.filter(r => !KLIT.test(r[0])).map(r => r[1][j]))}>${esc(c)}</th>`).join('')}</tr></thead>` : '')
         + '<tbody>' + trs(rows, srows) + '</tbody>', gl ? ' slv-tbg' : '', gl ? say(rows.map(r => r[1][0])) : '');
     }
     return h + '</div>';
@@ -1331,14 +1385,14 @@ const sozdat = LANG => {
 
     /* долгое нажатие на слово (≈ 450 мс) — сразу его статья о происхождении (решение 5.11.2026, как в Экмафиси): заголовок
        статьи, греческое слово примера или выражения, строка списка; обычное нажатие — как прежде. Палец сдвинулся — не в счёт */
-    let wl = null;
+    let wl = null, etIzStati = false;  /* происхождение открыто долгим касанием слова статьи — слово в шапке ведёт «назад», иначе — открывает статью */
     const wLemma = el => el.matches('.slv-list button') ? el.dataset.l : el.matches('h1') ? cur : el.matches('.ety-w') ? el.dataset.ety || el.dataset.slv : slovoLemma(el.textContent);
     root.addEventListener('pointerdown', e => {
       const el = e.target.closest('.slv-w, .slv-head h1, .slv-list button[data-l], .ety-w'); if (!el || e.button > 0) return;
       el.classList.add('hold');
       wl = { el, x: e.clientX, y: e.clientY, fired: false, t: setTimeout(() => {
         wl.fired = true; el.classList.remove('hold');
-        const l = wLemma(el); if (l && !(l === cur && mode === 'etym')) pick(l, 'etym');
+        const l = wLemma(el); if (l && !(l === cur && mode === 'etym')) { etIzStati = el.matches('.slv-head h1') && l === cur; pick(l, 'etym'); }
       }, 450) };
     });
     const wlCancel = () => {  /* после сработавшего — глотаем ближайший click (на телефоне его может и не быть) */
@@ -1354,15 +1408,25 @@ const sozdat = LANG => {
       if (lpDone && e.target.closest('[data-tip]')) { lpDone = false; return; }
       if (e.target.closest('.slv-back')) { opts.onBack ? opts.onBack() : api.show(null); return; }
       if (e.target.closest('.slv-hist')) { pick('', 'hist'); return; }
-      const hb = e.target.closest('.slv-hl button[data-l]'); if (hb) { hb.classList.add('on'); pick(hb.dataset.l, 'etym'); return; }
+      const hb = e.target.closest('.slv-hl button[data-l]'); if (hb) { hb.classList.add('on'); etIzStati = false; pick(hb.dataset.l, 'etym'); return; }
       const sw0 = e.target.closest('.ety-w[data-slv]');  /* слово статьи о происхождении → статья словаря */
       if (sw0) { e.stopPropagation(); sw0.classList.add('on'); setTimeout(() => pick(sw0.dataset.slv), 90); return; }
       const ey = e.target.closest('[data-ety]');
-      if (ey) { e.stopPropagation(); ey.classList.add('on'); setTimeout(() => pick(ey.dataset.ety, 'etym'), 90); return; }  /* строка «Происхождение ›» и слова статьи */
+      if (ey) { e.stopPropagation(); ey.classList.add('on'); etIzStati = false; setTimeout(() => pick(ey.dataset.ety, 'etym'), 90); return; }  /* строка «Происхождение ›» и слова статьи */
       const pv = e.target.closest('[data-pis]');
-      if (pv) { e.stopPropagation(); pv.classList.add('on'); setTimeout(() => pick(pv.dataset.pis, 'pis'), 90); return; }  /* строка «Как пишется ›» */
+      if (pv && curS) {  /* «Как пишется ›» — разбор раскрывается под строкой, повторное касание сворачивает (Ваше слово 12.12.2026) */
+        e.stopPropagation();
+        const was = pv.nextElementSibling && pv.nextElementSibling.classList.contains('pv-in') ? pv.nextElementSibling : null;
+        pv.classList.toggle('open', !was);
+        if (was) { was.remove(); return; }
+        const draw = ee => { const pl = Pravopis.places(bezArt(curS.s), cur, pisPos(curS), ee && ee.o), old = pv.nextElementSibling;
+          if (old && old.classList.contains('pv-in')) old.remove(); pv.insertAdjacentHTML('afterend', `<div class="pv pv-in">${Pravopis.listHtml(pl)}</div>`); };
+        const e0 = etimSync(cur); draw(e0 || null);
+        if (e0 === undefined) { const l0 = cur; etim(l0).then(ee => cur === l0 && pv.isConnected && pv.classList.contains('open') && draw(ee), () => {}); }
+        return;
+      }
       const sk = e.target.closest('[data-skl]');
-      if (sk) { e.stopPropagation(); sk.classList.add('on'); setTimeout(() => pick(sk.dataset.skl, 'skl'), 90); return; }  /* строка «Склонение ›» */
+      if (sk) { e.stopPropagation(); sk.classList.add('on'); setTimeout(() => pick(sk.dataset.skl, 'tab'), 90); return; }  /* слово-образец → его таблицы */
       const st = e.target.closest('[data-sktip]');
       if (st && window.Sklon) {  /* «Тип ›» — описание типа на месте, повторное нажатие сворачивает (Справочника здесь нет) */
         e.stopPropagation();
@@ -1384,6 +1448,7 @@ const sozdat = LANG => {
         if (l && l !== cur) { sw.classList.add('on'); setTimeout(() => pick(l), 90); }  /* подложка успевает мелькнуть */
         return;
       }
+      if (mode === 'etym' && e.target.closest('.ety-shapka h2')) { etIzStati && opts.onBack ? opts.onBack() : pick(cur); return; }  /* слово в шапке происхождения — к статье */
       if (e.target.closest('.slv-head h1.slv-tb1')) {  /* слово: статья → таблицы; таблицы → назад к статье, как «← к статье» */
         if (mode === 'tab') opts.onBack ? opts.onBack() : api.show(cur); else pick(cur, 'tab');
         return;
@@ -1415,7 +1480,16 @@ const sozdat = LANG => {
       }
       if (e.target.closest('[data-fsay]')) return;  /* 🔊 форм — общий слушатель ниже */
       const b = e.target.closest('.slv-say');
-      if (b) { b.dataset.zf ? play(sayText(b.dataset.zf), null, b) : play(sayText(s.s), s.a && D.zvuk ? D.zvuk + s.a + '.mp4' : null, b); return; }
+      if (b) {
+        if (b.dataset.zf) { play(sayText(b.dataset.zf), null, b); return; }
+        const odno = () => play(sayText(s.s), s.a && D.zvuk ? D.zvuk + s.a + '.mp4' : null, b);
+        if (!(EL && /^сущ/.test(s.p || ''))) { odno(); return; }
+        /* существительное — ед. и мн. ч. одной фразой (Ваше слово 12.12.2026): «η συζήτηση, οι συζητήσεις»; голос — по запросу
+           (функция golos, ElevenLabs v4), кэш; записанный заранее звук слова остаётся для карточки и «На слух» */
+        b.classList.add('on');
+        mnCh(cur, s).then(pl => pl ? play(sayText(s.s + ', ' + pl), null, b) : odno(), odno);
+        return;
+      }
       const xs = e.target.closest('.slv-exstar');
       if (xs) {  /* свой пример: на блокировку и в проверку / убрать; новые сверху */
         const z = (xs.dataset.ps ? s.ps.z : s.z)[+xs.dataset.z], ex = z.ex[+xs.dataset.x], on = !xs.classList.contains('on');
@@ -1436,16 +1510,8 @@ const sozdat = LANG => {
     function article(l, m, s) {
       curS = s;
       art.classList.remove('slv-2');
-      art.classList.toggle('ety-on', m === 'etym' || m === 'pis' || m === 'skl');
-      if (m === 'skl' && EL && window.Sklon) {  /* «Склонение» (10.12.2026, app/sklon.js) — экраном статьи, как «Как пишется»: «←» — к статье */
-        mode = 'skl';
-        const pos = pisPos(s), T = Sklon.tablica(l, pos), g = Sklon.golova(l, pos), ru = (s.z[0] && s.z[0].ru || '').split(/;\s*/)[0];
-        art.innerHTML = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`
-          + `<div class="sk-sheet"><div class="pv-head"><span class="pv-hw" lang="el">${esc(g)}</span><button class="slv-say" aria-label="Произнести">${SPK}</button></div>${ru ? `<div class="pv-ru">${esc(ru)}</div>` : ''}`
-          + (T ? T.html + `<button class="ety-row" data-sktip="${esc(Sklon.tipId(T.t))}"><span class="k">Тип ›</span><span class="g">${esc(Sklon.tipName(T.t))}</span></button>` : '<p class="pv-ru">Таблицы склонения для этого слова нет.</p>')
-          + `<p class="pv-foot">Таблицу построил код по типу склонения; код сверен с таблицами Викисловаря. Ударный слог выделен, сдвинувшееся ударение — красным.</p></div>`;
-        return;
-      }
+      art.classList.toggle('ety-on', m === 'etym' || m === 'pis');
+      if (m === 'skl') m = 'tab';  /* экрана «Склонение» нет (Ваше слово 12.12.2026): таблица — на экране таблиц статьи */
       if (m === 'pis' && EL && window.Pravopis) {  /* «Как пишется» (10.12.2026, app/pravopis.js) — экраном статьи, как происхождение: «←» — к статье */
         mode = 'pis';
         const top = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`;
@@ -1461,8 +1527,8 @@ const sozdat = LANG => {
         return;
       }
       if (m === 'etym') {  /* статья о происхождении — отдельным экраном той же статьи: «←» — к статье словаря */
-        mode = 'etym';
-        const top = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`;
+        mode = 'etym';  /* «←» нет (Ваше слово 12.12.2026): касание слова в шапке — к статье словаря */
+        const top = `<div class="slv-etytop"><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`;
         const draw = e => { art.innerHTML = top + etimHtml(l, e, s.s, true); };
         const e0 = etimSync(l);
         if (e0 !== undefined) draw(e0);
@@ -1472,24 +1538,26 @@ const sozdat = LANG => {
         }
         return;
       }
-      const tab = m === 'tab' && s.tb;
+      const skT = !s.tb && !glagol(s) ? skBloki(l, pisPos(s)) : null;  /* таблицы Викисловаря нет — из кода (app/sklon.js) */
+      const tb1 = !!(s.tb || skT), tab = m === 'tab' && tb1;
       /* слово в заголовке (решение 25.11.2026): касание — словоформы (таблицы) и обратно к статье, долгое — происхождение.
          Значка таблиц нет; что слово нажимается, видно по тонкому пунктиру под ним (на экране таблиц — цветом и сплошной чертой) */
-      const h1 = `<h1 lang="${LANG}"${s.tb ? ` class="slv-tb1${tab ? ' on' : ''}" role="button" aria-label="${esc(s.s)} — ${tab ? 'к статье' : tbName(s).toLowerCase()}"` : ''}>${esc(s.s)}</h1>`;
+      const h1 = `<h1 lang="${LANG}"${tb1 ? ` class="slv-tb1${tab ? ' on' : ''}" role="button" aria-label="${esc(s.s)} — ${tab ? 'к статье' : tbName(s).toLowerCase()}"` : ''}>${esc(s.s)}</h1>`;
       /* переключатель залога Е/П (27.11.2026) — у глагола с двумя залогами, когда таблицы в памяти; буква — нынешний залог:
          в статье — первый в таблицах, на экране таблиц — показанный; нажатие — таблицы другого залога */
       const tz = s.tb && glagol(s) && D.ptr.tablicyN ? tbSync(l) : null, vs = zalogi(tz);
-      const side = !tab && bok() && s.tb && D.ptr.tablicyN;  /* от 1360 px — таблицы рядом со статьёй, Е/П меняет их на месте */
+      const side = !tab && bok() && (skT || s.tb && D.ptr.tablicyN);  /* от 1360 px — таблицы рядом со статьёй, Е/П меняет их на месте */
       if (zal.l !== l || (!tab && !side)) { zal.l = l; zal.v = null; }  /* статья — залог по умолчанию; касание слова — его таблицы */
       const v = (tab || side) && vs.includes(zal.v) ? zal.v : vs[0];
-      let h = `<button class="slv-back${tab ? '' : ' slv-bl'}">← ${tab ? 'к статье' : opts.backLbl || (q.value.trim() ? 'к списку' : 'к поиску')}</button>
+      /* «← к статье» нет (Ваше слово 12.12.2026): с экрана таблиц к статье — касанием слова */
+      let h = `${tab ? '' : `<button class="slv-back slv-bl">← ${opts.backLbl || (q.value.trim() ? 'к списку' : 'к поиску')}</button>`}
         <div class="slv-head">${h1}${zalBtn(vs, v)}<button class="slv-say" aria-label="Произнести">${SPK}</button>${kopBtn(l)}</div>`;
       const zf = zalForma(tz, vs, v);
       if (zf) h = h.replace(`>${esc(s.s)}</h1>`, `>${esc(zf)}</h1>`).replace('<button class="slv-say"', `<button class="slv-say" data-zf="${esc(zf)}"`).replace(`data-kop="${esc(l)}"`, `data-kop="${esc(zf)}"`);
       if (tab) {  /* таблицы — отдельным экраном той же статьи */
         mode = 'tab';
-        const t = D.ptr.tablicyN ? tbSync(l) : null;
-        art.innerHTML = h + (t === undefined ? '<p class="slv-tbwait">Загружаю таблицы…</p>' : t ? tbHtml(t, v || null, setka()) : '<p class="slv-tbwait">Таблицы для этого слова нет.</p>');
+        const t = skT || (D.ptr.tablicyN ? tbSync(l) : null), tp = glagol(s) ? '' : skTip(l, pisPos(s));
+        art.innerHTML = h + (t === undefined ? '<p class="slv-tbwait">Загружаю таблицы…</p>' : t ? tbHtml(t, v || null, setka(), glagol(s) ? null : l) + tp + WIKI : '<p class="slv-tbwait">Таблицы для этого слова нет.</p>');
         fitHead(art.querySelector('.slv-head'), art);
         if (t === undefined) tablicy(l).then(() => cur === l && mode === 'tab' && article(l, m, s)).catch(e => { const w = art.querySelector('.slv-tbwait'); if (w) w.textContent = navigator.onLine ? e.message : 'Таблицы ещё не загружались на этот телефон — откройте один раз со связью.'; });
         return;
@@ -1517,9 +1585,10 @@ const sozdat = LANG => {
       h += `<div class="slv-zamb">${zametkiHtml(s, t0, nr)}</div>`;
       if (s.c && s.c.length && !s.tb) h += `<h2>${EL ? 'Частые формы' : 'Формы'}</h2><div class="slv-forms" lang="${LANG}">${s.c.map(esc).join(', ')}</div>`;
       const e0 = etimSync(l);  /* «Происхождение ›» с выжимкой; файл ещё открывается — строка встанет, когда откроется */
-      h += `<div class="slv-ety">${etyRows(l, s, e0)}</div>`;
+      h += `<div class="slv-ety">${etyRows(l, s, e0)}</div>` + WIKI;
       if (side) {  /* статья слева, таблицы справа; таблицы ещё не в памяти — встанут, когда откроются */
-        const ts = tbSync(l), bokH = t => t ? `<h2>${tbName(s)}</h2>` + tbHtml(t, (vs.includes(zal.v) ? zal.v : zalogi(t)[0]) || null, true) : '';
+        const ts = skT || tbSync(l), gs = glagol(s);  /* у склонения — без заголовка «Склонение» (Ваше слово 12.12.2026), с «Тип ›» */
+        const bokH = t => t ? (gs ? `<h2>${tbName(s)}</h2>` : '') + tbHtml(t, (vs.includes(zal.v) ? zal.v : zalogi(t)[0]) || null, true, gs ? null : l) + (gs ? '' : skTip(l, pisPos(s))) : '';
         art.classList.add('slv-2');
         art.innerHTML = `<div class="slv-osn">${h}</div><aside class="slv-bok">${ts === undefined ? '<p class="slv-tbwait">Загружаю таблицы…</p>' : bokH(ts)}</aside>`;
         if (ts === undefined) tablicy(l).then(t => { const b = cur === l && mode === null && art.querySelector('.slv-bok'); if (b) b.innerHTML = bokH(t); }).catch(() => {});
@@ -1594,7 +1663,7 @@ const sozdat = LANG => {
             refit();
             const ay = was !== cur && artY.has(cur) ? artY.get(cur) : 0; artY.delete(cur);
             window.scrollTo(0, ay);
-            if (ay) requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, ay)));  /* поверх прокрутки браузера после popstate */
+            requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo(0, ay)));  /* поверх прокрутки браузера после popstate — и к началу (12.12.2026: с таблиц к статье слово не уезжает) */
           }
           else if (was || wasH) {  /* назад к списку — на прежнее место; запрос в поле остаётся */
             const y = listY; window.scrollTo(0, y);
@@ -1630,7 +1699,7 @@ const sozdat = LANG => {
     : load().then(() => { const i = by(l); return i === undefined ? null : stat(i); }, e => { netDo = Date.now() + 5 * 60e3; console.warn('slovar ' + LANG + ':', e.message || e); return null; });
   /* строка для настроек: «81 201 статья · ищется по-гречески, латиницей и по-русски»; словарь ни разу не открывался — '' */
   const opisanie = () => { let n = D ? D.ptr.n || D.n : 0; if (!n) try { n = +localStorage.getItem(STATEY) || 0; } catch (e) {}
-    return n ? `${num(n)} ${n % 10 === 1 && n % 100 !== 11 ? 'статья' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'статьи' : 'статей'} · ищется ${YAZ.po}` : ''; };
+    return n ? `${num(n)} ${n % 10 === 1 && n % 100 !== 11 ? 'статья' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'статьи' : 'статей'}` : ''; };  /* без «ищется по-гречески…» (Ваше слово 12.12.2026) */
   return { lang: LANG, mount, load, opisanie, search: q => (D ? search(q) : []), get data() { return D; }, zamer, proverit: () => proverit(true), est, statya,
     etimLoad, etim, etimSync, etimHtml, etimRow, etimZapis, etimIstoriya, etimProverit: () => etimCheck(true),
     kratko: EL ? kratko : () => Promise.resolve(''), kratkoHtml: EL ? kratkoHtml : () => '',
