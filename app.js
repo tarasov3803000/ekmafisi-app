@@ -2653,8 +2653,15 @@ $('gMine').onclick = async () => {
    (функция golos, кэш звука словаря — Slovar.yazyk('en').zvuk), нет сети или звука — голос телефона en; скорость — та же лесенка */
 const elVoice = () => (window.speechSynthesis ? speechSynthesis.getVoices() : []).find(v => /^el(-|_|$)/i.test(v.lang));
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (shown('sbgo') && go && go.res) goRender(); };
-let sbAudio = null;
-function sbHush() { if (sbAudio) { sbAudio.pause(); sbAudio = null; $('gPlay').classList.remove('on'); } if (window.speechSynthesis) speechSynthesis.cancel(); }
+let sbAudio = null, sbTok = 0, sbGruzit = false;  /* sbTok — ответ, пришедший после «тише» или другого звука, не играет (12.12.2026) */
+function sbHush() {
+  sbTok++; sbGruzit = false;
+  if (sbAudio) sbAudio.pause();
+  sbAudio = null; $('gPlay').classList.remove('on');
+  if (window.speechSynthesis) speechSynthesis.cancel();
+}
+/* один звук на приложение: другой проигрыватель (статья «Словаря», «Неправильные глаголы») начал — «Собери» умолкает */
+document.addEventListener('ek-zvuk', e => { if (e.detail !== 'sb' && (sbAudio || sbGruzit)) sbHush(); });
 function sbPhone(text, lang) {
   const v = voiceOf(lang); if (!v) return false;
   const u = new SpeechSynthesisUtterance(text); u.voice = v; u.lang = v.lang; u.rate = G.rate;
@@ -2662,12 +2669,17 @@ function sbPhone(text, lang) {
 }
 $('gPlay').onclick = async () => {
   if (!go.res) return;
+  if (sbGruzit) return;  /* звук ещё грузится — повторное нажатие не шлёт второй запрос */
   if (sbAudio || (window.speechSynthesis && speechSynthesis.speaking)) return sbHush();
   const text = go.res.v;
+  document.dispatchEvent(new CustomEvent('ek-zvuk', { detail: 'sb' }));
   if (go.lang === 'el') return sbPhone(text, 'el');
   const btn = $('gPlay'); btn.classList.add('on');
+  const tok = ++sbTok; sbGruzit = true;
   let b = null;
   try { b = await Slovar.yazyk(go.lang).zvuk(text); } catch (e) { console.warn('soberi: звук', e); }
+  if (tok !== sbTok) return;  /* пока грузилось, погасили или начали другой звук */
+  sbGruzit = false;
   if (!go || !go.res || go.res.v !== text) return btn.classList.remove('on');
   if (!b) { btn.classList.remove('on'); sbPhone(text, go.lang); return; }
   const a = sbAudio = new Audio(URL.createObjectURL(b));
@@ -2759,14 +2771,28 @@ function glPaintTile() {
   $('glSt').classList.toggle('on', !!d);
 }
 $('glCard').onclick = () => { push('glagoly'); glOpen(); };
-let glAudio = null;
+let glAudio = null, glTok = 0, glKey = '', glGruzit = false;  /* один звук: последнее нажатие главное (12.12.2026) */
+function glStop() {
+  glTok++; glGruzit = false; glKey = '';
+  if (glAudio) { glAudio.pause(); glAudio = null; }
+  document.querySelectorAll('.gl-say.on').forEach(x => x.classList.remove('on'));
+}
+document.addEventListener('ek-zvuk', e => { if (e.detail !== 'gl') glStop(); });
 async function glPlay(src, btn) {  /* src — { z: путь файла трёх форм } или { t: текст фразы } */
-  if (glAudio) { glAudio.pause(); glAudio = null; document.querySelectorAll('.gl-say.on').forEach(x => x.classList.remove('on')); }
+  const key = src.z || src.t;
+  if (glKey === key && glGruzit) return;  /* то же ещё грузится — второй раз не просим */
+  if (glKey === key && glAudio && !glAudio.paused) { glAudio.currentTime = 0; return; }  /* то же звучит — с начала */
+  glStop();
+  document.dispatchEvent(new CustomEvent('ek-zvuk', { detail: 'gl' }));
+  if (window.speechSynthesis) speechSynthesis.cancel();
+  const tok = glTok; glKey = key; glGruzit = true;
   btn && btn.classList.add('on');
   const off = () => btn && btn.classList.remove('on');
   let b = null;
   try { b = src.z ? await Slovar.yazyk('en').fail(src.z) : await Slovar.yazyk('en').zvuk(src.t); } catch (e) { console.warn('glagoly: звук', e); }
-  if (!b) { off(); if (src.t) sbPhone(src.t, 'en'); return; }
+  if (tok !== glTok) return;  /* пока грузилось, нажали другое */
+  glGruzit = false;
+  if (!b) { off(); glKey = ''; if (src.t) sbPhone(src.t, 'en'); return; }
   const a = glAudio = new Audio(URL.createObjectURL(b));
   a.preservesPitch = a.webkitPreservesPitch = true;
   if (src.t) a.defaultPlaybackRate = a.playbackRate = G.rate;

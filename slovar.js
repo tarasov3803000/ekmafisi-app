@@ -26,6 +26,18 @@
    (en: без регистра, ’ и ' одно, формы → лемма из указателя, I'm → I am) и в греческой грамматике (падежи, 4 формы, θα/να —
    только el); у английского — строка трёх форм неправильного глагола (f3). Формат статьи — тот же (tools/slovar_telefon.py). */
 (() => {
+/* один звук на всё приложение (12.12.2026, Ваше слово: «нажимаю 2-й, 3-й раз — приходят три озвучки разом»): у обоих
+   языков общий проигрыватель; новое нажатие глушит прежнее (и ожидающее ответа сервера), повторное нажатие на то же,
+   пока звук грузится, не считается — второй запрос не уходит; на то же, пока звучит, — с начала. Прочие проигрыватели
+   Экмафиси («Неправильные глаголы», «Собери») слушают событие ek-zvuk и умолкают. */
+const ZV = { tok: 0, audio: null, btn: null, key: '', gruzit: false };
+function zvStop() {
+  ZV.tok++; ZV.gruzit = false; ZV.key = '';
+  if (ZV.audio) { ZV.audio.pause(); ZV.audio = null; }
+  if (ZV.btn) { ZV.btn.classList.remove('on'); ZV.btn = null; }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+}
+document.addEventListener('ek-zvuk', e => { if (e.detail !== 'slv') zvStop(); });
 const VSE = {};  /* язык → его словарь (одна копия на страницу) */
 const sozdat = LANG => {
   const EL = LANG === 'el', SFX = EL ? '' : '.' + LANG;
@@ -639,7 +651,6 @@ const sozdat = LANG => {
   const VRE = new RegExp('^' + LANG + '(-|_|$)', 'i');  /* голос телефона: у английского — сначала en-US (как Azure), потом любой en */
   const elVoice = () => { const vs = (window.speechSynthesis ? speechSynthesis.getVoices() : []).filter(v => VRE.test(v.lang));
     return (!EL && vs.find(v => /^en[-_]US/i.test(v.lang))) || vs[0]; };
-  let audio = null;
   /* что сказать: два-три артикля на выбор — один, мужской, если есть (ο/η γιατρός → ο γιατρός); так же — tools/azure_golos.py skazat и функция golos */
   const ART = /^((?:ο|η|το|οι|τα)(?:\/(?:ο|η|το|οι|τα))+)\s/;
   const sayText = t => {
@@ -718,23 +729,30 @@ const sozdat = LANG => {
     return v === 'staryj' ? cached(ckey(path), () => EK.remote(path)) : null;
   }
   async function play(text, path, btn) {  /* text — что сказать; path — заранее озвученный файл в хранилище или null */
-    if (audio) { audio.pause(); audio = null; }
-    if (window.speechSynthesis) speechSynthesis.cancel();
+    const key = LANG + '|' + (path || '') + '|' + text;
+    if (ZV.key === key && ZV.gruzit) return;  /* то же ещё грузится — ждём его, второй раз не просим */
+    if (ZV.key === key && ZV.audio && !ZV.audio.paused) { ZV.audio.currentTime = 0; return; }  /* то же звучит — с начала */
+    zvStop();
+    document.dispatchEvent(new CustomEvent('ek-zvuk', { detail: 'slv' }));
+    const tok = ZV.tok;
+    ZV.key = key; ZV.gruzit = true; ZV.btn = btn || null;
     btn && btn.classList.add('on');
-    const done = () => btn && btn.classList.remove('on');
-    try {
-      const b = await azureBlob(text, path);
-      if (b) {
-        audio = new Audio(URL.createObjectURL(b));
-        audio.preservesPitch = audio.webkitPreservesPitch = true;
-        audio.defaultPlaybackRate = audio.playbackRate = skorost();
-        audio.onended = audio.onerror = done;
-        await audio.play(); return;
-      }
-    } catch (e) { console.warn('slovar: звук', e); }
+    const done = () => { btn && btn.classList.remove('on'); if (ZV.tok === tok) { ZV.btn = null; ZV.key = ''; } };
+    let b = null;
+    try { b = await azureBlob(text, path); } catch (e) { console.warn('slovar: звук', e); }
+    if (ZV.tok !== tok) return;  /* пока грузилось, нажали другое (или то же погасили) — этот звук не нужен */
+    ZV.gruzit = false;
+    if (b) {
+      const a = ZV.audio = new Audio(URL.createObjectURL(b));
+      a.preservesPitch = a.webkitPreservesPitch = true;
+      a.defaultPlaybackRate = a.playbackRate = skorost();
+      a.onended = a.onerror = () => { if (ZV.audio === a) ZV.audio = null; done(); };
+      try { await a.play(); return; } catch (e) { console.warn('slovar: звук', e); if (ZV.audio === a) ZV.audio = null; }
+    }
     if (!phoneVoice(text)) { done(); btn && (btn.title = `Нет голоса Azure и ${YAZ.rod} голоса на телефоне`); return; }
     setTimeout(done, 900);
   }
+
 
   /* --- вид --- */
   const CSS = `
