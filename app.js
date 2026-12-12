@@ -2400,7 +2400,7 @@ function goRender() {
   }
   $('gCheck').classList.toggle('hidden', !!r);
   $('gPlayRow').classList.toggle('hidden', !final);
-  $('gNoVoice').classList.toggle('hidden', !(final && go.lang === 'el' && !elVoice()));  /* английский — голос Google по запросу, нет — голос телефона */
+  $('gNoVoice').classList.toggle('hidden', !(final && go.lang === 'el' && !navigator.onLine && !elVoice()));  /* оба языка — свой голос по запросу (12.12.2026); без сети — голос телефона, нет и его — пометка */
   $('gS3').classList.toggle('hidden', !r);
   $('gOn').classList.toggle('hidden', !final || r.g === 'r');  /* «не знаю» — только «Ещё раз» */
   $('gMine').classList.toggle('hidden', !(r && r.g !== 'g' && r.a && !r.judged));
@@ -2649,8 +2649,9 @@ $('gMine').onclick = async () => {
   }
   goRender();
 };
-/* голос: греческий — голос телефона (synthesis el-GR); английский (28.11.2026) — Google Leda, как озвучка по нажатию
-   (функция golos, кэш звука словаря — Slovar.yazyk('en').zvuk), нет сети или звука — голос телефона en; скорость — та же лесенка */
+/* голос — как озвучка по нажатию (функция golos, кэш звука словаря — Slovar.yazyk(язык).zvuk): греческий с 12.12.2026 —
+   ElevenLabs Crhysa (было — голос телефона el-GR; Ваше «особенно в „Собери“»), английский (28.11.2026) — Google Leda;
+   нет сети или звука — голос телефона; скорость — та же лесенка */
 const elVoice = () => (window.speechSynthesis ? speechSynthesis.getVoices() : []).find(v => /^el(-|_|$)/i.test(v.lang));
 if (window.speechSynthesis) speechSynthesis.onvoiceschanged = () => { if (shown('sbgo') && go && go.res) goRender(); };
 let sbAudio = null, sbTok = 0, sbGruzit = false;  /* sbTok — ответ, пришедший после «тише» или другого звука, не играет (12.12.2026) */
@@ -2673,7 +2674,6 @@ $('gPlay').onclick = async () => {
   if (sbAudio || (window.speechSynthesis && speechSynthesis.speaking)) return sbHush();
   const text = go.res.v;
   document.dispatchEvent(new CustomEvent('ek-zvuk', { detail: 'sb' }));
-  if (go.lang === 'el') return sbPhone(text, 'el');
   const btn = $('gPlay'); btn.classList.add('on');
   const tok = ++sbTok; sbGruzit = true;
   let b = null;
