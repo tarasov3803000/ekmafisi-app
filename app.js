@@ -2279,14 +2279,17 @@ function goRender() {
   /* слово вне списка человека (частотное уровня A2 / B1, блоки «ИС») — новое, с переводом: отдельным подписанным рядом и видно всегда
      (упражнение тренирует формы, не вспоминание слов). «Опора» — остальные слова шага; прятать нечего — ссылки нет
      (10.12.2026, Ваше: «написано „без опоры“ — и всё равно её показывает, только по-другому») */
-  const gl = go.chain.gloss || {}, nw = (it.blocks || []).filter(b => gl[b]), kn = (it.blocks || []).filter(b => !gl[b]);
-  if (SB.opora && kn.length) go.opora.add(go.q[go.k]);  /* опору видели — шаг уже не «без опоры» */
-  $('gNew').innerHTML = shuffle(nw).map(b => `<span class="nw">${esc(b)}<i>${esc(gl[b])}</i></span>`).join('');
+  /* «Новые слова» (Ваше слово 12.12.2026): заголовок сворачивает список, по умолчанию свёрнут; слово — статья «Словаря»;
+     существительное — с артиклем (заголовок статьи словаря, когда он открыт). «Показать опору» убрана — опоры нет */
+  const gl = go.chain.gloss || {}, nw = (it.blocks || []).filter(b => gl[b]);
+  $('gNew').innerHTML = `<button class="nw-h" id="gNewH" aria-expanded="${nwOpen}">Новые слова</button><div class="nw-list${nwOpen ? '' : ' hidden'}">`
+    + shuffle(nw).map(b => `<button class="nw" data-slv="${esc(b)}"><span class="el" lang="el">${esc(b)}</span><i>${esc(gl[b])}</i></button>`).join('') + '</div>';
   $('gNew').classList.toggle('hidden', !nw.length);
-  $('gBlocks').innerHTML = shuffle(kn).map(b => `<span>${esc(b)}</span>`).join('');
-  $('gBlocks').classList.toggle('hidden', !(SB.opora && kn.length));
-  $('gOpora').classList.toggle('hidden', !kn.length);
-  $('gOpora').textContent = SB.opora ? 'без опоры' : 'показать опору';
+  if (window.Slovar && Slovar.statya) nw.forEach(b => Slovar.statya(b).then(s => {
+    const w = s && /^(ο|η|το)(\/(ο|η|το))*\s/.test(s.s || '') && $('gNew').querySelector(`.nw[data-slv="${CSS.escape(b)}"] .el`);
+    if (w) w.textContent = s.s;
+  }, () => {}));
+  $('gBlocks').classList.add('hidden');
   /* сверка — как в «Проверке» (10.12.2026, Ваше слово: «вместо словесных наставлений — сразу, с первого раза, правильный
      результат и исправление ошибок»): своё с разметкой букв, под ним ближайший верный вариант, оценка. Прежде первая ошибка
      давала только подчёркивание и намёк («Исправьте сами: окончание»), образец — со второй попытки */
@@ -2429,7 +2432,11 @@ function sbBest(a, it, cid) {
   best.alt = !it.el.includes(best.v);
   return best;
 }
-$('gOpora').onclick = () => { SB.opora = !SB.opora; saveSB(); const keep = $('gIn') && $('gIn').value; goRender(); if (keep && $('gIn')) $('gIn').value = keep; };
+let nwOpen = false;  /* «Новые слова» свёрнуты при каждом запуске (Ваше слово 12.12.2026) */
+$('gNew').addEventListener('click', e => {
+  if (!e.target.closest('#gNewH')) return;
+  nwOpen = !nwOpen; $('gNewH').setAttribute('aria-expanded', String(nwOpen)); $('gNew').querySelector('.nw-list').classList.toggle('hidden', !nwOpen);
+});
 $('gCheck').onclick = () => {
   const k = go.q[go.k], it = go.chain.items[k], a = $('gIn').value.trim();
   const b = a ? sbBest(a, it, go.chain.id) : { d: diff('', it.el[0], go.lang), v: it.el[0] };

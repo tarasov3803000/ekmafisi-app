@@ -245,7 +245,12 @@ table.kr th span { color: var(--accent); }
 /* уровень фразы (9.12.2026): слово вне списка человека — с переводом и видно всегда, даже без опоры */
 .blocks .nw { color: var(--ink); }
 .blocks .nw i { font: var(--t-s) var(--f-ui); font-style: normal; color: var(--muted); margin-left: .35em; }
-.blocks.new::before { content: 'новые слова'; flex-basis: 100%; font: var(--t-xs) var(--f-ui); color: var(--muted); letter-spacing: .02em; }
+/* «Новые слова» — заголовок-переключатель, список свёрнут по умолчанию; слово — кнопка в статью «Словаря» (12.12.2026) */
+.blocks.new { display: grid; gap: var(--s2); }
+.nw-h { justify-self: start; border: 0; background: none; padding: 4px 0; font: 600 var(--t-s) var(--f-ui); color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.nw-h::after { content: '›'; display: inline-block; transition: transform .15s; } .nw-h[aria-expanded="true"]::after { transform: rotate(90deg); }
+.nw-list { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); } .nw-list.hidden { display: none; }
+.blocks button.nw { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); cursor: pointer; text-align: left; }
 .sb-lv { border-top: 0; min-height: 0; padding: 0 0 var(--s2); }
 .sb-lv > span { display: grid; } .sb-lv small { font-size: var(--t-xs); }
 .tools { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); }
@@ -971,7 +976,6 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <p class="ru-line" id="gRu" style="color:var(--ink)"></p>
     <div class="blocks new" id="gNew"></div>
     <div class="blocks" id="gBlocks"></div>
-    <button class="link small" id="gOpora" style="justify-self:start"></button>
     <div class="slot" id="gSlot"></div>
     <button class="btn primary wide" id="gCheck">Сверить</button>
     <p class="small muted hidden" id="gNoVoice">На этом устройстве нет греческого голоса — шаг без звука.</p>
