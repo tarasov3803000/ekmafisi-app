@@ -117,7 +117,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 #nsDict .slv-row, #nsDict .slv-st, #nsDict .slv-bar, #nsDict .slv-list { display: none !important; }
 #eSlv .slv-row, #eSlv .slv-list { display: none !important; }  /* статья словаря из карточки слова: без поиска и списка; ход загрузки виден */
 #etym.e-slv .bar { display: none; }  /* без шапки «Словарь» (09.12.2026) */
-@media (hover: hover) and (pointer: fine) { #eSlv .slv-bl { display: none; } }  /* компьютер: «← назад» не нужна — Esc (09.12.2026) */
+/* компьютер: «← назад» у статьи не видна — app/slovar.js (с 12.12.2026 у всех словарей); назад — Esc или ⌘← */
 #nsDict { animation: nsUp .28s ease; }
 @keyframes nsUp { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .ns-card, .ns-f { transition: none; } #nsDict { animation: none; } }
@@ -1058,6 +1058,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <script src="slovar.js"></script>
 <script src="pravopis.js"></script>
 <script src="sklon.js"></script>
+<script src="pamyatki.js"></script>
 <script src="poryadok.js"></script>
 <script src="sync.js"></script>
 <button id="upd" class="upd hidden">Новая версия — обновить</button>

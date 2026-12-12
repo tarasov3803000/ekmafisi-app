@@ -715,6 +715,8 @@ const sozdat = LANG => {
 .slv-list .more { text-align: center; color: var(--accent); font-weight: 600; }
 .slv-art { overflow-wrap: break-word; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); padding: 16px; display: grid; gap: 12px; }
 .slv.android .slv-back { display: none; }  /* на Android — системный жест «назад» */
+/* компьютер: «← к списку» («к поиску», «назад», «к фразе») не нужна — ⌘← / Alt+← (Ваше слово 12.12.2026; в Экмафиси так с 09.12 у карточки слова) */
+@media (hover: hover) and (pointer: fine) { .slv .slv-bl { display: none; } }
 .slv-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent); text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
 .slv-back { justify-self: start; border: 0; background: none; color: var(--accent); font: 600 var(--t-s) var(--f-ui); padding: 0; cursor: pointer; }
 .slv-row { display: flex; gap: 8px; align-items: center; }
@@ -870,6 +872,16 @@ const sozdat = LANG => {
 .slv-ph div { font-size: var(--t-s); }
 .slv-ph .e { font: var(--t-m) var(--f-el); }
 .slv-ph .lb { font-style: italic; color: var(--muted); }
+/* памятка (app/pamyatki.js): карточка цвета заметки под значениями; примеры — как у значений */
+.slv-pam { background: var(--paper); border-radius: var(--r-m); padding: 10px 14px 12px; display: grid; gap: 6px; font-size: var(--t-s); line-height: 1.45; }
+.slv-art .slv-pam h2 { margin: 0; }
+.slv-pam .slv-pamt { margin: 0; font: 600 var(--t-l)/1.25 var(--f-el); }
+.slv-pam h3 { margin: 6px 0 0; font-size: var(--t-s); font-weight: 700; }
+.slv-pam p { margin: 0; }
+.slv-pam .slv-w { font-family: var(--f-el); }
+.slv-pamx { padding-left: 10px; border-left: 2px solid var(--line); }
+.slv-pamx .e { font: var(--t-m)/1.4 var(--f-el); }
+.slv-pamx .r { display: block; color: var(--muted); }
 .slv-zamb { display: grid; gap: 12px; }
 .slv-zamb:empty { display: none; }
 .slv-zam { margin: 0; font-size: var(--t-s); line-height: 1.5; }
@@ -1211,6 +1223,13 @@ const sozdat = LANG => {
     /* английский неправильный глагол — три формы той же плашкой, все три (go · went · gone): так их и учат */
     if (s.f3) return (n ? `<p class="slv-note">${esc(n)}</p>` : '') + `<p class="slv-note slv-f4" lang="${LANG}">${s.f3.map(esc).join(' · ')}${fsay(s.f3, null, s.f3z)}</p>`;
     return (n ? `<p class="slv-note">${esc(n)}</p>` : '') + (f ?`<p class="slv-note slv-f4" lang="el">${f.slice(1).filter(Boolean).map(x => esc(x[0]).replace(/ /g, ' ')).join(' · ')}${fsay(f.slice(1).filter(Boolean).map(x => x[0]))}</p>` : '');
+  }
+  /* памятка у статьи (app/pamyatki.js, 12.12.2026): χρόνος / χρονιά, πολύ / πολύς — блок под значениями, греческое нажимается, у примеров 🔊 */
+  const pamStr = t => slova(t).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  function pamHtml(l) {
+    const p = EL && window.Pamyatki && Pamyatki.dlya(l); if (!p) return '';
+    return `<section class="slv-pam"><h2>Памятка</h2><p class="slv-pamt" lang="el">${esc(p.t)}</p>` + p.b.map(([k, a, b]) =>
+      k === 'h' ? `<h3>${pamStr(a)}</h3>` : k === 'x' ? `<p class="slv-pamx"><span class="e" lang="el">${slova(a)}</span>${fsay([a])}<span class="r">${esc(b)}</span></p>` : `<p>${pamStr(a)}</p>`).join('') + '</section>';
   }
   function zametkiHtml(s, t, nr) {
     const f = formyT(s, t), n = nr.ost && f ? bezForm(nr.ost, f) : nr.ost;
@@ -1646,6 +1665,7 @@ const sozdat = LANG => {
          на телефоне П ведёт к таблицам, не в статью. Форма — своя статья (βρίσκομαι) — ссылкой на неё */
       if (ps) h += `<h2 class="slv-psh"><span lang="el">Παθητική φωνή</span>${ps.k ? `<button class="slv-link f" lang="${LANG}" data-l="${esc(ps.f)}">${esc(ps.f)} ›</button>`
         : `<span class="f" lang="${LANG}">${esc(ps.f)}</span>${fsay([ps.f])}`}</h2>` + (ps.z ? znach(ps.z, true) : '');
+      h += pamHtml(l);  /* памятка (app/pamyatki.js) — после значений, до выражений */
       const vyr = [...nr.vyr, ...(s.f || [])];  /* образцы из заметки — первыми */
       if (vyr.length) h += '<h2>Выражения</h2><div class="slv-ph">' + vyr.map(x => `<div>${x.lb ? `<span class="lb">${esc(x.lb)}</span> ` : ''}<span class="e" lang="${LANG}">${slova(x.el)}</span>${x.ru ? ' — ' + esc(x.ru) : ''}</div>`).join('') + '</div>';
       h += `<div class="slv-zamb">${zametkiHtml(s, t0, nr)}</div>`;
