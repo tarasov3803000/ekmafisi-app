@@ -783,8 +783,11 @@ const sozdat = LANG => {
 .slv-back { justify-self: start; border: 0; background: none; color: var(--accent); font: 600 var(--t-s) var(--f-ui); padding: 0; cursor: pointer; }
 .slv-row { display: flex; gap: 8px; align-items: center; }
 .slv-etytop { display: flex; align-items: center; gap: 8px; min-height: 40px; }
-.slv-etytop .slv-hist { margin-left: auto; border: 0; background: none; color: var(--muted); padding: 8px; margin-right: -8px; display: inline-flex; border-radius: var(--r-m); cursor: pointer; }
-.slv-etytop .slv-hist svg { width: 22px; height: 22px; }
+/* часы истории — в строке поиска, перед шестерёнкой (Ваше слово 12.12.2026): отдельной полосой над статьёй о происхождении
+   они сдвигали её вниз, на крупном шрифте — заметно */
+.slv-row .slv-hist { flex: none; border: 0; background: none; color: var(--muted); padding: 8px; display: inline-flex; border-radius: var(--r-m); cursor: pointer; }
+.slv-row .slv-hist:last-child { margin-right: -8px; }  /* шестерёнки нет (Экмафиси) — к краю, как она */
+.slv-row .slv-hist svg { width: 22px; height: 22px; }
 .slv-hh { margin: 0; font: 700 var(--t-xl)/1.2 var(--f-ui); }
 .slv-art .slv-hl { border: 0; border-radius: 0; background: none; }
 .slv-hl button { padding: 10px 0; }
@@ -1374,13 +1377,14 @@ const sozdat = LANG => {
     css();
     /* поле без подсказок: нестандартное name/id, autocomplete/autocorrect выкл. — Chrome не подставляет прошлые вводы, клавиатура не правит */
     root.innerHTML = `<div class="slv${ANDROID ? ' android' : ''}${opts.dve ? ' dve' : ''}"><div class="slv-lev">
-      <div class="slv-row"><div class="slv-qw"><input class="slv-q" type="search" name="slv-poisk-x" id="slv-poisk-${Math.random().toString(36).slice(2, 8)}" placeholder="${YAZ.im} или русское слово" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Поиск по словарю" data-lpignore="true" data-form-type="other"><button class="slv-izq" type="button" aria-pressed="false">${STAR}</button></div></div>
+      <div class="slv-row"><div class="slv-qw"><input class="slv-q" type="search" name="slv-poisk-x" id="slv-poisk-${Math.random().toString(36).slice(2, 8)}" placeholder="${YAZ.im} или русское слово" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Поиск по словарю" data-lpignore="true" data-form-type="other"><button class="slv-izq" type="button" aria-pressed="false">${STAR}</button></div><button class="slv-hist" type="button" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>
       <p class="slv-st"></p><div class="slv-bar hidden"><i></i></div>
       <div class="slv-list"></div></div>
       <article class="slv-art hidden"></article></div>`;
     root.style.minWidth = '0';  /* и в сетке страницы-хозяина */
     if (opts.aside) root.querySelector('.slv-row').appendChild(opts.aside);  /* шестерёнка приложения — в строку поиска, справа */
     const $ = sel => root.querySelector(sel), q = $('.slv-q'), izq = $('.slv-izq'), qw = $('.slv-qw'), st = $('.slv-st'), list = $('.slv-list'), art = $('.slv-art');
+    $('.slv-row .slv-hist').addEventListener('click', () => { if (lpDone) { lpDone = false; return; } pick('', 'hist'); });  /* история просмотров — с любого экрана словаря */
     const artY = new Map();  /* статья → прокрутка, когда ушли из неё в другую: «назад» — на то же место */
     /* клавиатура не вылезает при возврате в приложение (27.11.2026): уходя, поле поиска теряет фокус — иначе телефон, вернувшись,
        снова поднимает клавиатуру над полем, в котором остался курсор. Фокус по нажатию на поле — как прежде */
@@ -1525,7 +1529,7 @@ const sozdat = LANG => {
       tip.style.top = Math.max(8, r.top - tip.offsetHeight - 8) + 'px';
       clearTimeout(tipT); tipT = setTimeout(() => tip.classList.add('hidden'), 1600);
     }
-    [art, izq].forEach(el => {  /* значки статьи и звезда в поле поиска */
+    [art, izq, $('.slv-row .slv-hist')].forEach(el => {  /* значки статьи, звезда в поле поиска, часы истории */
       el.addEventListener('pointerdown', e => {
         const b = e.target.closest('[data-tip]'); lpDone = false; clearTimeout(lp);
         if (b) lp = setTimeout(() => { lpDone = true; showTip(b); }, 450);
@@ -1665,7 +1669,7 @@ const sozdat = LANG => {
       if (m === 'skl') m = 'tab';  /* экрана «Склонение» нет (Ваше слово 12.12.2026): таблица — на экране таблиц статьи */
       if (m === 'pis' && EL && window.Pravopis) {  /* «Как пишется» (10.12.2026, app/pravopis.js) — экраном статьи, как происхождение: «←» — к статье */
         mode = 'pis';
-        const top = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`;
+        const top = `<div class="slv-etytop"><button class="slv-back">← ${esc(s.s)}</button></div>`;
         const draw = e => {
           const o = e && e.o, w = bezArt(s.s), pl = Pravopis.places(w, l, pisPos(s), o), ru = (s.z[0] && s.z[0].ru || '').split(/;\s*/)[0];
           art.innerHTML = top + `<div class="pv"><div class="pv-head"><span class="pv-hw" lang="el">${Pravopis.wordHtml(w, pl)}</span><button class="slv-say" aria-label="Произнести">${SPK}</button></div>
@@ -1679,7 +1683,7 @@ const sozdat = LANG => {
       }
       if (m === 'etym') {  /* статья о происхождении — отдельным экраном той же статьи: «←» — к статье словаря */
         mode = 'etym';  /* «←» нет (Ваше слово 12.12.2026): касание слова в шапке — к статье словаря */
-        const top = `<div class="slv-etytop"><button class="slv-hist" aria-label="История просмотров" data-tip="История просмотров">${CLOCK}</button></div>`;
+        const top = '';  /* полосы с часами нет: часы — в строке поиска (12.12.2026) */
         const draw = e => { art.innerHTML = top + etimHtml(l, e, s.s, true); };
         const e0 = etimSync(l);
         if (e0 !== undefined) draw(e0);
