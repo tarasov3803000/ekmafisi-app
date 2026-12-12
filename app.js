@@ -1709,13 +1709,13 @@ function wordStats(lang = G.lang, t = Infinity) {
     m.phrases.forEach(p => { take(p.lem || p.words.map(w => w.l), R[p.id], m); if (R[p.id]) ph.push({ s, p: p.id, tl: R[p.id] }); });
   });
   if (SB_YAZ.includes(lang)) {  /* отметки «Собери» своего языка; старые, без языка, — греческие */
-    const R = {}, L = {};
+    /* каждая зелёная отметка «без опоры» отдаёт свои слова (12.12.2026): прежде шаг брал слова одной своей отметки, а шаг с тем же
+       номером бывает переписан (start-И1:6 — две разные фразы), и Мак с телефоном выбирали разные отметки — 111 против 112.
+       Счётчик только растёт, поэтому красная отметка слов не отнимает и в счёт не нужна */
     (read(SBLKEY) || []).forEach(x => {
-      if ((x.l || 'el') !== lang) return;
-      const v = x.c === 'r' ? 0 : x.c === 'g' && x.m === 'soberi-bez' ? 1 : null; if (v === null) return;
-      (R[x.p] || (R[x.p] = [])).push([tOf(x), v]); if (!L[x.p] || (!L[x.p].lem && x.lem)) L[x.p] = x;
+      if ((x.l || 'el') !== lang || !(x.c === 'g' && x.m === 'soberi-bez')) return;
+      take(sbLem(x), [[tOf(x), 1]], { lang });
     });
-    Object.keys(R).forEach(pid => { R[pid].sort((a, b) => a[0] - b[0]); if (R[pid].some(e => e[1])) take(sbLem(L[pid]), R[pid], { lang }); });
   }
   return { ok: ok.size, okSet: ok, seen, first, ph };
 }
@@ -3403,9 +3403,13 @@ let sbLemAt = {};
 function sbLemLoad() {
   if (EK.guest) return;
   const L = read(SBLKEY) || [];
-  const fill = () => { let n = 0; L.forEach(x => { if (!x.lem) { const lm = sbLem(x); if (lm.length) { x.lem = lm; n++; } } }); if (n) write(SBLKEY, L); };
+  /* слова отметки — без новых слов шага (gloss): дозаполненное 12.12 до этой правки их несло (Мак 138, телефон 112) — вычищается;
+     пустой список — тоже ответ (все слова шага новые), такая отметка больше не ищется */
+  const fill = () => { let n = 0; L.forEach(x => { const c = sbChain(x.p.slice(0, x.p.lastIndexOf(':'))); if (!c) return;
+    const lm = sbLem(x); if (!x.lem || lm.length !== x.lem.length) { x.lem = lm; n++; } }); if (n) write(SBLKEY, L); };
   if (Object.keys(SBSTART).length) fill();
-  SB_YAZ.filter(l => L.some(x => (x.l || 'el') === l && !x.lem) && (!SBSTART[l] || Date.now() - (sbLemAt[l] || 0) > 600000)).forEach(l => {
+  /* цепочки языка грузятся всегда, когда есть его отметки (без них не отсеять gloss); перечитать — когда шага нет */
+  SB_YAZ.filter(l => L.some(x => (x.l || 'el') === l) && (!SBSTART[l] || (L.some(x => (x.l || 'el') === l && !x.lem) && Date.now() - (sbLemAt[l] || 0) > 600000))).forEach(l => {
     sbLemAt[l] = Date.now();
     sbLoad(l, !!SBSTART[l]).then(() => { fill(); paintWok(); if (shown('stat')) renderStat(); if (shown('settings')) renderSettings(); });
   });
