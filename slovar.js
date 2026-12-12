@@ -941,6 +941,17 @@ const sozdat = LANG => {
     const b = t.find(b => b[0] === 'Ενεστώτας' && b[2][0] === v), f = b && b[3][0] && ff0(b[3][0][1][0]);
     return f || null;
   };
+  /* столбец существительного и прилагательного читается без звательного (Ваше слово 12.12.2026): «Ενικός» — им., род., вин.; строка «Κλητ.» читается сама */
+  const KLIT = /^Κλητ/;
+  /* артикль для чтения прилагательного (Ваше слово 12.12.2026: «с артиклями, конечно»): в таблице его нет, голос говорит
+     «ο καλός, του καλού, τον καλό»; у существительного артикль уже в клетке, у звательного артикля нет */
+  const ART_TB = { 'Ενικός': { 'Ονομ.': ['ο', 'η', 'το'], 'Γεν.': ['του', 'της', 'του'], 'Αιτ.': ['τον', 'την', 'το'] },
+    'Πληθυντικός': { 'Ονομ.': ['οι', 'οι', 'τα'], 'Γεν.': ['των', 'των', 'των'], 'Αιτ.': ['τους', 'τις', 'τα'] } };
+  const ROD_TB = { 'αρσ.': 0, 'θηλ.': 1, 'ουδ.': 2 };
+  const sArt = (zag, col, row, c) => {
+    const a = ROD_TB[col] !== undefined && ART_TB[zag] && ART_TB[zag][row] && ART_TB[zag][row][ROD_TB[col]];
+    return a && c ? c.map(f => f && !f.startsWith('~') && f !== '—' && !/^(ο|η|το|οι|τα|του|της|τον|την|των|τους|τις) /.test(f) ? a + ' ' + f : f) : c;
+  };
   const ff0 = c => (c || []).find(f => f && !f.startsWith('~') && f !== '—');
   const zalBtn = (vs, v) => vs.length > 1 ? `<button class="slv-zal" data-v="${esc(v)}" data-o="${esc(vs.find(x => x !== v))}" aria-label="Залог: ${v === PAS ? 'страдательный' : 'действительный'} — сменить" data-tip="${v === PAS ? 'Страдательный' : 'Действительный'} залог"><span>${zalBukva(v)}</span></button>` : '';
   /* zal — показать только этот залог (переключатель Е/П), null — все. Каждый блок — <section class="slv-tb" data-v="время" data-z="залог"> */
@@ -953,8 +964,8 @@ const sozdat = LANG => {
        data-fsay ловит общий слушатель. Из клетки — первый вариант; формы с «~» (редкие) и прочерки не читаются */
     const ff = c => (c || []).filter(f => f && !f.startsWith('~') && f !== '—');
     const say = cs => { const t = cs.map(c => ff(c)[0]).filter(Boolean).join(', ');  /* из вариантов клетки — первый */ return t ? ` class="slv-tbsay" data-fsay="${esc(t)}" data-lang="${LANG}"` : ''; };
-    const tr = (r, cells, mn) => `<tr${mn ? ' class="mn"' : ''}><th${say(cells)}>${esc(r)}</th>${cells.map(c => `<td>${c ? cell(c) : ''}</td>`).join('')}</tr>`;
-    const trs = rows => rows.map(([r, c], k) => tr(r, c, k && MN.has(r) && !MN.has(rows[k - 1][0]))).join('');
+    const tr = (r, cells, mn, sc) => `<tr${mn ? ' class="mn"' : ''}><th${say(sc || cells)}>${esc(r)}</th>${cells.map(c => `<td>${c ? cell(c) : ''}</td>`).join('')}</tr>`;
+    const trs = (rows, srows) => rows.map(([r, c], k) => tr(r, c, k && MN.has(r) && !MN.has(rows[k - 1][0]), srows && srows[k][1])).join('');
     const sec = (zag, ru, z, inner, kl, sh) => `<section class="slv-tb${kl || ''}" data-v="${esc(zag)}" data-z="${esc(z)}"><h3${sh || ''}><span lang="el">${esc(zag)}</span>${ru ? `<span class="ru">${esc(ru)}</span>` : ''}</h3><table lang="el">${inner}</table></section>`;
     for (let i = 0; i < bloki.length; i++) {
       const [zag, ru, cols, rows] = bloki[i];
@@ -992,8 +1003,9 @@ const sozdat = LANG => {
         h += `<div class="slv-tbstr" data-v="${esc(zag)}" data-z="${esc(z)}">` + rows.map(([r, cells]) => `<p><span class="k" lang="el">${TB_STROKA[r]}</span> — <span lang="el">${cell(bez(r, cells[0]))}</span></p>`).join('') + '</div>';
         continue;
       }
-      h += sec(zag, gl ? '' : ru, z, (!gl ? `<thead><tr><th></th>${cols.map((c, j) => `<th${say(rows.map(r => r[1][j]))}>${esc(c)}</th>`).join('')}</tr></thead>` : '')
-        + '<tbody>' + trs(rows) + '</tbody>', gl ? ' slv-tbg' : '', gl ? say(rows.map(r => r[1][0])) : '');
+      const srows = gl ? rows : rows.map(([r, c]) => [r, c.map((x, j) => sArt(zag, cols[j], r, x))]);  /* для чтения — с артиклем у прилагательного */
+      h += sec(zag, gl ? '' : ru, z, (!gl ? `<thead><tr><th></th>${cols.map((c, j) => `<th${say(srows.filter(r => !KLIT.test(r[0])).map(r => r[1][j]))}>${esc(c)}</th>`).join('')}</tr></thead>` : '')
+        + '<tbody>' + trs(rows, srows) + '</tbody>', gl ? ' slv-tbg' : '', gl ? say(rows.map(r => r[1][0])) : '');
     }
     return h + '</div>';
   }
