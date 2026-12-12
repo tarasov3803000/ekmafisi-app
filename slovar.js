@@ -460,9 +460,12 @@ const sozdat = LANG => {
   const bezArt = w => String(w || '').replace(/^(ο|η|το|οι|τα)\s+/, '');  /* заголовок словаря — с артиклем (ο δορυφόρος): разбирается слово без него */
   /* часть речи для разбора окончаний: у существительного в словаре — «сущ.» без рода; род — по артиклю заголовка */
   const pisPos = s => { const p = s.p || '', a = (String(s.s || '').match(/^(ο|η|το)\s/) || [])[1]; return /^сущ\.?$/.test(p.trim()) && a ? 'сущ. ' + { 'ο': 'м.', 'η': 'ж.', 'το': 'ср.' }[a] : p; };
-  /* под статьёй (Ваше слово 12.12.2026): «Как пишется ›» — раскрывается здесь же; «Происхождение ›» нет (вход — долгим касанием слова),
-     «Склонение ›» нет (таблица — касанием слова) */
-  const etyRows = (l, s, e) => EL && window.Pravopis && s ? Pravopis.rowHtml(bezArt(s.s), l, pisPos(s), e && e.o, `data-pis="${esc(l)}"`) : '';
+  /* под статьёй (Ваше слово 12.12.2026): разбор «как пишется» — сразу раскрыт, без заголовка и без сворачивания, от статьи
+     отделён чертой; в слове нечего выбирать — ничего. «Происхождение ›» нет (вход — долгим касанием слова), «Склонение ›» нет
+     (таблица — касанием слова). Корни — из статьи о происхождении: файл открылся позже — блок перерисуется (.slv-ety) */
+  const etyRows = (l, s, e) => { if (!(EL && window.Pravopis && s)) return '';
+    const pl = Pravopis.places(bezArt(s.s), l, pisPos(s), e && e.o);
+    return pl.length ? `<div class="pv pv-art">${Pravopis.listHtml(pl)}</div>` : ''; };
   const WIKI = '<p class="slv-wiki">Викисловарь</p>';  /* подпись источника — CC BY-SA её требует (Ваше слово 12.12.2026: одним словом) */
   const etimRow = (l, e) => e && e.g ?`<button class="ety-row" data-ety="${esc(l)}"><span class="k">Происхождение ›</span><span class="g">${esc(e.g)}</span></button>` : '';
 
@@ -793,6 +796,7 @@ const sozdat = LANG => {
 .slv-wiki { margin: 20px 0 0; font-size: var(--t-xs, 12px); color: var(--muted); }
 .ety-on .ety-shapka h2 { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .pv-in { margin: 4px 0 8px; }
+.pv-art { border-top: 1px solid var(--line); padding-top: 10px; }
 .sk-tiprow { margin-top: 12px; }
 .slv-tb { border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 12px; overflow-x: auto; }
 .slv-tb h3 { margin: 0 0 6px; display: flex; flex-wrap: wrap; align-items: baseline; column-gap: .6em; font: 700 var(--t-m)/1.3 var(--f-el); }
