@@ -1789,6 +1789,11 @@ async function blokSrc(p) {
     if (!blobs[m.id]) blobs[m.id] = URL.createObjectURL(await (await EK.content(m.audio.file)).blob());
     return { url: blobs[m.id], at: z.at, dl: z.dl };
   }
+  /* пример словаря по-гречески — как в статье «Словаря»: прежний голос переозвучивается Crhysa при нажатии (12.12.2026) */
+  if (M && (M.lang || 'el') === 'el' && window.Slovar && Slovar.yazyk) {
+    const b = await Slovar.yazyk('el').zvukP(p.t, z.u).catch(() => null);
+    if (b) { if (blobs['zv:' + z.u]) URL.revokeObjectURL(blobs['zv:' + z.u]); return { url: blobs['zv:' + z.u] = URL.createObjectURL(b), at: 0, dl: null }; }
+  }
   return { url: await nsBlob({ z: z.u }), at: 0, dl: null };
 }
 function blokPlay(i, rate, done) {
@@ -3026,7 +3031,9 @@ async function nsBlob(x) {  /* звук фразы: файл примера сл
     return blobs[x.m.id];
   }
   if (NS.urls.has(x.z)) return NS.urls.get(x.z);
-  const c = await caches.open('ekmafisi-slovar-zvuk-v1'), k = nsZvKey(x.z);
+  /* пример, переозвученный Crhysa на месте Athina, — свой ключ кэша (Slovar.klyuch): прежний звук под тем же именем мог остаться */
+  const S = window.Slovar && Slovar.yazyk && x.z.startsWith('el/') ? Slovar.yazyk('el') : null;
+  const c = await caches.open('ekmafisi-slovar-zvuk-v1'), k = S && S.klyuch ? await S.klyuch(x.z) : nsZvKey(x.z);
   let r = await c.match(k);
   if (!r) { r = await EK.remote(x.z); if (!r.ok) throw new Error(r.status); await c.put(k, r.clone()); }
   const url = URL.createObjectURL(await r.blob());

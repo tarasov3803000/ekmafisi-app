@@ -15,6 +15,8 @@
    греческое русскими буквами и латиницей «на слух» — по ключу звучания заголовков (fonGr / fonRu / fonLa, 12.12.2026).
    Звук слова и примера: голос Azure — озвученный заранее (el/zvuk-slov/<голос>/<a>.mp4, el/zvuk-prim/<голос>/<a>.mp4),
    иначе по запросу через функцию golos (el/zvuk-zapros/<голос>/<sha16>.mp3); всё — в кэш при первом нажатии.
+   Греческий прежним голосом (Athina, Matilda, Leda) с 12.12.2026 при нажатии переозвучивается Crhysa (функция golos), пока
+   цикл ElevenLabs позволяет; иначе звучит прежний (azureBlob).
    Нет сети, предел месяца или отказ — голос телефона el-GR.
    Происхождение слова: el/etim.json → el/etim-<отп>.txt.gz (tools/etim_telefon.py) — свой файл и кэш; в статье — строка
    «Происхождение ›», долгое нажатие на слово — его статья (#<лемма>/etym). Экмафиси берёт то же: etimLoad, etimHtml, etimRow.
@@ -671,21 +673,49 @@ const sozdat = LANG => {
     }
     return r.blob();
   }
+  /* прежний голос → Crhysa по нажатию (Ваше слово 12.12.2026). Примеры, уже переозвученные Crhysa на месте Athina
+     (el/zvuk-prim/athina/<z>.mp4), — список el/zvuk-prim/eleven.json (tools/eleven_naslukh.py upload); прочие примеры и все
+     слова (el/zvuk-slov/athina) — прежний голос: сначала функция golos со staroe (переозвучит, если цикл ElevenLabs
+     позволяет), не вышло — свой прежний файл. */
+  let CRHYSA = null, pereDo = 0;
+  const crhysaZ = () => CRHYSA || (CRHYSA = (EL && window.EK && EK.content
+    ? EK.content(`${LANG}/zvuk-prim/eleven.json`, true).then(r => r.json()).then(d => new Set(d.crhysa || []))
+    : Promise.resolve(new Set())).catch(() => new Set()));
+  async function vid(path) {  /* 'novyj' — пример Crhysa, 'staryj' — прежний голос, '' — прочее (английский, не пример) */
+    if (!EL || !path) return '';
+    if (path.includes('/zvuk-slov/')) return 'staryj';
+    const z = (path.match(/\/zvuk-prim\/athina\/([0-9a-f]+)\.mp4$/) || [])[1];
+    return !z ? '' : (await crhysaZ()).has(z) ? 'novyj' : 'staryj';
+  }
+  /* ключ кэша примера Crhysa — свой: прежний звук Athina под тем же именем файла мог остаться в кэше телефона */
+  const novyjKey = path => ckey(path) + '?g=crhysa';
   async function azureBlob(text, path) {
-    if (path) { const b = await cached(ckey(path), () => EK.remote(path)); if (b) return b; }
-    if (!window.EK || !EK.golos || !window.crypto || !crypto.subtle) return null;
-    /* уже скачанное — в кэше под голосом, которым озвучено: ищем по всем голосам языка, без запроса */
-    const c = await caches.open(ZCACHE);
-    for (const g of ZGOLOSA) { const r = await c.match(ckey(await zaprosPut(g, sayText(text)))); if (r) return r.blob(); }
-    if (!navigator.onLine) return null;
-    try {
-      const z = await EK.golos(text, LANG);  /* { url, golos }: голос — тот, что озвучил (ElevenLabs или Google) */
-      const p = z.golos ? await zaprosPut(z.golos, sayText(text)) : (decodeURIComponent(z.url).match(/\/content\/([^?]+\.mp3)/) || [])[1];
-      const r = await fetch(z.url);
-      if (!r.ok) return null;
-      if (p) await c.put(ckey(p), r.clone());  /* ключ — по голосу из ответа, не по своему: иначе голоса перепутаются */
-      return r.blob();
-    } catch (e) { console.warn('slovar: звук', e); return null; }
+    const v = await vid(path);
+    if (path && v !== 'staryj') { const b = await cached(v === 'novyj' ? novyjKey(path) : ckey(path), () => EK.remote(path)); if (b) return b; }
+    if (window.EK && EK.golos && window.crypto && crypto.subtle) {
+      /* уже скачанное — в кэше под голосом, которым озвучено: ищем по всем голосам языка; у греческого прежний голос
+         (не Crhysa) из кэша играем, только если переозвучить не вышло */
+      const c = await caches.open(ZCACHE), t = sayText(text);
+      let staryj = null, staryjG = '';
+      for (const g of ZGOLOSA) {
+        const r = await c.match(ckey(await zaprosPut(g, t)));
+        if (r) { if (!EL || g === ZGOLOSA[0]) return r.blob(); staryj = r; staryjG = g; break; }
+      }
+      const sprosit = navigator.onLine && (!(staryj || v === 'staryj') || Date.now() > pereDo);
+      if (sprosit) try {
+        const z = await EK.golos(text, LANG, v === 'staryj' && !staryj ? { staroe: true } : null);  /* { url, golos } или { net } */
+        if (z && z.url && !(staryj && z.golos === staryjG)) {
+          const p = z.golos ? await zaprosPut(z.golos, t) : (decodeURIComponent(z.url).match(/\/content\/([^?]+\.mp3)/) || [])[1];
+          const r = await fetch(z.url);
+          if (r.ok) {
+            if (p) await c.put(ckey(p), r.clone());  /* ключ — по голосу из ответа, не по своему: иначе голоса перепутаются */
+            return r.blob();
+          }
+        } else if (EL) pereDo = Date.now() + 10 * 60e3;  /* переозвучить не вышло (мал остаток) — 10 мин не спрашиваем, играем прежнее */
+      } catch (e) { console.warn('slovar: звук', e); }
+      if (staryj) return staryj.blob();
+    }
+    return v === 'staryj' ? cached(ckey(path), () => EK.remote(path)) : null;
   }
   async function play(text, path, btn) {  /* text — что сказать; path — заранее озвученный файл в хранилище или null */
     if (audio) { audio.pause(); audio = null; }
@@ -1818,7 +1848,11 @@ const sozdat = LANG => {
     /* заранее озвученный файл из хранилища (в кэш словаря) — Blob или null; «Неправильные глаголы» Экмафиси (9.12.2026) */
     fail: path => cached(ckey(path), () => EK.remote(path)).catch(() => null),
     /* звук фразы тем же голосом и кэшем, без проигрывания — «Собери» по-английски играет сам, со своей скоростью (28.11.2026) */
-    zvuk: text => azureBlob(sayText(text), null) };
+    zvuk: text => azureBlob(sayText(text), null),
+    /* звук примера словаря по его файлу (фраза блокировки, 12.12.2026): прежний голос — через переозвучку, как в статье */
+    zvukP: (text, path) => azureBlob(sayText(text), path),
+    /* ключ кэша заранее озвученного файла: у примера Crhysa — свой («На слух» Экмафиси, тот же кэш) */
+    klyuch: async path => (await vid(path)) === 'novyj' ? novyjKey(path) : ckey(path) };
 };
 const yazyk = l => VSE[l] || (VSE[l] = sozdat(l));
 window.Slovar = Object.assign(yazyk('el'), { yazyk });
