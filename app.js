@@ -308,7 +308,11 @@ function swapTo(id) {
   SCREENS.forEach(x => $(x).classList.toggle('hidden', x !== id));
   window.scrollTo(0, 0); topY = 0; $('top').classList.remove('away');
   /* на полке вместо домика — флаг изучаемого языка (нажатие — другой язык) */
-  $('goHome').classList.toggle('hidden', id === 'shelf'); $('langFlag').classList.toggle('hidden', id !== 'shelf');
+  /* язык и тема — только в настройках, вместо счётчиков; на полке — без домика (12.12.2026) */
+  const set = id === 'settings';
+  $('goHome').classList.toggle('hidden', id === 'shelf');
+  ['langFlag', 'theme'].forEach(x => $(x).classList.toggle('hidden', !set)); $('setOpen').classList.toggle('hidden', set); if (set) paintLangFlag();
+  paintWok(); paintDen();
 }
 function show(id) {
   vrTick();  /* время — тому экрану, что был */
@@ -352,6 +356,45 @@ const shown = id => vtTo ? id === vtTo : !$(id).classList.contains('hidden');
 const VKEY = 'ekmafisi.vremya';
 let VR = { cur: null, key: '', sec: 0, last: Date.now() }, lastTouch = Date.now();
 ['pointerdown', 'keydown', 'wheel'].forEach(e => addEventListener(e, () => { lastTouch = Date.now(); }, { capture: true, passive: true }));
+/* «пройдено фраз» за сегодня (Ваше слово 12.12.2026): каждое «Дальше» после ответа в упражнении — «Повторение» (✓), «Обратный
+   перевод» (по фразам куска), «Проверка», «Собери», «Неправильные глаголы»; оценка не важна, одна фраза дважды — два. «На слух» — нет.
+   У каждого устройства своё слагаемое (ключ настроек projdeno.<устройство>): телефон и компьютер складываются, не затирая друг друга */
+const PKEY = 'ekmafisi.projdeno';
+const DEV = (() => { let d = localStorage.getItem('ekmafisi.dev'); if (!d) { d = uuid().slice(0, 8); localStorage.setItem('ekmafisi.dev', d); } return d; })();
+const EXER = ['skor', 'bt', 'check', 'sbgo', 'glgo'];
+let phT0 = Date.now();  /* когда показана текущая фраза упражнения — на одну фразу не больше 4 минут времени */
+const phNew = () => { phT0 = Date.now(); };
+function projdeno(l) {
+  const t0 = dayOf(Date.now()).getTime(), A = read(PKEY) || {};
+  return Object.values(A).reduce((a, x) => a + (x && x.d === t0 ? x[l] || 0 : 0), 0);
+}
+function projti(l, n = 1) {
+  const t0 = dayOf(Date.now()).getTime(), A = read(PKEY) || {};
+  let o = A[DEV]; if (!o || o.d !== t0) o = A[DEV] = { d: t0 };
+  o[l] = (o[l] || 0) + n; write(PKEY, A); setSynced('projdeno.' + DEV, o);
+  phNew(); paintDen();
+}
+/* минуты за сегодня по языку: журнал времени (кусками) + ещё не записанный кусок; сумма журнала — в запасе до новой записи */
+let tdBase = null;
+function secToday(l) {
+  const t0 = dayOf(Date.now()).getTime(), key = l + t0;
+  if (!tdBase || tdBase.key !== key) tdBase = { key, s: (read(VKEY) || []).reduce((a, x) => a + (x.lang === l && x.s > 0 && x.t && tOf(x) >= t0 ? x.s : 0), 0) };
+  return tdBase.s + (VR.cur && VR.cur.lang === l ? VR.sec : 0);
+}
+/* шапка: «40 фраз · 25 мин» — зелёным без обводки, рядом со словами в обводке; нажатие — «Статистика». В настройках не показывается */
+function paintDen() {
+  const b = $('den'), l = G.lang, on = !!l && !shown('settings');
+  const n = on ? projdeno(l) : 0, m = on ? Math.round(secToday(l) / 60) : 0;
+  const t = [n && `${n} ${plural(n, 'фраза', 'фразы', 'фраз')}`, m && fmtMin(m * 60)].filter(Boolean).join(' · ');
+  /* не влезает (узкий экран, крупный шрифт, больше часа) — короче: «140 фр. · 1 ч 25» */
+  const k = [n && `${n} фр.`, m && (m < 60 ? `${m} мин` : `${Math.floor(m / 60)} ч${m % 60 ? ' ' + (m % 60) : ''}`)].filter(Boolean).join(' · ');
+  b.classList.toggle('hidden', !t);
+  if (b.dataset.t !== t) {
+    b.dataset.t = t; b.textContent = t; b.setAttribute('aria-label', 'Сегодня: ' + (n ? `пройдено ${t}` : t));
+    if (t && b.scrollWidth > b.clientWidth + 1) b.textContent = k;
+  }
+}
+$('den').onclick = () => { if (!shown('stat')) { push('stat'); show('stat'); } };
 /* Ctrl+Enter (на Маке и ⌘+Enter) — главная кнопка видимого экрана (29.11.2026, Ваше слово: «Сверить» и все кнопки во всех режимах):
    «Сверить», после неё «Дальше» / «Следующая»; где «Дальше» нет («не знаю») — «Ещё раз»; в «Повторении» — ✓ «пройдено»;
    в «Весь текст» и «На слух» — ▶. В поле «Неверно?» — «Сохранить» */
@@ -367,9 +410,13 @@ addEventListener('keydown', e => {
   if (b) { e.preventDefault(); b.click(); }
 });
 function vrState() {  /* что идёт сейчас: { lang, m — режим, x — текст } или null */
-  if (shown('nasluh')) return NS.on ? { lang: NS.lang || G.lang || 'el', m: 'nasluh', x: null } : null;
+  /* (12.12.2026, Ваше слово) без единого нажатия — не больше 2 минут; пока играет звук — не больше 30 минут; на одну фразу
+     упражнения — не больше 4 минут (дальше время стоит до «Дальше» или другой фразы) */
+  const idle = Date.now() - lastTouch, snd = (stopAt !== null && !paused) || seqActive;
+  if (shown('nasluh')) return NS.on && idle < 1800000 ? { lang: NS.lang || G.lang || 'el', m: 'nasluh', x: null } : null;
   if (document.visibilityState !== 'visible') return null;
-  if (Date.now() - lastTouch > 60000 && !(stopAt !== null && !paused) && !seqActive) return null;
+  if (idle > (snd ? 1800000 : 120000)) return null;
+  if (!snd && EXER.some(shown) && Date.now() - phT0 > 240000) return null;
   if (shown('check')) return { lang: G.lang || 'el', m: 'check', x: null };
   if (shown('sbgo')) return { lang: (go && go.lang) || G.lang || 'el', m: 'soberi', x: null };
   if (shown('glgo')) return { lang: 'en', m: 'glagoly', x: null };
@@ -382,6 +429,7 @@ function vrFlush() {
   const id = uuid(), at = now();
   EK.queueLog({ id, at, kind: 'time', lang: c.lang, text_id: c.x, mode: c.m, sec: s });
   const L = read(VKEY) || []; L.push({ id, t: at.slice(0, 16), lang: c.lang, m: c.m, x: c.x, s }); write(VKEY, L);
+  tdBase = null;
 }
 function vrTick() {  /* прошедшее с прошлого раза — тому, что шло; сменилось — кусок в журнал */
   const t = Date.now();
@@ -390,6 +438,7 @@ function vrTick() {  /* прошедшее с прошлого раза — то
   const c = vrState(), key = c ? c.lang + '|' + c.m + '|' + (c.x || '') : '';
   if (key !== VR.key) { vrFlush(); VR.cur = c; VR.key = key; }
   else if (VR.sec >= 300) vrFlush();
+  paintDen();
 }
 setInterval(vrTick, 5000);
 document.addEventListener('visibilitychange', () => { vrTick(); if (document.visibilityState === 'hidden') vrFlush(); });
@@ -525,7 +574,7 @@ $('txFold').onclick = () => {
 /* выросло — число перекатывается снизу вверх и рамка вспыхивает зелёным (решение А, 29.11.2026); иначе — просто новое число */
 let wokN = null, wokLang = null;
 function paintWok() {
-  const on = !!G.lang && (!!LIB.length), w = on ? wordStats() : null, n = w ? w.ok : 0, d = w ? wordsToday(G.lang, w) : 0;
+  const on = !!G.lang && (!!LIB.length) && !shown('settings'), w = on ? wordStats() : null, n = w ? w.ok : 0, d = w ? wordsToday(G.lang, w) : 0;
   const b = $('wOk'), roll = b.querySelector('.roll'), up = on && roll && wokLang === G.lang && wokN !== null && n > wokN && !b.classList.contains('hidden');
   b.classList.toggle('hidden', !on || !n);  /* «0» в зелёном кольце — скрыт до первого слова (решение В) */
   /* «+N» — слова, вошедшие сегодня (до полуночи), по текущему языку */
@@ -546,7 +595,7 @@ $('wOk').onclick = () => { if (!shown('words')) { push('words'); show('words'); 
 document.querySelectorAll('#langPick [data-lang]').forEach(b => b.onclick = () => { G.lang = b.dataset.lang; saveG(); renderShelf(); });
 /* --- настройки: всё, что не учёба — язык, тема, учётная запись, итог --- */
 $('setOpen').onclick = () => { push('settings'); show('settings'); };
-$('langFlag').onclick = () => { G.lang = nextLang(); saveG(); renderShelf(); };
+$('langFlag').onclick = () => { G.lang = nextLang(); saveG(); paintLangFlag(); if (shown('settings')) renderSettings(); };
 /* Настройки → «Пользователи» (только Антону, EK.admin): список подгружается, когда карточку раскрыли */
 const dmy = t => t ? new Date(t).toLocaleDateString('ru-RU') : '';
 async function renderUsers() {
@@ -1129,6 +1178,7 @@ function skorOpen(i) {
   skorRender();
 }
 function skorRender() {
+  phNew();
   const p = P[sk.i];
   $('sCnt').innerHTML = M.blok ? (p.star ? ZV_SVG + ' ' : '') + 'с блокировки' : `${sk.i + 1} / ${P.length}`;
   $('sText').innerHTML = wordsHtml(p);
@@ -1214,7 +1264,7 @@ addEventListener('keydown', e => {
 });
 $('sEye').onclick = () => { sk.hide = !sk.hide; $('sText').classList.toggle('vh', sk.hide); paintEye($('sEye'), sk.hide, 'текст'); if (sk.hide) $('sGloss').classList.add('hidden'); };
 $('sDone').onclick = () => {
-  stop(); passed(sk.i);
+  stop(); passed(sk.i); projti(M.lang || 'el');
   if (sk.back) return blokBack();  /* фраза с блокировки пройдена — назад к блоку, к следующей его фразе */
   S.skorAt = nextIdx(sk.i, 1); save();
   sk.i = S.skorAt;
@@ -1256,6 +1306,7 @@ const marksHtml = i => `<div class="marks">${lrnBtn('mk', i)}<button class="mk y
    оценка — по первой попытке, повторно не ставится (tries). Пока экран открыт; вошли заново — с чистого */
 let btWas = { key: '', m: {} };
 function btOpen(c, exact) {  /* exact — открыт «›» у фразы: кусок с ней, даже если вся она «выучено» */
+  phNew();
   const was = shown('bt');
   show('bt');
   const K = btPieces();
@@ -1352,6 +1403,7 @@ $('bAgain').onclick = () => {
 /* «Далее» — всегда: идти дальше, не выучив фразу, — выбор человека */
 $('bOn').onclick = () => {
   const K = btPieces(), last = bt.c + 1 >= K.length;
+  projti(M.lang || 'el', (K[bt.c] || [0]).length);  /* кусок — 1–3 фразы: пройдено столько фраз */
   S.btI = K[(bt.c + 1) % K.length][0];
   S.btAt = Math.max(0, CHUNKS.findIndex(ch => ch.includes(S.btI))); save();
   last ? goBack(M.id) : btOpenAt(S.btI);
@@ -1611,8 +1663,8 @@ function dueList(lang = G.lang) {
   return [...zv, ...out];
 }
 /* --- счётчик «освоено» (docs/zamysel.md, «Статистика — решено 28 ноября 2026», пересмотр): фраза отдаёт слова сразу —
-   шапочкой «выучено» или зелёной сверкой письма (Обратный перевод; Проверка — та же сверка); выпадает — красной сверкой
-   или своей «не знаю». Жёлтая не трогает. «Собери» — шаг, пройденный зелёным без опоры (soberi-bez), отдаёт леммы шага
+   шапочкой «выучено» или зелёной сверкой письма (Обратный перевод; Проверка — та же сверка); с 12.12.2026 не выпадает
+   (красная сверка и «не знаю» — только для повторения; прежде снимали слова). Жёлтая не трогает. «Собери» — шаг, пройденный зелёным без опоры (soberi-bez), отдаёт леммы шага
    (it.blocks), красный снимает. Имена и названия не считаются. MASTER (21 день) — только для FSRS и очерёдности. */
 const VHOD = { bt: 1, 'bt-письмо': 1, 'bt-голос': 1, check: 1 };
 function osvOf(s) {  /* фраза → [[время, 1 — вошла | 0 — выпала], …] по журналу текста */
@@ -1640,7 +1692,9 @@ function wordStats(lang = G.lang, t = Infinity) {
   const ok = new Set(), seen = new Set(), first = new Map(), ph = [];  /* first — лемма → когда впервые вошла; ph — входы фраз (для доли дошедших) */
   const upTo = tl => tl && tl.filter(e => e[0] <= t);
   const take = (lems, tl, m) => {
-    const a = upTo(tl), on = osvNow(a && a.length ? a : null), t0 = a && (a.find(e => e[1] === 1) || [])[0];
+    /* счётчик только растёт (Ваше слово 12.12.2026: «если набрал — то набрал»): фраза, хоть раз вошедшая, слова не отдаёт обратно;
+       красная сверка и «не знаю» по-прежнему возвращают фразу в повторение (FSRS), но число не уменьшают */
+    const a = upTo(tl), on = !!(a && a.some(e => e[1] === 1)), t0 = a && (a.find(e => e[1] === 1) || [])[0];
     lems.forEach(l => {
       if (!l || isName(m, l)) return;
       seen.add(l); if (on) ok.add(l);
@@ -1897,10 +1951,11 @@ $('cMine').onclick = async () => {
   checkRender();
 };
 $('cAgain').onclick = () => { stop(); ck.keep = ck.res.g === 'g' ? ck.res.a : ''; ck.res = null; checkRender(); $('cIn').focus({ preventScroll: true }); window.scrollTo(0, 0); };
-$('cOn').onclick = () => ckStep(1, true);
+$('cOn').onclick = () => { if (ck.res) projti(M.lang || 'el'); ckStep(1, true); };
 /* к пройденной фразе и обратно (⌘← / ⌘→, 09.12.2026: «Следующая» нажата случайно): фраза — как её оставили (сверка, оценка);
    оценка ставится по первой попытке, повторно не ставится (tries). Дальше пройденного — только «Следующая» */
 function ckStep(dir, btn) {
+  phNew();
   const to = ck.k + dir;
   if (to < 0 || to > ck.q.length || (!btn && to > ck.max)) return false;
   stop();
@@ -2048,7 +2103,8 @@ function renderStat() {
   const today = dayOf(Date.now()).getTime(), plus = wordsToday(lang, w), rep = new Set();
   langAll(lang).forEach(m => { const s = stateOf(m), before = new Set(); s.log.forEach(x => { if (!x.p || !x.t || UNDO[x.m] || x.m === 'learned') return; if (tOf(x) < today) before.add(x.p); else if (before.has(x.p)) rep.add(m.id + '/' + x.p); }); });
   const tdSec = (D.get(today) || { all: 0 }).all;
-  $('stDay').innerHTML = `<h2>Сегодня</h2>` + (tdSec >= 30 || plus || rep.size ? `<p class="st-big">${[fmtMin(tdSec), plus && `+${nf(plus)} ${plural(plus, 'слово', 'слова', 'слов')}`, rep.size && `повторено ${nf(rep.size)} ${plural(rep.size, 'фраза', 'фразы', 'фраз')}`].filter(Boolean).join(' · ')}</p>`
+  const pr = projdeno(lang);  /* «пройдено N фраз» — нажатия «Дальше» за день (12.12.2026) */
+  $('stDay').innerHTML = `<h2>Сегодня</h2>` + (tdSec >= 30 || plus || rep.size || pr ? `<p class="st-big">${[fmtMin(tdSec), pr && `пройдено ${nf(pr)} ${plural(pr, 'фраза', 'фразы', 'фраз')}`, plus && `+${nf(plus)} ${plural(plus, 'слово', 'слова', 'слов')}`, rep.size && `повторено ${nf(rep.size)} ${plural(rep.size, 'фраза', 'фразы', 'фраз')}`].filter(Boolean).join(' · ')}</p>`
     : '<p class="empty">Сегодня ещё не занимались — время появится здесь само.</p>');
   /* 3. по дням: столбики минут за 28 дней, под ними — за неделю */
   const days = [...Array(28)].map((_, j) => addDays(today, j - 27)), sec = days.map(d => (D.get(d) || { all: 0 }).all), mx = Math.max(60, ...sec);
@@ -2065,7 +2121,7 @@ function renderStat() {
   const fr = n => `${nf(n)} ${plural(n, 'фраза', 'фразы', 'фраз')}`, due = dueList(lang).length;
   const R = [
     ['skor', 'Повторение', `пройдено ${fr(cnt.povt.size)}`], ['bt', 'Обратный перевод', `проверено ${fr(cnt.bt.size)}`],
-    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', sbStep(lang) === SB_MIX ? 'блоки «ИС»' : `ступень ${sbStep(lang)} · ${sbLevel(lang)}`],
+    ['check', 'Проверка', due ? `ждёт сегодня ${nf(due)}` : 'сегодня всё'], ['soberi', 'Собери', sbStep(lang) === SB_MIX ? 'смесь падежей' : `ступень ${sbStep(lang)} · ${sbLevel(lang)}`],
     ['nasluh', 'На слух', ''], ['ves', 'Весь текст', ''], ['home', 'Список фраз', '']
   ].filter(r => (per[r[0]] || 0) >= 30);
   $('stRezh').classList.toggle('hidden', !R.length);
@@ -2109,8 +2165,9 @@ const LADDER_EL = [
   { k: 'Г3', t: 'глаголы группы Γ (-ομαι, -άμαι)', ex: 'ντύνομαι, ντυνόμουν, ντύθηκα, θα ντυθώ' },
   { k: 'И4', t: 'имена: трудные типы', ex: '-ης / -ας, ж. р. на -ος, πολύς, -ύς' },
   { k: 'Г4', t: 'слабые местоимения и повелительное', ex: 'το έφαγα · δώσ’ το μου' },
-  /* блоки «ИС» (10.12.2026, docs/soberi.md): 4 блока по 20 фраз, вин. и род., ед. и мн. вперемешку, слова новые и не повторяются */
-  { k: 'ИС', t: 'блоки: вин. и род., ед. и мн. вперемешку', ex: 'τον μεγάλο σκύλο · των μικρών παιδιών' }
+  /* блоки «ИС» (10.12.2026, docs/soberi.md): 4 блока по 20 фраз, вин. и род., ед. и мн. вперемешку, слова новые и не повторяются.
+     ИС = имена, смесь; на экране расшифровано — «смесь имён», в заголовке и на главной «смесь падежей» (Ваше слово 12.12.2026: «не разобрался») */
+  { k: 'ИС', t: 'смесь имён: вин. и род., ед. и мн. ч. вперемешку', ex: 'τον μεγάλο σκύλο · των μικρών παιδιών' }
 ];
 /* английский (28.11.2026, docs/grammatika.md): порядок — курс Р. Сафина (таблицы do, be, have, have been), поверх — упор Антона:
    порядок слов в вопросе (П), времена (Т, Д, В4), неправильные глаголы (Н), глагольное управление (У, Г1); семь тем сверх Сафина —
@@ -2236,9 +2293,14 @@ async function sbGo(step, again = null) {
   show('sbgo'); G.mode = 'soberi'; saveG();
   const l = sbLang();
   if (!SBSTART[l]) await sbLoad(l);
-  const chain = again || sbStock(step, l)[0];
-  const lv = again ? sbLv(again, l) : sbLevel(l), isBlk = !!(chain && chain.block) || sbHasBlocks(step, l, lv), old1 = !!(chain && !chain.block && step !== SB_MIX && sbHasBlocks(step, l, lv));
-  const ttl = step === SB_MIX ? `Собери · ИС · блок ${chain ? chain.block : '—'} из 4` : isBlk ? `Собери · ${step} · ${lv}${chain ? (old1 ? ' · прежняя цепочка' : ' · блок ' + chain.block) : ''}` : `Собери · ${step} · ${lv}`;
+  /* после обновления программы (и любого перезахода) — тот же блок и та же фраза, где остановились (Ваше слово 12.12.2026):
+     место — на устройстве (GOKEY), пишется на каждой карточке, стирается, когда блок пройден */
+  const sv = again ? null : read(GOKEY);
+  const svChain = sv && sv.lang === l && sv.step === step
+    ? sbStock(step, l).find(c => c.id === sv.id) || sbChain(sv.id) || (read(SBDKEY) || []).find(c => c.id === sv.id) : null;
+  const chain = again || svChain || sbStock(step, l)[0];
+  const lv = again || svChain ? sbLv(again || svChain, l) : sbLevel(l), isBlk = !!(chain && chain.block) || sbHasBlocks(step, l, lv), old1 = !!(chain && !chain.block && step !== SB_MIX && sbHasBlocks(step, l, lv));
+  const ttl = step === SB_MIX ? `Собери · смесь падежей · блок ${chain ? chain.block : '—'} из 4` : isBlk ? `Собери · ${step} · ${lv}${chain ? (old1 ? ' · прежняя цепочка' : ' · блок ' + chain.block) : ''}` : `Собери · ${step} · ${lv}`;
   $('gTtl').textContent = ttl;
   $('gEnd').classList.add('hidden');
   document.querySelector('#sbgo .card').classList.toggle('hidden', !chain);
@@ -2270,10 +2332,14 @@ async function sbGo(step, again = null) {
   sbRefill(step, l);
   const flagged = SB.flags[chain.id] || {};
   go = { chain, step, lang: l, q: chain.items.map((_, k) => k).filter(k => !flagged[chain.items[k].n]), k: 0, tries: 0, res: null, grades: {}, again: new Set(), opora: new Set() };
+  if (svChain && chain === svChain && Array.isArray(sv.q) && sv.k > 0 && sv.k < sv.q.length && sv.q.every(k => chain.items[k]))
+    Object.assign(go, { q: sv.q, k: sv.k, grades: sv.grades || {}, again: new Set(sv.ag || []) });
   goRender();
 }
+const GOKEY = 'ekmafisi.soberi.mesto';
 function goRender() {
   const it = go.chain.items[go.q[go.k]];
+  write(GOKEY, { id: go.chain.id, lang: go.lang, step: go.step, q: go.q, k: go.k, grades: go.grades, ag: [...go.again] });
   $('gCnt').textContent = `${go.k + 1} / ${go.q.length}`;
   $('gRu').textContent = it.ru;
   /* слово вне списка человека (частотное уровня A2 / B1, блоки «ИС») — новое, с переводом: отдельным подписанным рядом и видно всегда
@@ -2282,6 +2348,7 @@ function goRender() {
   /* «Новые слова» (Ваше слово 12.12.2026): заголовок сворачивает список, по умолчанию свёрнут; слово — статья «Словаря»;
      существительное — с артиклем (заголовок статьи словаря, когда он открыт). «Показать опору» убрана — опоры нет */
   const gl = go.chain.gloss || {}, nw = (it.blocks || []).filter(b => gl[b]);
+  if (nwAt.go !== go || nwAt.k !== go.k) { nwOpen = false; nwAt = { go, k: go.k }; phNew(); }  /* новая карточка — снова свёрнуты, открытость прошлой не переносится (Ваше слово 12.12.2026) */
   $('gNew').innerHTML = `<button class="nw-h" id="gNewH" aria-expanded="${nwOpen}">Новые слова</button><div class="nw-list${nwOpen ? '' : ' hidden'}">`
     + shuffle(nw).map(b => `<button class="nw" data-slv="${esc(b)}"><span class="el" lang="el">${esc(b)}</span><i>${esc(gl[b])}</i></button>`).join('') + '</div>';
   $('gNew').classList.toggle('hidden', !nw.length);
@@ -2449,7 +2516,7 @@ function sbBest(a, it, cid) {
   best.alt = !it.el.includes(best.v);
   return best;
 }
-let nwOpen = false;  /* «Новые слова» свёрнуты при каждом запуске (Ваше слово 12.12.2026) */
+let nwOpen = false, nwAt = {};  /* «Новые слова» свёрнуты на каждой новой карточке; внутри карточки (проверка, «ещё раз») — как оставил человек (Ваше слово 12.12.2026) */
 $('gNew').addEventListener('click', e => {
   if (!e.target.closest('#gNewH')) return;
   nwOpen = !nwOpen; $('gNewH').setAttribute('aria-expanded', String(nwOpen)); $('gNew').querySelector('.nw-list').classList.toggle('hidden', !nwOpen);
@@ -2482,6 +2549,7 @@ $('gAgain').onclick = () => {
 };
 $('gOn').onclick = () => {
   sbHush();
+  if (go.res) projti(go.lang);  /* без ответа (отмечена «Неверно?» до сверки) — не пройдена */
   const k = go.q[go.k];
   if (go.grades[k] === 'r' && !go.again.has(k)) { go.again.add(k); go.q.push(k); }  /* «не знаю» — ещё раз в конце цепочки */
   go.k++; go.tries = 0; go.res = null; go.keep = '';
@@ -2489,6 +2557,7 @@ $('gOn').onclick = () => {
   goRender(); window.scrollTo(0, 0);
 };
 function sbEnd() {
+  write(GOKEY, null);
   SB.played = [...SB.played.filter(id => id !== go.chain.id), go.chain.id].slice(-500); saveSB();
   write(SBDKEY, [...(read(SBDKEY) || []).filter(c => c.id !== go.chain.id), Object.assign({}, go.chain, { lang: go.lang, step: go.step, level: sbLv(go.chain, go.lang) })].slice(-40));
   if (!/^(start-|blk-)/.test(String(go.chain.id))) EK.chainState(go.chain.id, 'played').catch(() => {});
@@ -2729,6 +2798,7 @@ async function glGo(mode) {  /* mode — номер уровня или 'p' (п�
   glCard();
 }
 function glCard() {
+  phNew();
   const c = gk.q[gk.i]; if (!c) return glFinish();
   const v = GLD.by[c.b], F = c.k === 'p' && c.f !== null && c.f !== undefined ? GLD.frazy[c.b][c.f] : null;
   c.res = null;
@@ -2778,7 +2848,7 @@ function glCheck() {
   if (F) glPlay({ t: F.en }, btn); else if (v.z) glPlay({ z: v.z }, btn);
 }
 $('glCheck').onclick = glCheck;
-$('glOn').onclick = () => { gk.i++; gk.done++; glCard(); };
+$('glOn').onclick = () => { projti('en'); gk.i++; gk.done++; glCard(); };
 $('glOn').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('glOn').click(); } };
 function glFinish() {
   const d1 = glDay(1), p = gk.mode === 'p';
@@ -3240,7 +3310,7 @@ EK.onRemote = ({ progress, log, settings }) => {
     s.log.push({ id: r.id, p: r.phrase_id, c: r.color, m: r.mode, t: r.at.slice(0, 16) });
   });
   if (eadd) { elog.sort((a, b) => a.t.localeCompare(b.t)); write(EKEY, elog); }
-  if (vadd) { vlog.sort((a, b) => a.t.localeCompare(b.t)); write(VKEY, vlog); }
+  if (vadd) { vlog.sort((a, b) => a.t.localeCompare(b.t)); write(VKEY, vlog); tdBase = null; }
   if (sadd) { slog.sort((a, b) => a.t.localeCompare(b.t)); write(SBLKEY, slog); sbLemLoad(); }
   const T = read(TKEY) || {};
   let prim = false;
@@ -3252,6 +3322,7 @@ EK.onRemote = ({ progress, log, settings }) => {
     else if (k === 'mine') write(MINEKEY, r.v || {});  /* принятые «Моё верно» «Проверки» (10.12.2026) */
     else if (k === 'soberi') { SB = Object.assign(SB, r.v || {}); write(SBKEY, SB); }
     else if (k === 'glagoly') { GL = Object.assign(GL, r.v || {}); write(GLKEY, GL); }
+    else if (k.startsWith('projdeno.')) { const A = read(PKEY) || {}; A[k.slice(9)] = r.v; write(PKEY, A); }  /* фразы за день с других устройств */
     else if (k === 'izbr') write('ekmafisi.izbr', r.v || []);  /* → ekmafisi.<id>.izbr, избранные слова словаря (app/slovar.js) */
     else if (k === 'izbr-en') write('ekmafisi.izbr-en', r.v || []);  /* английский словарь — свой список (27.11.2026) */
     else if (k === 'primery' || k === 'primery-en') { write('ekmafisi.' + k, r.v || []); prim = true; }  /* ★ у примеров словаря (8.12.2026) */
@@ -3261,7 +3332,7 @@ EK.onRemote = ({ progress, log, settings }) => {
   if (prim) blokPere();
   Object.keys(touched).forEach(id => { touched[id].log.sort((a, b) => a.t.localeCompare(b.t)); writeProg(byId[id], touched[id]); });
   /* перерисовать то, что видно и не мешает занятию: полку и экран текста */
-  paintTheme(); paintSpeed(); paintWok();
+  paintTheme(); paintSpeed(); paintWok(); paintDen();
   if (shown('shelf')) renderShelf();
   else if (shown('home')) renderHome();
   else if (shown('frazy')) renderFrazy();
