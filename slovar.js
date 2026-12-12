@@ -711,6 +711,8 @@ const sozdat = LANG => {
 .slv-list h3 + button { border-top: 0; }
 .slv-list button:active { background: var(--accent-soft); }
 .slv-list .w { font: var(--t-l)/1.25 var(--f-el); }
+.slv-li-star { display: inline-block; width: .78em; height: .78em; margin-left: .35em; color: var(--accent); vertical-align: .02em; }
+.slv-li-star svg { display: block; width: 100%; height: 100%; fill: currentColor; }
 .slv-list .t { font-size: var(--t-s); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .slv-list .more { text-align: center; color: var(--accent); font-weight: 600; }
 .slv-art { overflow-wrap: break-word; background: var(--card); border: 1px solid var(--line); border-radius: var(--r-l); padding: 16px; display: grid; gap: 12px; }
@@ -1299,7 +1301,8 @@ const sozdat = LANG => {
     for (const i of c) { const l = row(i).l; if (l.normalize('NFC').toLowerCase() === lw) return l; }
     return row(c.reduce((a, b) => rk(b) < rk(a) ? b : a)).l;
   }
-  const rowHtml = r => `<button data-l="${esc(r.l)}"><span class="w" lang="${LANG}">${esc(r.s)}</span><span class="t">${esc(r.b)}</span></button>`;
+  /* iz — леммы избранного: у них в списке звезда (Ваше слово 12.12.2026 — и в найденном, и в истории; в «Избранных» — без неё) */
+  const rowHtml = (r, iz) => `<button data-l="${esc(r.l)}"><span class="w" lang="${LANG}">${esc(r.s)}${iz && iz.has(r.l) ? `<span class="slv-li-star" role="img" aria-label="в избранном">${STAR}</span>` : ''}</span><span class="t">${esc(r.b)}</span></button>`;
   const rowOf = i => { const r = row(i); return { l: r.l, s: r.s, b: brief(r.z) }; };
   /* вид — сразу при загрузке модуля: статья о происхождении и строка «Происхождение ›» нужны Экмафиси и без экрана «Словарь» */
   const css = () => { if (!document.getElementById('slv-css')) { const st = document.createElement('style'); st.id = 'slv-css'; st.textContent = CSS; document.head.appendChild(st); } };
@@ -1354,7 +1357,7 @@ const sozdat = LANG => {
       izq.setAttribute('aria-pressed', String(p)); izq.setAttribute('aria-label', t); izq.dataset.tip = t;
     }
     function drawList0() {
-      const val = q.value.trim();
+      const val = q.value.trim(), izs = new Set(izbr().map(x => x.l)), rh = r => rowHtml(r, izs);
       if (!val) {  /* «История» — вся история поиска (открытые статьи), из памяти телефона; видна и пока словарь открывается */
         let rec = readJ(RECENT2) || [];
         if (!rec.length && D) {  /* прежний список (только леммы) — один раз в новый */
@@ -1362,14 +1365,14 @@ const sozdat = LANG => {
           if (rec.length) try { localStorage.setItem(RECENT2, JSON.stringify(rec)); } catch (e) {}
         }
         const iz = izbr(), vk = vkl();
-        list.innerHTML = vk === 'i' ? `<h3>Избранные · ${num(iz.length)}</h3>` + iz.map(rowHtml).join('')
-          : rec.length ? `<h3>История · ${num(rec.length)}</h3>` + rec.map(rowHtml).join('')
-          : D ? '<h3>Самые частые</h3>' + chastye(50).map(i => rowHtml(rowOf(i))).join('') : '';
+        list.innerHTML = vk === 'i' ? `<h3>Избранные · ${num(iz.length)}</h3>` + iz.map(r => rowHtml(r)).join('')
+          : rec.length ? `<h3>История · ${num(rec.length)}</h3>` + rec.map(rh).join('')
+          : D ? '<h3>Самые частые</h3>' + chastye(50).map(i => rh(rowOf(i))).join('') : '';
         return;
       }
       if (!D) return;
       if (!res.length) { list.innerHTML = `<h3>Ничего не нашлось</h3>`; return; }
-      list.innerHTML = res.slice(0, shown).map(i => rowHtml(rowOf(i))).join('') + (res.length > shown ? `<button class="more" data-more="1">ещё ${num(Math.min(100, res.length - shown))} из ${num(res.length - shown)}</button>` : '');
+      list.innerHTML = res.slice(0, shown).map(i => rh(rowOf(i))).join('') + (res.length > shown ? `<button class="more" data-more="1">ещё ${num(Math.min(100, res.length - shown))} из ${num(res.length - shown)}</button>` : '');
     }
     /* искали и не нашли (8.12.2026, docs/slovar.md «Журнал ненайденного»): слово, на котором человек остановился (2,5 с без
        ввода) и которого в словаре нет, — в журнал на сервер (kind 'iskal', lemma — запрос как набран); по нему пишутся

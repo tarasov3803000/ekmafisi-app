@@ -1683,13 +1683,16 @@ const isName = (m, l) => { const pos = ((m.lexicon || {})[l] || {}).pos || ''; i
 const SBLKEY = 'ekmafisi.soberi.log';
 const sbChain = id => Object.values(SBSTART).flat().find(c => c.id === id) || (SBC.find(r => r.id === id) || {}).chain;
 /* новые слова шага (gloss, с переводом) в счётчик не идут — и когда слова взяты из цепочки (12.12.2026: телефон считал их по
-   отметкам с Мака — +23 за день против +2), и в уже записанных отметках (дозаполненных из цепочки) */
-function sbLem(x) {
+   отметкам с Мака — +23 за день против +2), и в уже записанных отметках (дозаполненных из цепочки).
+   Кроме шага, где «Новые слова» до сверки не открывали (Ваше слово 12.12.2026): тогда они в отметке с «+» (lemma «a|b|+c») —
+   и идут в счёт. Отметки до этой правки не знают, открывали ли, — их новые слова не считаются */
+function sbLemRaw(x) {  /* слова отметки с пометкой «+» у новых, отданных без подсмотра */
   const i = x.p.lastIndexOf(':'), c = sbChain(x.p.slice(0, i)), gl = (c && c.gloss) || {};
-  if (x.lem) return x.lem.filter(b => !gl[b]);
+  if (x.lem) return x.lem.filter(b => b[0] === '+' || !gl[b]);
   const it = c && c.items.find(y => String(y.n) === x.p.slice(i + 1));
   return it ? (it.blocks || []).filter(b => !gl[b]) : [];
 }
+const sbLem = x => sbLemRaw(x).map(b => b.replace(/^\+/, ''));
 /* t — «на это время» (по умолчанию — сейчас): для «+N за сегодня» — на полночь */
 function wordStats(lang = G.lang, t = Infinity) {
   const ok = new Set(), seen = new Set(), first = new Map(), ph = [];  /* first — лемма → когда впервые вошла; ph — входы фраз (для доли дошедших) */
@@ -2355,7 +2358,7 @@ function goRender() {
      перевода в списке нет — слова через « · », перевод — в статье (Ваше слово 12.12.2026);
      существительное — с артиклем (заголовок статьи словаря, когда он открыт). «Показать опору» убрана — опоры нет */
   const gl = go.chain.gloss || {}, nw = (it.blocks || []).filter(b => gl[b]);
-  if (nwAt.go !== go || nwAt.k !== go.k) { nwOpen = false; nwAt = { go, k: go.k }; phNew(); }  /* новая карточка — снова свёрнуты, открытость прошлой не переносится (Ваше слово 12.12.2026) */
+  if (nwAt.go !== go || nwAt.k !== go.k) { nwOpen = nwSeen = false; nwAt = { go, k: go.k }; phNew(); }  /* новая карточка — снова свёрнуты, открытость прошлой не переносится (Ваше слово 12.12.2026) */
   $('gNew').innerHTML = `<button class="nw-h" id="gNewH" aria-expanded="${nwOpen}">Новые слова</button><div class="nw-list${nwOpen ? '' : ' hidden'}">`
     + shuffle(nw).map(b => `<button class="nw" data-slv="${esc(b)}"><span class="el" lang="el">${esc(b)}</span></button>`).join('<span class="nw-sep"> · </span>') + '</div>';
   $('gNew').classList.toggle('hidden', !nw.length);
@@ -2523,10 +2526,10 @@ function sbBest(a, it, cid) {
   best.alt = !it.el.includes(best.v);
   return best;
 }
-let nwOpen = false, nwAt = {};  /* «Новые слова» свёрнуты на каждой новой карточке; внутри карточки (проверка, «ещё раз») — как оставил человек (Ваше слово 12.12.2026) */
+let nwOpen = false, nwSeen = false, nwAt = {};  /* nwSeen — «Новые слова» на этой карточке хоть раз открывали */  /* «Новые слова» свёрнуты на каждой новой карточке; внутри карточки (проверка, «ещё раз») — как оставил человек (Ваше слово 12.12.2026) */
 $('gNew').addEventListener('click', e => {
   if (!e.target.closest('#gNewH')) return;
-  nwOpen = !nwOpen; $('gNewH').setAttribute('aria-expanded', String(nwOpen)); $('gNew').querySelector('.nw-list').classList.toggle('hidden', !nwOpen);
+  nwOpen = !nwOpen; if (nwOpen) nwSeen = true; $('gNewH').setAttribute('aria-expanded', String(nwOpen)); $('gNew').querySelector('.nw-list').classList.toggle('hidden', !nwOpen);
 });
 $('gCheck').onclick = () => {
   const k = go.q[go.k], it = go.chain.items[k], a = $('gIn').value.trim();
@@ -2542,14 +2545,16 @@ function sbMark(k, c, a) {
   if (go.grades[k]) return;  /* повтор «не знаю» в конце цепочки оценку не меняет */
   go.grades[k] = c;
   const it = go.chain.items[k], pid = go.chain.id + ':' + it.n, at = now(), id = uuid();
-  const lem = (it.blocks || []).filter(b => !(go.chain.gloss || {})[b]);
+  const gl = go.chain.gloss || {}, lem = (it.blocks || []).filter(b => !gl[b]);
+  /* «Новые слова» до сверки не открывали — и они отданы без подсказки: в счётчик, с «+» (Ваше слово 12.12.2026) */
+  if (!nwSeen) (it.blocks || []).filter(b => gl[b]).forEach(b => lem.push('+' + b));
   /* без опоры (опора на этом шаге ни разу не показывалась) — soberi-bez: зелёный отдаёт леммы шага в счётчик освоенных */
   const mode = go.opora.has(k) ? 'soberi' : 'soberi-bez';
   EK.queueProgress({ lang: go.lang, text_id: 'soberi', phrase_id: pid, cut: 1, color: c, written: a || null, updated_at: at });
   /* слова шага — и в журнал на сервер (поле lemma, через «|», 12.12.2026): другое устройство берёт их оттуда, а не ищет цепочку —
      пройденную цепочку сервер больше не отдаёт, новый блок там ещё не загружен, и слова пропадали из счётчика */
   EK.queueLog({ id, at, kind: 'mark', lang: go.lang, text_id: 'soberi', phrase_id: pid, mode, color: c, lemma: lem.join('|') || null });
-  /* слова с переводом (gloss) видны всегда — в освоенные не идут */
+  /* новые слова (gloss), подсмотренные в «Новых словах», в освоенные не идут */
   const L = read(SBLKEY) || []; L.push({ id, l: go.lang, p: pid, c, m: mode, t: at.slice(0, 16), lem }); write(SBLKEY, L);
   paintWok();
 }
@@ -3406,7 +3411,7 @@ function sbLemLoad() {
   /* слова отметки — без новых слов шага (gloss): дозаполненное 12.12 до этой правки их несло (Мак 138, телефон 112) — вычищается;
      пустой список — тоже ответ (все слова шага новые), такая отметка больше не ищется */
   const fill = () => { let n = 0; L.forEach(x => { const c = sbChain(x.p.slice(0, x.p.lastIndexOf(':'))); if (!c) return;
-    const lm = sbLem(x); if (!x.lem || lm.length !== x.lem.length) { x.lem = lm; n++; } }); if (n) write(SBLKEY, L); };
+    const lm = sbLemRaw(x); if (!x.lem || lm.length !== x.lem.length) { x.lem = lm; n++; } }); if (n) write(SBLKEY, L); };
   if (Object.keys(SBSTART).length) fill();
   /* цепочки языка грузятся всегда, когда есть его отметки (без них не отсеять gloss); перечитать — когда шага нет */
   SB_YAZ.filter(l => L.some(x => (x.l || 'el') === l) && (!SBSTART[l] || (L.some(x => (x.l || 'el') === l && !x.lem) && Date.now() - (sbLemAt[l] || 0) > 600000))).forEach(l => {
