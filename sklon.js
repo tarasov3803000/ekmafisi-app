@@ -448,7 +448,7 @@ const Sklon = (() => {
       <li>${gk('Вин. п. — и после предлогов: για τον φίλο, με τη μαμά, σε αυτόν.')}</li>
       <li>${gk('Род. п. краткой формы — две роли: «кому?» перед глаголом (μου αρέσει, σου δίνω) и «чей?» после существительного (το σπίτι σου, ο φίλος της).')}</li>
       <li>${gk('Род. мн. — τους во всех родах (τους αρέσει — им нравится), хотя артикль — των.')}</li>
-      <li>${gk('Конечное -ν: τον, αυτόν, έναν — всегда; την, αυτήν — перед гласной и κ, π, τ, ξ, ψ, μπ, ντ, γκ, τσ, τζ (την ώρα, την πόλη), иначе без него: τη μέρα.')} <button class="pv-rule" data-rule="d-nu">Правило ›</button></li>
+      <li>${gk('Конечное -ν: τον, αυτόν, έναν — всегда; την, αυτήν — перед гласной и κ, π, τ, ξ, ψ, μπ, ντ, γκ, τσ, τζ (την ώρα, την πόλη), иначе без него: τη μέρα.')} <button class="pv-rule" data-sp="nu">Конечное -ν ›</button></li>
     </ul><p class="small muted">${gk('В разговоре есть краткие формы и в им. п. — τος, τη, το, τοι, τες, τα, — только после να и πού: Να τος! — Вот он! Πού ’ν’ τος; — Где он?')}</p></section>`;
     h += `<section class="sp-sec"><h3>Примеры</h3><div class="ar-ex">${AR_EX.map(([g, r]) => `<p><span class="el" lang="el">${esc(g)}</span>${spk() ? `<button class="gl-say" data-say="${esc(g)}" aria-label="Произнести">${spk()}</button>` : ''} <small>${esc(r)}</small></p>`).join('')}</div></section>`;
     h += `<section class="sp-sec"><h3>Скажите по-гречески</h3><p class="small muted">Сначала вслух, потом нажмите — откроется ответ.</p><div class="ar-tr">${AR_TR.map(([r, g]) => `<details><summary>${esc(r)}</summary><span class="el" lang="el">${esc(g)}</span>${spk() ? `<button class="gl-say" data-say="${esc(g)}" aria-label="Произнести">${spk()}</button>` : ''}</details>`).join('')}</div></section>`;

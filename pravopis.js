@@ -665,7 +665,7 @@ const Pravopis = (() => {
     const mine = (yours || []).map(w => [w.t, w.l, w.pos, w.ru, w.ok]);
     return `<article class="sp-rule"><div class="sp-g ${dot(r)}">${GRP[r.g]}</div><h2>${gk(r.t)}</h2><p class="sp-x">${gk(r.x)}</p>
       ${mine.length ? `<h3>Из Ваших слов</h3><div class="pv-exs">${mine.map(([t, l, pos, ru, ok]) => ex([[t, l, pos, ru]], ok === 'ok' ? 'ok' : ok === 'seen' ? 'seen' : '')).join('')}</div>` : ''}
-      <h3>Примеры</h3><div class="pv-exs">${ex(r.e)}</div></article>`;
+      <h3>Примеры</h3><div class="pv-exs">${ex(r.e)}</div>${id === 'd-nu' && typeof window !== 'undefined' && window.KonNu ? '<button class="pv-rule" data-sp="nu">Конечное -ν — подробно ›</button>' : ''}</article>`;
   }
 
   /* ---------- вид «Как пишется» (.pv-*): общий для Экмафиси и «Словаря» — вставляется при загрузке модуля ---------- */

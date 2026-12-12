@@ -2712,11 +2712,12 @@ function sklYours(id) {
   return (SK_IDX[id] || []).slice(0, 12);
 }
 function spravRender(path) {
-  SP_PATH = path || []; const [ch, id] = SP_PATH, C = Pravopis.CHAPTERS.concat(window.Sklon ? Sklon.CHAPTERS : [], window.Poryadok ? Poryadok.CHAPTERS : []), c = C.find(x => x[0] === ch);
+  SP_PATH = path || []; const [ch, id] = SP_PATH, C = Pravopis.CHAPTERS.concat(window.Sklon ? Sklon.CHAPTERS : [], window.Poryadok ? Poryadok.CHAPTERS : [], window.KonNu ? KonNu.CHAPTERS : []), c = C.find(x => x[0] === ch);
   let ttl = 'Справочник', h;
-  if (!ch || !c) h = `<p class="sp-lead">Греческий: правописание, приставки и суффиксы, артикль и местоимения, склонение, порядок слов. Раздел открывается по желанию.</p>`
+  if (!ch || !c) h = `<p class="sp-lead">Греческий: правописание, приставки и суффиксы, артикль и местоимения, склонение, порядок слов, конечное -ν. Раздел открывается по желанию.</p>`
     + C.map(([k, t, sub, d]) => `<button class="card tile sp-ch" data-ch="${k}"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span><span><b>${t}</b><small>${Pravopis.esc(sub)}</small></span></button>`).join('');
   else if (ch === 'por') { ttl = c[1]; h = Poryadok.chapterHtml(); }
+  else if (ch === 'nu') { ttl = c[1]; h = KonNu.chapterHtml(); }
   else if (ch === 'art' || ch === 'skl') { ttl = c[1]; h = id ? Sklon.typeHtml(id, sklYours(id)) : Sklon.chapterHtml(ch); }
   else { ttl = c[1]; h = id ? (ch === 'pri' || ch === 'suf' ? Pravopis.prefixHtml(id) : Pravopis.ruleHtml(id, spravYours(id))) : Pravopis.chapterHtml(ch); }
   $('spTtl').textContent = ttl; $('spBody').innerHTML = h; window.scrollTo(0, 0);
