@@ -1682,10 +1682,13 @@ const isName = (m, l) => { const pos = ((m.lexicon || {})[l] || {}).pos || ''; i
 /* «Собери»: отметки шагов — на этом устройстве (ekmafisi.soberi.log) и с сервера; леммы шага — из отметки или из цепочки */
 const SBLKEY = 'ekmafisi.soberi.log';
 const sbChain = id => Object.values(SBSTART).flat().find(c => c.id === id) || (SBC.find(r => r.id === id) || {}).chain;
+/* новые слова шага (gloss, с переводом) в счётчик не идут — и когда слова взяты из цепочки (12.12.2026: телефон считал их по
+   отметкам с Мака — +23 за день против +2), и в уже записанных отметках (дозаполненных из цепочки) */
 function sbLem(x) {
-  if (x.lem) return x.lem;
-  const i = x.p.lastIndexOf(':'), c = sbChain(x.p.slice(0, i)), it = c && c.items.find(y => String(y.n) === x.p.slice(i + 1));
-  return it ? it.blocks || [] : [];
+  const i = x.p.lastIndexOf(':'), c = sbChain(x.p.slice(0, i)), gl = (c && c.gloss) || {};
+  if (x.lem) return x.lem.filter(b => !gl[b]);
+  const it = c && c.items.find(y => String(y.n) === x.p.slice(i + 1));
+  return it ? (it.blocks || []).filter(b => !gl[b]) : [];
 }
 /* t — «на это время» (по умолчанию — сейчас): для «+N за сегодня» — на полночь */
 function wordStats(lang = G.lang, t = Infinity) {
