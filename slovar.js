@@ -582,7 +582,15 @@ const sozdat = LANG => {
   }
   /* θ в ключе — t, а на слух её пишут и «ф» («кафизо» → καθίζω; Ваше слово 12.12.2026): точного нет — каждая f (до трёх)
      пробуется и как t; совпавшее по f — первым */
+  /* γ перед ε ι η υ в ключе — «й», а на слух её пишут и «г» («фагито» → φαγητό; Ваше слово 13.12.2026): точного нет —
+     g перед e i пробуется и как i */
   function fonSearchTh(k, sPre) {
+    const r = fonSearchF(k, sPre);
+    if (r[0].length || !/g[ei]/.test(k)) return r;
+    const x = fonSearchF(fin(k.replace(/g(?=[ei])/g, 'i')), sPre);
+    return [[...new Set([...r[0], ...x[0]])], [...new Set([...r[1], ...x[1]])]];
+  }
+  function fonSearchF(k, sPre) {
     const r = fonSearch(k, sPre);
     if (r[0].length) return r;
     const pos = [...k].map((c, i) => c === 'f' ? i : -1).filter(i => i >= 0).slice(0, 3);
