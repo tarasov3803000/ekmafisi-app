@@ -20,7 +20,7 @@
    Нет сети, предел месяца или отказ — голос телефона el-GR.
    Происхождение слова: el/etim.json → el/etim-<отп>.txt.gz (tools/etim_telefon.py) — свой файл и кэш; в статье — строка
    «Происхождение ›», долгое нажатие на слово — его статья (#<лемма>/etym). Экмафиси берёт то же: etimLoad, etimHtml, etimRow.
-   Хост даёт: EK.remote(путь) → fetch-ответ из хранилища; переходы — onPick(lemma) и onBack(); показ — api.show(lemma | null).
+   Хост даёт: EK.remote(путь) → fetch-ответ из хранилища; переходы — onPick(lemma), onBack() и onSpisok() (печатают поверх статьи — адрес списка новым шагом); показ — api.show(lemma | null).
    Языки (27.11.2026): window.Slovar — греческий, как было; Slovar.yazyk('en') — тот же модуль для английского: свои файлы
    en/slovar2*.json, en/etim.json, свой кэш, «Недавние», вкладка и избранное. Различия — только в нормализации поиска
    (en: без регистра, ’ и ' одно, формы → лемма из указателя, I'm → I am) и в греческой грамматике (падежи, 4 формы, θα/να —
@@ -590,12 +590,15 @@ const sozdat = LANG => {
     const x = fonSearchF(fin(k.replace(/g(?=[ei])/g, 'i')), sPre);
     return [[...new Set([...r[0], ...x[0]])], [...new Set([...r[1], ...x[1]])]];
   }
+  /* δ в ключе — d, а на слух её пишут и «з» («лулузи» → λουλούδι; Ваше слово 15.12.2026): так же, как f — t, z пробуется как d
+     (вместе с f — до трёх мест) */
+  const ZAM = { f: 't', z: 'd' };
   function fonSearchF(k, sPre) {
     const r = fonSearch(k, sPre);
     if (r[0].length) return r;
-    const pos = [...k].map((c, i) => c === 'f' ? i : -1).filter(i => i >= 0).slice(0, 3);
+    const pos = [...k].map((c, i) => ZAM[c] ? i : -1).filter(i => i >= 0).slice(0, 3);
     for (let m = 1; m < 1 << pos.length; m++) {
-      const v = [...k]; pos.forEach((p, b) => { if (m >> b & 1) v[p] = 't'; });
+      const v = [...k]; pos.forEach((p, b) => { if (m >> b & 1) v[p] = ZAM[v[p]]; });
       const x = fonSearch(v.join(''), sPre); r[0].push(...x[0]); r[1].push(...x[1]);
     }
     return [[...new Set(r[0])], [...new Set(r[1])]];
@@ -1472,7 +1475,10 @@ const sozdat = LANG => {
       kSpisku();  /* печатает поверх статьи — к списку, один шаг назад */
       izPaint(); clearTimeout(t); t = setTimeout(run, 120);
     });
-    function kSpisku() { if ((cur || hist) && !dva()) { cur = null; curS = null; hist = false; showTok++; art.classList.add('hidden'); list.classList.remove('hidden'); st.classList.remove('hidden'); opts.onBack && opts.onBack(); } }
+    /* к списку — новым шагом истории (opts.onSpisok: хост пишет адрес списка, не показывая заново), не шагом назад: «назад»
+       из статьи, открытой из другой статьи, вело к прежней статье, и каждая следующая буква — ещё на одну раньше (Ваше слово
+       15.12.2026). Системное «назад» со списка — к статье, где начали печатать */
+    function kSpisku() { if ((cur || hist) && !dva()) { cur = null; curS = null; hist = false; showTok++; art.classList.add('hidden'); list.classList.remove('hidden'); st.classList.remove('hidden'); opts.onSpisok && opts.onSpisok(); } }
     izq.addEventListener('click', () => {
       if (lpDone) { lpDone = false; return; }  /* долгим нажатием смотрели подсказку */
       try { localStorage.setItem(VKL, JSON.stringify(vkl() === 'i' ? 'n' : 'i')); } catch (e) {}

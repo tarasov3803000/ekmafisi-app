@@ -582,7 +582,7 @@ function paintWok() {
   const b = $('wOk'), roll = b.querySelector('.roll'), up = on && roll && wokLang === G.lang && wokN !== null && n > wokN && !b.classList.contains('hidden');
   b.classList.toggle('hidden', !on || !n);  /* «0» в зелёном кольце — скрыт до первого слова (решение В) */
   /* «+N» — слова, вошедшие сегодня (до полуночи), по текущему языку */
-  const plus = d ? ` · +${d}` : '';
+  const plus = d ? `\u00a0+${d}` : '';  /* без точки — плюса достаточно (Ваше слово 15.12.2026) */
   if (up && !CALM.matches) {
     roll.innerHTML = `<span>${wokN}</span>`;  /* прошлый перекат не доиграл (вкладка в фоне) — начать с чистого */
     const old = roll.firstElementChild, nu = document.createElement('span'), D = { duration: 420, easing: 'cubic-bezier(.2,.8,.2,1)' };
@@ -903,6 +903,7 @@ function yazBox(root, opts) {
 const slvE = yazBox($('eSlv'), lang => ({
   backLbl: 'назад',
   onPick: (l, m) => { push(curHash(), { k: 'slv', l, m: m || null, lang }); openSheet(history.state.sheet); },
+  onSpisok: () => { push(curHash(), { k: 'slv', l: null, m: null, lang }); sheetNow = history.state.sheet; },
   onBack: () => history.back()
 }));
 function openSheet(sh) {
@@ -2039,6 +2040,7 @@ const slv = (lang = slvLang()) => SLV[lang] || (SLV[lang] = (() => {
   const api = Slovar.yazyk(lang).mount(box, {
     dve: true,  /* от 1000 px — две панели: список слева, статья справа (27.11.2026) */
     onPick: (l, m) => { push('slovar/' + encodeURIComponent(l) + (m ? '/' + m : '')); api.show(l, m); },
+    onSpisok: () => push('slovar'),
     onBack: () => goBack('slovar')
   });
   return api;
@@ -3285,6 +3287,7 @@ document.addEventListener('click', e => { if (!e.target.closest('#nsPop, .nsbar'
 const nsDictApi = yazBox($('nsDict'), lang => ({
   backLbl: 'к фразе',
   onPick: (l, m) => { push('nasluh', { k: 'nsd', l, m: m || null, lang }); nsDictApi(lang).show(l, m); },
+  onSpisok: () => push('nasluh', { k: 'nsd', l: null, m: null, lang }),
   onBack: () => history.back()
 }));
 function nsDictOpen(l, m) {
