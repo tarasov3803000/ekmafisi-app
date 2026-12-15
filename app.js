@@ -2562,12 +2562,43 @@ function sbOrders1(src, W0) {
   perm(parts.map((_, k) => k), []);
   return out;
 }
+/* μου за прилагательным (15.12.2026, Ваше «похоже это не ошибка»: «τις ιταλικές μου ζώνες» было «не знаю» при эталоне
+   «τις ιταλικές ζώνες μου»). В группе «артикль (или στο, στην…) + прилагательные + существительное» слабое притяжательное
+   стоит и за существительным, и за первым прилагательным — вариант строится в обе стороны. Артикль род. п. (τις ζώνες
+   του πατέρα) не трогаем: по разметке это артикль, не местоимение */
+const SB_POSS = new Set(['μου', 'σου', 'του', 'τησ', 'μασ', 'σασ', 'τουσ']);
+function sbClit(v, W) {
+  const M = new Map(); (W || []).forEach(w => { const p = sbPlain(w.t); if (!M.has(p)) M.set(p, w); });
+  const T = v.split(' '), P = T.map(t => sbPlain(t.replace(/[^\p{L}\p{N}]+$/u, ''))), K = P.map(p => M.has(p) ? sbKind(M.get(p)) : null);
+  const head = j => K[j] === 'art' || (K[j] === 'prep' && /\+/.test(M.get(P[j]).l || ''));
+  const cut = t => { const s = (t.match(/[^\p{L}\p{N}]+$/u) || [''])[0]; return [t.slice(0, t.length - s.length), s]; };
+  const out = [];
+  for (let i = 2; i < T.length; i++) {
+    if (!SB_POSS.has(P[i]) || K[i] === 'art' || K[i] === 'n' || K[i] === 'adj') continue;
+    const [c, s] = cut(T[i]);
+    if (K[i - 1] === 'n') {  // τις ιταλικές ζώνες μου → τις ιταλικές μου ζώνες
+      let j = i - 2; while (j >= 0 && K[j] === 'adj') j--;
+      if (j < i - 2 && j >= 0 && head(j)) {
+        const a = [...T.slice(0, j + 2), c, ...T.slice(j + 2, i)]; a[a.length - 1] += s;
+        out.push([...a, ...T.slice(i + 1)].join(' '));
+      }
+    } else if (K[i - 1] === 'adj' && head(i - 2)) {  // τις ιταλικές μου ζώνες → τις ιταλικές ζώνες μου
+      let m = i + 1; while (m < T.length && K[m] === 'adj') m++;
+      if (m < T.length && K[m] === 'n') {
+        const [nn, ns] = cut(T[m]);
+        out.push([...T.slice(0, i), ...T.slice(i + 1, m), nn, c + ns, ...T.slice(m + 1)].join(' '));
+      }
+    }
+  }
+  return out;
+}
 /* сверка с ближайшим: эталоны, их перестановки и признанные «Моё тоже верно?»; меньше оценка, потом меньше ошибок, при равенстве — эталон.
    Английский: 's после существительного — и is, и has (Dad's going to = Dad is going to; my dog's eaten = has eaten); сверка
    раскладывает 's как притяжательное, поэтому ответ пробуется и с is / has — совпало так, верно и написанное */
 function sbBest(a, it, cid) {
   const mine = ((SB.mine || {})[cid] || {})[it.n] || [];
-  const cand = [...new Set([...it.el, ...mine, ...sbOrders(it, go.lang)])];
+  const base = [...it.el, ...mine, ...sbOrders(it, go.lang)];
+  const cand = [...new Set([...base, ...(go.lang === 'el' ? base.flatMap(v => sbClit(v, it.words)) : [])])];
   const as = go.lang === 'en' && /\w['’]s\b/.test(a) ? [a, a.replace(/(\w)['’]s\b/g, '$1 is'), a.replace(/(\w)['’]s\b/g, '$1 has')] : [a];
   let best = null;
   as.forEach((x, k) => cand.forEach(v => { const d = diff(x, v, go.lang), sc = 'gyr'.indexOf(d.g) * 1000 + d.err + k * .1; if (!best || sc < best.sc) best = { d, v, sc, k }; }));
