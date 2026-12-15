@@ -180,6 +180,12 @@ const sozdat = LANG => {
     for (const i of exactAll('g', nrm(l))) if (row(i).l === l) return i;
     return undefined;
   }
+  /* омонимы (15.12.2026): разные слова одного написания — разные статьи; у второго лемма с цифрой (θείος² «божественный»
+     рядом с θείος «дядя»), первая лемма прежняя — избранное и история не теряются. Слово для таблиц, копирования — без цифры */
+  const HOM = /[¹²³⁴⁵]$/u, HOMC = '¹²³⁴⁵';
+  const baza = l => String(l || '').replace(HOM, '');
+  const hom = l => { const m = HOM.exec(l || ''); return m ? HOMC.indexOf(m[0]) + 1 : D && l && by(l + '²') !== undefined ? 1 : 0; };
+  const homSup = l => { const n = hom(l); return n ? `<sup class="slv-hom">${n}</sup>` : ''; };
   async function stat(i) {  /* статья целиком — разбирается при открытии; статьи ещё читаются — подождать */
     const d0 = D;
     if (d0.art.has(i)) return d0.art.get(i);
@@ -616,7 +622,7 @@ const sozdat = LANG => {
       if (/\s/.test(k) && !exactAll('g', k).length) { const w = k.split(/\s+/).map(chist).filter(x => x && !AUX.has(x)); if (w.length) k = w[w.length - 1]; }
       let ex = exactAll('g', k);
       if (D.pp && ex.some(i => i >= D.n)) {  /* есть статьи поправки — заново: сначала заголовок, потом по частоте */
-        const z = new Map(ex.map(i => [i, gr(row(i).l) !== k]));
+        const z = new Map(ex.map(i => [i, gr(baza(row(i).l)) !== k]));
         ex = ex.sort((a, b) => z.get(a) - z.get(b) || byRk(a, b));
       }
       return [...new Set([...ex, ...[...prefixAll('g', k, 600, new Set())].sort(byRk)])];
@@ -814,6 +820,7 @@ const sozdat = LANG => {
    было 457–581 px), и Chrome показывает её «увеличенной». То же у строки под словом (.slv-meta) */
 .slv-head { contain: inline-size; display: flex; align-items: center; gap: .3em; font: 600 var(--t-3xl)/1.15 var(--f-el); }
 .slv-head h1 { flex: 0 1 auto; min-width: 0; margin: 0; font: inherit; white-space: nowrap; overflow: hidden; }
+.slv-hom { font-size: .5em; line-height: 0; vertical-align: .9em; margin-left: .06em; }  /* омоним: θείος¹, θείος² */
 .slv-head h1.wrap { white-space: normal; overflow-wrap: break-word; }  /* сначала по пробелу после артикля */
 /* слово с таблицами — нажимается, но не подчёркивается (Ваше слово 10.12.2026; был тонкий пунктир); на экране таблиц — цветом
    (касание — назад к статье) */
@@ -1054,7 +1061,7 @@ const sozdat = LANG => {
      выделение на телефоне не включаем — с ним вылезает меню с поиском; на компьютере слова выделяются мышью (CSS ниже) */
   const KOP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>';
   const KOP_OK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5 10 17.5 19 7"/></svg>';
-  const kopBtn = (t, kl) => `<button class="${kl || 'slv-kop'}" data-kop="${esc(t)}" aria-label="Копировать ${esc(t)}" data-tip="Копировать">${KOP}</button>`;
+  const kopBtn = (t0, kl) => { const t = baza(t0); return `<button class="${kl || 'slv-kop'}" data-kop="${esc(t)}" aria-label="Копировать ${esc(t)}" data-tip="Копировать">${KOP}</button>`; };
   /* 🔊 у строки форм глагола (8.12.2026, Ваше слово «везде»): go · went · gone, ερχόμουν · ήρθα · θα έρθω — читаются через запятую
      тем же голосом, что слово (по запросу, кэш, иначе голос телефона). kl — вид кнопки: в статье — как у примера, в карточке — gl-say */
   /* z — заранее озвученный файл трёх форм (английский неправильный глагол, ElevenLabs: только основные формы, read — reed, red, red;
@@ -1139,7 +1146,7 @@ const sozdat = LANG => {
   /* таблица из кода (app/sklon.js) — слову без таблицы Викисловаря, в том же виде */
   const RODY_C = [['Ονομ.', 'n'], ['Γεν.', 'g'], ['Αιτ.', 'a'], ['Κλητ.', 'v']];
   function skBloki(l, pos) {
-    const F = window.Sklon && EL && Sklon.formy(l, pos); if (!F) return null;
+    const F = window.Sklon && EL && Sklon.formy(baza(l), pos); if (!F) return null;
     const ch = (w, a) => !w || w === '—' ? [] : w.split(', ').map(x => a ? a + ' ' + x : x);
     const N = { s: 'Ενικός', p: 'Πληθυντικός' };
     if (!F.a) {
@@ -1155,7 +1162,7 @@ const sozdat = LANG => {
     const pl = r ? ffM(r[1][1])[0] || '' : '';
     return pl && bezA(pl) !== bezA(s.s) ? pl : '';
   }
-  const skTip = (l, pos) => { const t = window.Sklon && EL && Sklon.tip(l, pos); return t ? `<button class="ety-row sk-tiprow" data-sktip="${esc(Sklon.tipId(t))}"><span class="k">Тип ›</span><span class="g">${esc(Sklon.tipName(t))}</span></button>` : ''; };
+  const skTip = (l, pos) => { const t = window.Sklon && EL && Sklon.tip(baza(l), pos); return t ? `<button class="ety-row sk-tiprow" data-sktip="${esc(Sklon.tipId(t))}"><span class="k">Тип ›</span><span class="g">${esc(Sklon.tipName(t))}</span></button>` : ''; };
   const sArt = (zag, col, row, c) => {
     const a = ROD_TB[col] !== undefined && ART_TB[zag] && ART_TB[zag][row] && ART_TB[zag][row][ROD_TB[col]];
     return a && c ? c.map(f => f && !f.startsWith('~') && f !== '—' && !/^(ο|η|το|οι|τα|του|της|τον|την|των|τους|τις) /.test(f) ? a + ' ' + f : f) : c;
@@ -1165,6 +1172,7 @@ const sozdat = LANG => {
   const zalBtn = (vs, v) => vs.length > 1 ? `<button class="slv-zal" data-v="${esc(v)}" data-o="${esc(vs.find(x => x !== v))}" aria-label="Залог: ${v === PAS ? 'страдательный' : 'действительный'} — сменить" data-tip="${v === PAS ? 'Страдательный' : 'Действительный'} залог"><span>${zalBukva(v)}</span></button>` : '';
   /* zal — показать только этот залог (переключатель Е/П), null — все. Каждый блок — <section class="slv-tb" data-v="время" data-z="залог"> */
   function tbHtml(bloki, zal, setka, lem) {  /* lem — лемма: у склонения выделяется сдвинувшееся ударение */  /* setka — широкий экран: времена одного залога одной таблицей «лица × времена» */
+    lem = lem && baza(lem);
     let h = '<div class="slv-tbs">', voice = null;
     const vremya = (b, z) => b[2].length === 1 && b[2][0] === z && b[3].length && !TB_NET.has(b[0]) && !TB_PROST[b[0]] && !b[3].every(r => TB_STROKA[r[0]]);
     const lk = b => b[3].map(r => r[0]).join('|'), vSetke = new Set();
@@ -1371,8 +1379,9 @@ const sozdat = LANG => {
   const slova = t => EL ? esc(t).replace(GRW, w => `<span class="slv-w">${w}</span>`) : esc(t).replace(ENW, w => w[0] === '&' ? w : `<span class="slv-w">${w}</span>`);
   /* слово → лемма его статьи: точное совпадение по заголовку и всем формам, как в search(). Несколько — заголовок буква
      в букву с ударением («Ο» → ο, «θα» → θα), иначе самая частая (номера идут по частоте): «μου» → εγώ, не редкое μού */
-  function slovoLemma(w) {
+  function slovoLemma(w, pref) {  /* pref — открытая статья: слово — её форма (θείο в «Έχω θείο…» у θείος) — она, не το θείο «сера» */
     let c = D && exactAll('g', nrm(w));
+    if (pref && c && c.length) { const pi = by(pref); if (pi !== undefined && c.includes(pi)) return pref; }
     if (D && !EL && !c.length) for (const x of raskryt(en(w)).split(' ')) { c = exactAll('g', x); if (c.length) break; }  /* don't → do, I'm → I */
     if (!c || !c.length) return null;
     const lw = w.normalize('NFC').toLowerCase();
@@ -1380,7 +1389,7 @@ const sozdat = LANG => {
     return row(c.reduce((a, b) => rk(b) < rk(a) ? b : a)).l;
   }
   /* iz — леммы избранного: у них в списке звезда (Ваше слово 12.12.2026 — и в найденном, и в истории; в «Избранных» — без неё) */
-  const rowHtml = (r, iz) => `<button data-l="${esc(r.l)}"><span class="w" lang="${LANG}">${esc(r.s)}${iz && iz.has(r.l) ? `<span class="slv-li-star" role="img" aria-label="в избранном">${STAR}</span>` : ''}</span><span class="t">${esc(r.b)}</span></button>`;
+  const rowHtml = (r, iz) => `<button data-l="${esc(r.l)}"><span class="w" lang="${LANG}">${esc(r.s)}${homSup(r.l)}${iz && iz.has(r.l) ? `<span class="slv-li-star" role="img" aria-label="в избранном">${STAR}</span>` : ''}</span><span class="t">${esc(r.b)}</span></button>`;
   const rowOf = i => { const r = row(i); return { l: r.l, s: r.s, b: brief(r.z) }; };
   /* вид — сразу при загрузке модуля: статья о происхождении и строка «Происхождение ›» нужны Экмафиси и без экрана «Словарь» */
   const css = () => { if (!document.getElementById('slv-css')) { const st = document.createElement('style'); st.id = 'slv-css'; st.textContent = CSS; document.head.appendChild(st); } };
@@ -1556,7 +1565,7 @@ const sozdat = LANG => {
     /* долгое нажатие на слово (≈ 450 мс) — сразу его статья о происхождении (решение 5.11.2026, как в Экмафиси): заголовок
        статьи, греческое слово примера или выражения, строка списка; обычное нажатие — как прежде. Палец сдвинулся — не в счёт */
     let wl = null, etIzStati = false;  /* происхождение открыто долгим касанием слова статьи — слово в шапке ведёт «назад», иначе — открывает статью */
-    const wLemma = el => el.matches('.slv-list button') ? el.dataset.l : el.matches('h1') ? cur : el.matches('.ety-w') ? el.dataset.ety || el.dataset.slv : slovoLemma(el.textContent);
+    const wLemma = el => el.matches('.slv-list button') ? el.dataset.l : el.matches('h1') ? cur : el.matches('.ety-w') ? el.dataset.ety || el.dataset.slv : slovoLemma(el.textContent, cur);
     root.addEventListener('pointerdown', e => {
       const el = e.target.closest('.slv-w, .slv-head h1, .slv-list button[data-l], .ety-w'); if (!el || e.button > 0) return;
       el.classList.add('hold');
@@ -1614,7 +1623,7 @@ const sozdat = LANG => {
       const lk = e.target.closest('.slv-link'); if (lk) { pick(lk.dataset.l); return; }
       const sw = e.target.closest('.slv-w');
       if (sw) {  /* слово примера → его статья; не нашлось или это та же статья — ничего */
-        const l = slovoLemma(sw.textContent);
+        const l = slovoLemma(sw.textContent, cur);
         if (l && l !== cur) { sw.classList.add('on'); setTimeout(() => pick(l), 90); }  /* подложка успевает мелькнуть */
         return;
       }
@@ -1712,7 +1721,7 @@ const sozdat = LANG => {
       const tb1 = !!(s.tb || skT), tab = m === 'tab' && tb1;
       /* слово в заголовке (решение 25.11.2026): касание — словоформы (таблицы) и обратно к статье, долгое — происхождение.
          Значка таблиц нет; что слово нажимается, видно по тонкому пунктиру под ним (на экране таблиц — цветом и сплошной чертой) */
-      const h1 = `<h1 lang="${LANG}"${tb1 ? ` class="slv-tb1${tab ? ' on' : ''}" role="button" aria-label="${esc(s.s)} — ${tab ? 'к статье' : tbName(s).toLowerCase()}"` : ''}>${esc(s.s)}</h1>`;
+      const h1 = `<h1 lang="${LANG}"${tb1 ? ` class="slv-tb1${tab ? ' on' : ''}" role="button" aria-label="${esc(s.s)} — ${tab ? 'к статье' : tbName(s).toLowerCase()}"` : ''}>${esc(s.s)}${homSup(l)}</h1>`;
       /* переключатель залога Е/П (27.11.2026) — у глагола с двумя залогами, когда таблицы в памяти; буква — нынешний залог:
          в статье — первый в таблицах, на экране таблиц — показанный; нажатие — таблицы другого залога */
       const tz = s.tb && glagol(s) && D.ptr.tablicyN ? tbSync(l) : null, vs = zalogi(tz);
@@ -1723,7 +1732,7 @@ const sozdat = LANG => {
       let h = `${tab ? '' : `<button class="slv-back slv-bl">← ${opts.backLbl || (q.value.trim() ? 'к списку' : 'к поиску')}</button>`}
         <div class="slv-head">${h1}${zalBtn(vs, v)}<button class="slv-say" aria-label="Произнести">${SPK}</button>${kopBtn(l)}</div>`;
       const zf = zalForma(tz, vs, v);
-      if (zf) h = h.replace(`>${esc(s.s)}</h1>`, `>${esc(zf)}</h1>`).replace('<button class="slv-say"', `<button class="slv-say" data-zf="${esc(zf)}"`).replace(`data-kop="${esc(l)}"`, `data-kop="${esc(zf)}"`);
+      if (zf) h = h.replace(`>${esc(s.s)}${homSup(l)}</h1>`, `>${esc(zf)}</h1>`).replace('<button class="slv-say"', `<button class="slv-say" data-zf="${esc(zf)}"`).replace(`data-kop="${esc(baza(l))}"`, `data-kop="${esc(zf)}"`);
       if (tab) {  /* таблицы — отдельным экраном той же статьи */
         mode = 'tab';
         const t = skT || (D.ptr.tablicyN ? tbSync(l) : null), tp = glagol(s) ? '' : skTip(l, pisPos(s));
@@ -1736,7 +1745,7 @@ const sozdat = LANG => {
       h += `
         <p class="slv-meta">${s.p ? `<span class="slv-pos" data-c="${posC(s.p)}">${esc(s.p)}</span>` : ''}${s.i ? `<span class="ipa">${esc(s.i)}</span>` : ''}${s.r ? `<span class="fr" title="место по частоте${s.v ? ' — вместе с ' + esc(s.v) : ''}">${FR}${num(s.r)}</span>` : ''}${starHtml(l)}</p>
         ${s.v ? `<p class="slv-var">та же лексема: <button class="slv-link" lang="${LANG}" data-l="${esc(s.v)}">${esc(s.v)}</button></p>` : ''}
-        ${(s.o || []).map(o => `<p class="slv-var">также форма${o.t ? ' ' + esc(o.t) : ''} от <button class="slv-link" lang="${LANG}" data-l="${esc(o.k)}">${esc(o.k)}</button></p>`).join('')}`;
+        ${(s.o || []).map(o => `<p class="slv-var">также форма${o.t ? ' ' + esc(o.t) : ''} от <button class="slv-link" lang="${LANG}" data-l="${esc(o.k)}">${esc(baza(o.k))}${homSup(o.k)}</button></p>`).join('')}`;
       const t0 = s.tb && glagol(s) && D.ptr.tablicyN ? tbSync(l) : null;  /* таблицы в памяти — формы сразу; нет — встанут, когда откроются */
       const nr = notaRazbor(s);
       h += `<div class="slv-nota">${notaHtml(s, t0, nr)}</div>`;
