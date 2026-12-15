@@ -947,10 +947,12 @@ const sozdat = LANG => {
 .slv-src { font-size: var(--t-xs); font-weight: 700; color: var(--muted); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; margin-left: 6px; white-space: nowrap; vertical-align: middle; position: relative; top: -.08em; }
 .slv-art h2 { margin: 6px 0 0; font-size: var(--t-xs); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 700; }
 /* «Παθητική φωνή γράφομαι 🔊» — заголовок блока страдательного залога; форма — греческим кеглем строки, без прописных */
-.slv-art h2.slv-psh { display: flex; align-items: center; gap: .6em; flex-wrap: wrap; }
+/* одна строка по общей базовой линии; подпись — плашкой акцента, над блоком — черта: видно, что ниже другой залог (Ваше слово 15.12.2026) */
+.slv-art h2.slv-psh { display: flex; align-items: baseline; gap: .55em; flex-wrap: wrap; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+.slv-psh > span:first-child { background: var(--accent-soft); color: var(--accent); border-radius: 4px; padding: .2em .55em; white-space: nowrap; }
 .slv-psh .f { font: 600 var(--t-l)/1.2 var(--f-el); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .slv-psh .slv-link.f { color: var(--accent); text-decoration: none; }
-.slv-psh .slv-exsay { margin: 0; top: 0; }
+.slv-psh .slv-exsay { margin: 0; top: 0; align-self: center; }
 /* пояснение под ссылкой, когда «страдательный» — другой глагол (καθίζω → κάθομαι; 12.12.2026) */
 .slv-psp { margin: 2px 0 0; font-size: var(--t-s); line-height: 1.45; color: var(--muted); }
 .slv-psp [lang] { font-family: var(--f-el); color: var(--ink); }
