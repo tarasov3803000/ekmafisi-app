@@ -1599,8 +1599,17 @@ function diff(user, orig, lang) {
     });
     if (last >= 0) pu[last].suf = src.slice(pos).trim(); }
   const worst = Math.max(0, ...gw, ...okU.map(v => v ? 0 : 2));
+  /* um — своя строка с пропущенными словами на их местах (20.12.2026, «Собери» с одним эталоном: пропуск виден в синей строке,
+     когда белая — эталон в другом порядке) */
+  const ins = A.map(() => []), ins0 = []; let lastA = -1;
+  B.forEach((x, k) => {
+    const q = mb[own(pb, k)[0]];
+    if (q !== null && q !== undefined) lastA = Math.max(lastA, pa[q].k);
+    else if (gw[k] === 2 && O[k].includes('class="miss"')) (lastA < 0 ? ins0 : ins[lastA]).push(O[k]);
+  });
+  const um = [...ins0, ...U.flatMap((h, k) => [h, ...ins[k]])].join(' ');
   /* uw — своё слово: 0 верно, 1–2 с ошибкой, 2 и не сведено — лишнее (extra); miss — сколько верных слов не написано */
-  return { u: U.join(' '), o: O.map((h, k) => esc(pu[k].pre) + h + esc(pu[k].suf)).join(' '), os: O, uo: UO, pu, ob: B.map(x => x.w), g: ['g', 'y', 'r'][worst], words: A.map((x, k) => ({ w: x.w, e: uw[k], extra: !okU[k] })), miss: gw.filter((v, k) => v === 2 && !O[k].startsWith('<span class="cx') && O[k].includes('class="miss"')).length, err: worst ? (U.join('').match(/class="(cx|bad)"/g) || []).length + (O.join('').match(/class="miss"/g) || []).length : 0 };
+  return { u: U.join(' '), um, o: O.map((h, k) => esc(pu[k].pre) + h + esc(pu[k].suf)).join(' '), os: O, uo: UO, pu, ob: B.map(x => x.w), g: ['g', 'y', 'r'][worst], words: A.map((x, k) => ({ w: x.w, e: uw[k], extra: !okU[k] })), miss: gw.filter((v, k) => v === 2 && !O[k].startsWith('<span class="cx') && O[k].includes('class="miss"')).length, err: worst ? (U.join('').match(/class="(cx|bad)"/g) || []).length + (O.join('').match(/class="miss"/g) || []).length : 0 };
 }
 /* числа: «2» в эталоне — и «two» / «δύο» в ответе, и наоборот (29.11.2026, Ваше слово: «пишу цифры словами — пишет ошибку»).
    Сверка идёт и с вариантами эталона, где число записано иначе; берётся лучший. У греческого 1, 3, 4, 13, 14 — по родам */
@@ -2395,6 +2404,7 @@ async function sbGo(step, again = null) {
   goRender();
 }
 const GOKEY = 'ekmafisi.soberi.mesto';
+const sbEt = (it, r) => r && r.judged ? r.v : it.el[0];  /* эталон на экране и для ▶: el[0]; после «Моё верно» — ответ ИИ */
 function goRender() {
   const it = go.chain.items[go.q[go.k]];
   write(GOKEY, { id: go.chain.id, lang: go.lang, step: go.step, q: go.q, k: go.k, grades: go.grades, ag: [...go.again] });
@@ -2426,8 +2436,13 @@ function goRender() {
     taFitTo($('gIn'), it.el.reduce((a, b) => b.length > a.length ? b : a, '')); taFocus('gIn');
   } else {
     const g = go.grades[go.q[go.k]] || r.g;
-    $('gSlot').innerHTML = `<div class="cmp">${r.a ? `<span class="el you">${r.d.u}</span>` : ''}<span class="el">${r.a ? r.d.o : `<span class="miss">${esc(r.v)}</span>`}</span><span class="grade ${g}">${GRADE_LBL[g]}</span></div>`
-      + (r.alt && r.g === 'g' && !r.judged ? `<p class="muted">Эталон: ${esc(it.el[0])}${go.lang === 'el' && window.Poryadok ? ' <button class="pv-rule" data-sp="por">Порядок слов ›</button>' : ''}</p>` : '');
+    /* один эталон (20.12.2026, Ваше: «эталон должен быть эталоном», «один раз написал, он тебе даёт правильно, ты на него
+       ориентируешься»): белая строка — всегда el[0]. Сверка по-прежнему с ближайшим (порядок слов не ошибка), её пометки — в Вашей
+       синей строке; разметка пропущенного в белой — только когда ближайший и есть el[0]. Прежде белой шёл ближайший вариант
+       и менялся вслед за ответом, а серая «Эталон: …» — при верном другом порядке. После «Моё верно» — как было: ответ ИИ */
+    const et = sbEt(it, r);
+    $('gSlot').innerHTML = `<div class="cmp">${r.a ? `<span class="el you">${r.v === et || !r.d.um ? r.d.u : r.d.um}</span>` : ''}<span class="el">${!r.a ? `<span class="miss">${esc(et)}</span>` : r.v === et ? r.d.o : esc(et)}</span><span class="grade ${g}">${GRADE_LBL[g]}</span></div>`
+      + (r.g === 'g' && !r.judged && r.alt && go.lang === 'el' && window.Poryadok ? '<p class="muted"><button class="pv-rule" data-sp="por">Порядок слов ›</button></p>' : '');  /* без надписи «тоже верно» (Ваше слово 12.12) */
   }
   $('gCheck').classList.toggle('hidden', !!r);
   $('gPlayRow').classList.toggle('hidden', !final);
@@ -2453,6 +2468,11 @@ function goRender() {
    Вопрос (12.12.2026, Ваше «я в принципе про подход»: «Γιατί πάντα πληρώνω τον λογαριασμό εγώ;» было «не знаю») переставляется
    так же; вопросительное слово (с предлогом перед ним: «Με τι»; τι/ποιος/πόσος — с существительным за ним: «Τι ώρα») стоит первым. */
 const sbPlain = s => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ς/g, 'σ');
+const SB_WEAK = new Set(['μου', 'σου', 'του', 'τησ', 'μασ', 'σασ', 'τουσ', 'με', 'σε', 'τον', 'την', 'τη', 'το', 'τα', 'τισ', 'τεσ', 'των']);
+/* слабое в винительном (το, τον, την, τα, τις, με, σε) — дополнение глагола, не притяжательное: «Το φάρμακο το ψάχνω» (20.12.2026: было
+   «Ψάχνω μια ώρα το φάρμακο το»); μας, σας, τους без падежа в разметке — притяжательное, как прежде */
+const sbVin = w => /вин/.test(w.g || '') || (!/род/.test(w.g || '') && ['το', 'τον', 'την', 'τη', 'τα', 'τισ', 'τεσ', 'με', 'σε'].includes(sbPlain(w.t)));
+const SB_ADVPR = new Set(['μετα', 'πριν', 'μεσα', 'εξω', 'κοντα', 'μακρια', 'πανω', 'κατω', 'διπλα', 'μπροστα', 'πισω', 'απεναντι', 'γυρω', 'εκτοσ', 'μαζι', 'αντι', 'χωρια', 'ισα']);
 const SB_PT = new Set(['δεν', 'δε', 'μην', 'μη', 'θα', 'να']), SB_STOP = new Set(['και', 'αλλα', 'που', 'οτι', 'οταν', 'γιατι', 'αν', 'πωσ', 'ποτε', 'τι', 'ποιοσ', 'ομωσ', 'η']);
 function sbKind(w) {
   const g = w.g || '', l = sbPlain(w.l || '');
@@ -2460,8 +2480,10 @@ function sbKind(w) {
   if (/^артикль/.test(g)) return 'art';
   if (/^частиц|^част\./.test(g) || SB_PT.has(l)) return 'pt';
   if (/союз|вопр|относ/.test(g) || (SB_STOP.has(l) && !/^артикль/.test(g))) return 'stop';
-  if (/слаб/.test(g)) return 'cl';
-  if (/^сущ/.test(g)) return 'n';
+  /* слабое местоимение и без пометы «слаб.» (20.12.2026, Ваш скрин: «με τους φίλους μας» размечено «мест., род. ед.» — μας
+     уходило в конец, «…τον διάσημο ναό μας» принималось за верное): у местоимения форма μου/μας/τον… — всегда слабая */
+  if (/слаб/.test(g) || (/^мест/.test(g) && SB_WEAK.has(sbPlain(w.t)))) return 'cl';
+  if (/^сущ|^имя/.test(g)) return 'n';  /* имя — как существительное: «από τη Βιέννη» — одна группа (20.12.2026: было «γύρισαν Βιέννη από τη») */
   if (/^прил|указ|^числ|притяж/.test(g) || l === 'καθε') return 'adj';  /* κάθε μέρα — одна группа (12.12.2026: «ψάχνετε κάθε σε όλο το σπίτι μέρα») */
   if (/^нареч/.test(g)) return 'adv';
   if (/^гл|наст|аор|буд|παρατ|повел|сосл/.test(g)) return 'v';
@@ -2476,6 +2498,9 @@ const SB_PRON = { 'εγω': 'им', 'εσυ': 'им', 'εμεισ': 'им', 'ε�
    слово в слово; лишний артикль перед словом вставляется (падеж и число — от следующего слова), недостающий — пропускается;
    другое слово на том же месте (κυνηγά — κυνηγάει, το σκυλί — ο σκύλος) берёт разметку слова эталона; иначе вариант не переставляется */
 const SB_ART = new Set(['ο', 'η', 'το', 'οι', 'τα', 'τον', 'την', 'τη', 'του', 'τησ', 'των', 'τουσ', 'τισ']);
+const SB_ARTN = new Set([...SB_ART, 'ενασ', 'ενα', 'εναν', 'ενοσ', 'μια', 'μιασ', 'καθε']);  // κάθε Κυριακή — на месте «τις Κυριακές»
+const SB_PREP = new Set(['σε', 'με', 'για', 'απο', 'προσ', 'χωρισ', 'μεχρι', 'ωσ', 'κατα', 'παρα', 'αντι', 'δια', 'υπερ']);
+const sbRod = t => SB_ARTN.has(t) ? 'art' : (SB_PREP.has(t) || /^στ(ο|ον|η|ην|α|ουσ|ισ|ου|ησ|ων)$/.test(t)) ? 'prep' : 'w';  // род слова для подмены в sbWordsFor
 function sbWordsFor(src, W) {
   if (W.some(w => tok(w.t).length !== 1)) return null;
   const T = tok(src), out = []; let j = 0;
@@ -2484,7 +2509,7 @@ function sbWordsFor(src, W) {
     if (j < W.length && t === sbPlain(W[j].t)) { out.push({ ...W[j], t: T[i] }); j++; continue; }
     if (more < 0 && sbKind(W[j]) === 'art') { j++; i--; continue; }  /* нет артикля эталона */
     if (more > 0 && j < W.length && SB_ART.has(t) && !/\+/.test(W[j].l || '') && ['n', 'adj'].includes(sbKind(W[j]))) {  /* τους перед глаголом — местоимение, не артикль */ out.push({ t: T[i], l: 'ο', g: 'артикль, ' + String(W[j].g || '').split(',').slice(1).join(',').trim() }); continue; }
-    if (!more && j < W.length && !W.some(w => sbPlain(w.t) === t) && !T.some(x => sbPlain(x) === sbPlain(W[j].t))) { out.push({ ...W[j], t: T[i] }); j++; continue; }  /* другое слово на том же месте: κυνηγά — κυνηγάει */
+    if (!more && j < W.length && sbRod(t) === sbRod(sbPlain(W[j].t)) && !W.some(w => sbPlain(w.t) === t) && !T.some(x => sbPlain(x) === sbPlain(W[j].t))) { out.push({ ...W[j], t: T[i] }); j++; continue; }  /* другое слово на том же месте: κυνηγά — κυνηγάει, ο — ένας, για — με; артикль — только на месте артикля, предлог — предлога (20.12.2026: του на месте στο становилось предлогом — «στην πέμπτη του έκδοση βιβλίου») */
     return null;
   }
   return j === W.length ? out : null;
@@ -2510,6 +2535,9 @@ function sbOrders1(src, W0) {
   const H = W0.slice(0, h).map(w => w.t), W = W0.slice(h);
   if (W.length < 2) return out;
   const K = W.map(sbKind);
+  /* указательное перед артиклем — часть группы: «αυτά τα μούτρα», «αυτού του είδους» (20.12.2026: было «τα μούτρα με», «δεν θέλω αυτού του
+     είδους» врозь) */
+  K.forEach((k, j) => { if (k === 'x' && /^(αυτ|εκειν|τουτ)/.test(sbPlain(W[j].t)) && K[j + 1] === 'art') K[j] = 'adj'; });
   if (K.includes('stop') || K.filter(k => k === 'v').length !== 1) return out;
   const grp = new Array(W.length).fill(-1); let ng = 0;
   // именные группы: предлог, артикль, прилагательное, существительное подряд; новое начало — артикль или предлог после существительного
@@ -2517,13 +2545,14 @@ function sbOrders1(src, W0) {
     const nom = k => k === 'prep' || k === 'art' || k === 'adj' || k === 'n';
     if (!nom(K[i])) continue;
     const g = ng++; let seenN = false;
-    for (; i < W.length && nom(K[i]); i++) {
+    for (; i < W.length && (nom(K[i]) || (K[i] === 'adv' && !seenN && K[i + 1] === 'adj')); i++) {  // τον πολύ σοβαρό διευθυντή
       // после существительного новая группа — с артикля или предлога; родительный (τα κλαδιά του δέντρου) остаётся при нём
       if (seenN && (K[i] === 'art' || K[i] === 'prep') && !(K[i] === 'art' && /род\.\s*(ед|мн)/.test(W[i].g || ''))) break;
       grp[i] = g; if (K[i] === 'n') seenN = true;
     }
-    if (i < W.length && seenN && K[i] === 'cl') grp[i++] = g;  // ο σκύλος μου
+    if (i < W.length && seenN && K[i] === 'cl' && !sbVin(W[i])) grp[i++] = g;  // ο σκύλος μου; «Το φάρμακο το ψάχνω» — το при глаголе
     if (i < W.length && !seenN && K[i] === 'adv' && K[i - 1] === 'prep') grp[i++] = g;  // από πάνω
+    else if (i < W.length && !seenN && K[i] === 'x' && K[i - 1] === 'prep' && /^мест/.test(W[i].g || '')) grp[i++] = g;  // σε σένα, από εμένα
     i--;
   }
   // глагол с частицами и слабыми местоимениями до и после
@@ -2532,15 +2561,17 @@ function sbOrders1(src, W0) {
   for (let j = v + 1; j < W.length && grp[j] < 0 && K[j] === 'cl'; j++) grp[j] = gv;
   if (K.some((k, j) => (k === 'pt' || k === 'cl') && grp[j] < 0)) return out;  // частица не у глагола — не трогаем
   // наречие перед прилагательным, наречием или предлогом — с ним; остальное — по слову
-  for (let j = W.length - 1; j >= 0; j--) if (grp[j] < 0) grp[j] = K[j] === 'adv' && j + 1 < W.length && ['adj', 'adv', 'prep'].includes(K[j + 1]) ? grp[j + 1] : ng++;
+  for (let j = W.length - 1; j >= 0; j--) if (grp[j] < 0) grp[j] = K[j] === 'adv' && j + 1 < W.length && (['adj', 'adv', 'prep'].includes(K[j + 1])
+    || (sbPlain(W[j].t) === 'μονο' && ['art', 'n'].includes(K[j + 1]))) ? grp[j + 1] : ng++;  // μόνο τις συνταγές — при своём слове (20.12.2026)
   const parts = []; grp.forEach((g, j) => { if (j && grp[j - 1] === g) parts[parts.length - 1].push(j); else parts.push([j]); });
   if (parts.length < 2 || parts.length > 6 || new Set(grp).size !== parts.length) return out;
   // именные части без предлога: ключ — артикль; две без артикля или с одинаковым артиклем меняться местами не могут
   const nomKey = p => {
     const pr = p.length === 1 && (SB_PRON[sbPlain(W[p[0]].t)] || ((W[p[0]].g || '').match(/личн\.,\s*(им|вин)/) || [])[1]);
     if (pr) return 'pr-' + pr;  // εγώ … τον λογαριασμό — падеж местоимения виден по форме
-    const k0 = K[p[0]]; if (k0 === 'prep' || !p.some(j => K[j] === 'n' || K[j] === 'adj' || K[j] === 'x')) return undefined; return k0 === 'art' ? sbPlain(W[p[0]].t) : null; };
-  const keys = parts.map(nomKey), proper = j => /собств/.test(W[j].g || '');
+    const j0 = p.find(j => K[j] !== 'adv') ?? p[0], k0 = K[j0];  // «μόνο η Άννα» — ключ по артиклю за наречием
+    if (k0 === 'prep' || !p.some(j => K[j] === 'n' || K[j] === 'adj' || K[j] === 'x')) return undefined; return k0 === 'art' ? sbPlain(W[j0].t) : null; };
+  const keys = parts.map(nomKey), proper = j => /собств|^имя/.test(W[j].g || '');
   const end = (src.match(/[.!…;;]+\s*$/) || [''])[0].trim();
   const perm = (rest, acc) => {
     if (!rest.length) {
@@ -2549,6 +2580,12 @@ function sbOrders1(src, W0) {
         if (acc[a] > acc[b] && ka !== undefined && kb !== undefined && (ka === null || kb === null || ka === kb)) return;
       }
       if (acc.every((p, k) => p === k)) return;
+      /* наречие места и времени вплотную перед предлогом — уже другой предлог: «μετά» + «από τη θάλασσα» = «после моря» (20.12.2026);
+         можно, только если так стояло в эталоне */
+      for (let k = 0; k + 1 < acc.length; k++) {
+        const pa = parts[acc[k]], pb = parts[acc[k + 1]], la = pa[pa.length - 1];
+        if (K[la] === 'adv' && SB_ADVPR.has(sbPlain(W[la].t)) && K[pb[0]] === 'prep' && pb[0] !== la + 1) return;
+      }
       const ws = acc.flatMap(p => parts[p]).map((j, k) => {
         let t = W[j].t;
         if (j === 0 && !h && !proper(j)) t = t.charAt(0).toLowerCase() + t.slice(1);
@@ -2734,7 +2771,7 @@ $('gPlay').onclick = async () => {
   if (!go.res) return;
   if (sbGruzit) return;  /* звук ещё грузится — повторное нажатие не шлёт второй запрос */
   if (sbAudio || (window.speechSynthesis && speechSynthesis.speaking)) return sbHush();
-  const text = go.res.v;
+  const text = sbEt(go.chain.items[go.q[go.k]], go.res);
   document.dispatchEvent(new CustomEvent('ek-zvuk', { detail: 'sb' }));
   const btn = $('gPlay'); btn.classList.add('on');
   const tok = ++sbTok; sbGruzit = true;
@@ -2742,7 +2779,7 @@ $('gPlay').onclick = async () => {
   try { b = await Slovar.yazyk(go.lang).zvuk(text); } catch (e) { console.warn('soberi: звук', e); }
   if (tok !== sbTok) return;  /* пока грузилось, погасили или начали другой звук */
   sbGruzit = false;
-  if (!go || !go.res || go.res.v !== text) return btn.classList.remove('on');
+  if (!go || !go.res || sbEt(go.chain.items[go.q[go.k]], go.res) !== text) return btn.classList.remove('on');
   if (!b) { btn.classList.remove('on'); sbPhone(text, go.lang); return; }
   const a = sbAudio = new Audio(URL.createObjectURL(b));
   a.preservesPitch = a.webkitPreservesPitch = true;
