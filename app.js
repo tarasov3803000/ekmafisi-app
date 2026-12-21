@@ -556,7 +556,8 @@ function renderShelf() {
   $('slvOpen').classList.toggle('hidden', !SLV_YAZ.includes(G.lang));
   $('sbCard').classList.toggle('hidden', !sbOn);
   glPaintTile();  /* «Неправильные глаголы» — у английского (9.12.2026) */
-  $('spCard').classList.toggle('hidden', (G.lang || 'el') !== 'el');  /* «Справочник» — у греческого (10.12.2026) */
+  $('spCard').classList.toggle('hidden', !['el', 'en'].includes(G.lang || 'el'));  /* «Справочник» — у греческого (10.12.2026) и английского (21.12.2026) */
+  $('spCard').querySelector('small').textContent = G.lang === 'en' ? 'грамматика: времена, глагол, предложение, имя' : 'грамматика: письмо, имя, глагол, предложение';
   /* гость: открыто своё (пересказы, своя озвучка); прочие тексты — по ролику или фильму — только своим, после входа */
   const gn = EK.guest && G.lang;
   $('guestNote').classList.toggle('hidden', !gn);
@@ -1072,9 +1073,9 @@ document.addEventListener('click', e => {
   const z = e.target.closest('[data-say]');
   if (z) {
     e.stopPropagation();
-    const yz = (M && M.lang) || 'el';
+    const yz = z.closest('#sprav') ? (z.dataset.lang || 'el') : (M && M.lang) || 'el';  /* в Справочнике — язык главы (21.12.2026) */
     if (SLV_YAZ.includes(yz)) Slovar.yazyk(yz).skazat(z.dataset.say, z);  /* свой голос по запросу (кэш), нет — голос телефона */
-    else { const vc = voiceOf(M.lang); if (vc) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(z.dataset.say); u.voice = vc; u.lang = vc.lang; speechSynthesis.speak(u); } }
+    else { const vc = voiceOf(yz); if (vc) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(z.dataset.say); u.voice = vc; u.lang = vc.lang; speechSynthesis.speak(u); } }
     return;
   }
   const s = e.target.closest('[data-senses]');
@@ -1392,7 +1393,7 @@ function btRender(keep) {  /* keep — что оставить в полях п�
       taFit(t);
     } else {
       const r = bt.res[i];
-      slot.innerHTML = `<div class="cmp">${r.a ? `<span class="el you">${r.d.u}</span>` : ''}<span class="el">${r.a ? origTap(r.d, p) : `<span class="miss">${wordsHtml(p)}</span>`}</span><span class="grade ${r.g}">${GRADE_LBL[r.g]}</span></div>`;
+      slot.innerHTML = `<div class="cmp">${r.a ? `<span class="el you">${r.d.u}</span>` : ''}<span class="el">${r.a ? origTap(r.d, p) : `<span class="miss">${wordsHtml(p)}</span>`}</span><span class="grade ${r.g}">${GRADE_LBL[r.g]}</span></div>${r.a && r.g !== 'g' ? vbLink(r.a, TX(p), M.lang) : ''}`;
     }
     /* оригинал: слово — карточка (долгое нажатие — статья), мимо слов — звук фразы */
     const el = slot.querySelector('.el:not(.you)');
@@ -1536,6 +1537,21 @@ function wordGrade(u, o) {
   const A = gl(u).map(gb), B = gl(o).map(gb), d = lev(A, B)[A.length][B.length];
   if (!d) return 0;
   return d === 1 && B.length > 3 && !FUNC.has(B.join('')) ? 1 : 2;
+}
+/* ссылка на главу у ошибки в форме глагола (21.12.2026, как «Порядок слов ›»): слово эталона — форма глагола (по словарю), написано
+   похожее, но другое; глава — по форме: -ομαι → «Глаголы на -ομαι», после να → «Сослагательное», έχω + -ει → «Перфект», иначе «Спряжение» */
+const VB_CH = { spr: 'Спряжение', sub: 'Сослагательное', pas: 'Глаголы на -ομαι', perf: 'Перфект' };
+function vbLink(user, ref, lang) {
+  if (lang !== 'el' || !user || !ref || !window.Slovar || !Slovar.formaGlagola) return '';
+  const U = tok(user), O = tok(ref), seen = new Set();
+  O.forEach((o, k) => {
+    if (U.some(u => sim(u, o) === 2)) return;
+    const u = U.find(u => { const v = sim(u, o); return v > 0 && v < 2; }); if (!u) return;
+    const l = Slovar.formaGlagola(o); if (!l) return;
+    const pw = O[k - 1] ? O[k - 1].normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase() : '';
+    seen.add(/(ομαι|άμαι|ούμαι|ιέμαι|ώμαι)$/.test(l) ? 'pas' : pw === 'να' ? 'sub' : /^εχ(ω|εισ|ει|ουμε|ετε|ουν)$/.test(pw.replace(/ς/g, 'σ')) && /ει$/.test(o.normalize('NFD').replace(/[̀-ͯ]/g, '')) ? 'perf' : 'spr');
+  });
+  return seen.size ? `<p class="muted">${[...seen].map(c => `<button class="pv-rule" data-sp="${c}">${VB_CH[c]} ›</button>`).join(' ')}</p>` : '';
 }
 /* сверка письма → { u, o — разметка своего и верного; g — оценка фразы: g «знаю», y «с трудом», r «не знаю» }
    «не знаю» — пропущенное слово, своё вместо верного, лишнее, две и больше ошибки в слове, ошибка в служебном слове */
@@ -1973,7 +1989,7 @@ function checkRender() {
     $('cSlot').innerHTML = taHtml('cIn', M.lang || 'el', p.ru);
     if (ck.keep) $('cIn').value = ck.keep;
     taFitTo($('cIn'), TX(p)); taFocus('cIn');
-  } else $('cSlot').innerHTML = `<div class="cmp">${res.a ? `<span class="el you">${res.d.u}</span>` : ''}<span class="el">${res.a ? (res.fixed ? res.d.o : origTap(res.d, p)) : `<span class="miss">${wordsHtml(p)}</span>`}</span><span class="grade ${res.g}">${GRADE_LBL[res.g]}</span></div>`;
+  } else $('cSlot').innerHTML = `<div class="cmp">${res.a ? `<span class="el you">${res.d.u}</span>` : ''}<span class="el">${res.a ? (res.fixed ? res.d.o : origTap(res.d, p)) : `<span class="miss">${wordsHtml(p)}</span>`}</span><span class="grade ${res.g}">${GRADE_LBL[res.g]}</span></div>${res.a && res.g !== 'g' ? vbLink(res.a, TX(p), M.lang) : ''}`;
   wPopHide(); $('cGloss').classList.add('hidden');
   $('cJudge').classList.toggle('hidden', !(res && res.note)); $('cJudge').textContent = (res && res.note) || '';
   $('cCheck').classList.toggle('hidden', !!res);
@@ -2461,7 +2477,8 @@ function goRender() {
        и менялся вслед за ответом, а серая «Эталон: …» — при верном другом порядке. После «Моё верно» — как было: ответ ИИ */
     const et = sbEt(it, r);
     $('gSlot').innerHTML = `<div class="cmp">${r.a ? `<span class="el you">${r.v === et || !r.d.um ? r.d.u : r.d.um}</span>` : ''}<span class="el">${!r.a ? `<span class="miss">${esc(et)}</span>` : r.v === et ? r.d.o : esc(et)}</span><span class="grade ${g}">${GRADE_LBL[g]}</span></div>`
-      + (r.g === 'g' && !r.judged && r.alt && go.lang === 'el' && window.Poryadok ? '<p class="muted"><button class="pv-rule" data-sp="por">Порядок слов ›</button></p>' : '');  /* без надписи «тоже верно» (Ваше слово 12.12) */
+      + (r.g === 'g' && !r.judged && r.alt && go.lang === 'el' && window.Poryadok ? '<p class="muted"><button class="pv-rule" data-sp="por">Порядок слов ›</button></p>' : '')
+      + (r.a && r.g !== 'g' && !r.judged ? vbLink(r.a, et, go.lang) : '');  /* без надписи «тоже верно» (Ваше слово 12.12) */
   }
   $('gCheck').classList.toggle('hidden', !!r);
   $('gPlayRow').classList.toggle('hidden', !final);
@@ -2841,28 +2858,76 @@ function sklYours(id) {
   }
   return (SK_IDX[id] || []).slice(0, 12);
 }
-/* главы — группами (21.12.2026): письмо, имя, глагол, предложение; порядок внутри — от частого к редкому */
-const SP_GROUPS = [['Письмо', ['orf', 'nu', 'pri', 'suf']], ['Имя', ['art', 'skl', 'adj']], ['Глагол', ['spr', 'sub', 'pas', 'perf', 'nep']], ['Предложение', ['por', 'dvo']]];
+/* главы — группами (21.12.2026): письмо, имя, глагол, предложение; порядок внутри — от частого к редкому. Английские — с префиксом en- */
+const SP_GROUPS = [['Письмо', ['orf', 'nu', 'pri', 'suf']], ['Имя', ['art', 'use', 'skl', 'adj', 'cmp', 'prn', 'num', 'prl']], ['Глагол', ['spr', 'sub', 'imp', 'ger', 'pas', 'perf', 'cnd', 'nep']], ['Предложение', ['por', 'dvo', 'bez', 'rel']]];
+const SP_GROUPS_EN = [['Времена', ['en-pres', 'en-past', 'en-flow', 'en-fut']], ['Глагол', ['en-mod', 'en-cnd', 'en-pas', 'en-rep', 'en-inf']], ['Предложение', ['en-q', 'en-rel']], ['Имя', ['en-art', 'en-cnt', 'en-prep', 'en-cmp']]];
+const SP_MODS = ['Sklon', 'Poryadok', 'KonNu', 'Glagol', 'Dvo', 'GrImya', 'GrSint', 'EnSprav'];
+const spAll = () => Pravopis.CHAPTERS.concat(...SP_MODS.map(k => window[k] ? window[k].CHAPTERS : []));
+/* HTML главы по её коду (без «Коротко» и «Из Ваших фраз») */
+function spChapterHtml(ch, id) {
+  const W = window;
+  if (ch === 'por') return Poryadok.chapterHtml();
+  if (ch === 'nu') return KonNu.chapterHtml();
+  if (ch === 'dvo') return Dvo.chapterHtml();
+  if (ch === 'art' || ch === 'skl' || ch === 'adj') return id ? Sklon.typeHtml(id, sklYours(id)) : Sklon.chapterHtml(ch);
+  const m = ['Glagol', 'GrImya', 'GrSint', 'EnSprav'].find(k => W[k] && W[k].CHAPTERS.some(x => x[0] === ch));
+  if (m) return W[m].chapterHtml(ch);
+  return id ? (ch === 'pri' || ch === 'suf' ? Pravopis.prefixHtml(id) : Pravopis.ruleHtml(id, spravYours(id))) : Pravopis.chapterHtml(ch);
+}
+/* «Из Ваших фраз» (21.12.2026): фразы Ваших текстов, где есть нужная форма, — освоенные первыми. Отбор — по пометке слова words[].g и лемме */
+const NEPL = () => new Set((window.Glagol ? Glagol.NEP : []).map(x => x[0]));
+const YF = {
+  spr: w => /наст\.|аорист|прош\.|будущ/.test(w.g || ''), sub: w => /(^|\s)να\s?\+|^να\s/.test(w.g || ''), imp: w => /повелит/.test(w.g || ''),
+  perf: w => /перфект/.test(w.g || ''), pas: w => /(ομαι|άμαι)$/.test(w.l || ''), ger: w => /(οντας|ώντας)$/i.test(w.t || ''),
+  cnd: w => /^(αν|θα|να)\s?\+/.test(w.g || '') && /αν|θα/.test(w.g || ''), cmp: w => /сравн|πιο/.test(w.g || ''), prn: w => /притяж|слабая форма: (мой|твой|наш|ваш|его|её|их)/.test(w.g || ''),
+  nep: w => NEPL().has(w.l),
+};
+const YF_C = {};
+function frYours(id) {
+  const f = YF[id]; if (!f) return [];
+  if (YF_C[id]) return YF_C[id];
+  const out = [], seen = new Set();
+  langAll('el').forEach(m => {
+    const R = osvOf(stateOf(m));
+    (m.phrases || []).forEach(p => {
+      if (!p.t || !p.ru || seen.has(p.t)) return;
+      const w = (p.words || []).find(x => x.t && f(x)); if (!w) return; seen.add(p.t);
+      const tl = R[p.id]; out.push({ t: p.t, ru: p.ru, w: w.t, ok: tl && tl.some(e => e[1] === 1) ? 'ok' : tl ? 'seen' : '' });
+    });
+  });
+  const rank = x => x.ok === 'ok' ? 0 : x.ok === 'seen' ? 1 : 2;
+  out.sort((a, b) => rank(a) - rank(b) || a.t.length - b.t.length);
+  return YF_C[id] = out.slice(0, 8);
+}
 let SP_BACK = null;  /* вернуть вид после печати; на случай, если afterprint не пришёл, — при следующем показе главы */
 function spravRender(path) {
   if (SP_BACK) SP_BACK();
   SP_PATH = path || [];
   if (SP_PATH[0] === 'skl' && /^a-/.test(SP_PATH[1] || '')) SP_PATH = ['adj', SP_PATH[1]];  /* прилагательные — своя глава (прежние ссылки skl/a-…) */
-  const [ch, id] = SP_PATH, W = window, C = Pravopis.CHAPTERS.concat(...['Sklon', 'Poryadok', 'KonNu', 'Glagol', 'Dvo'].map(k => W[k] ? W[k].CHAPTERS : [])), c = C.find(x => x[0] === ch);
+  const [ch, id] = SP_PATH, W = window, C = spAll(), isEn = ch ? /^en-/.test(ch) : (G.lang === 'en'), c = ch === 'shp' || ch === 'en-shp' ? ['shp', 'Шпаргалка'] : C.find(x => x[0] === ch);
   let ttl = 'Справочник', h;
   const tile = ([k, t, sub, d]) => `<button class="card tile sp-ch" data-ch="${k}"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span><span><b>${t}</b><small>${Pravopis.esc(sub)}</small></span></button>`;
+  const groups = (isEn ? SP_GROUPS_EN : SP_GROUPS).map(([g, ks]) => [g, ks.filter(k => C.some(x => x[0] === k))]).filter(x => x[1].length);
+  const shpT = isEn ? 'en-shp' : 'shp';
   if (!ch || !c) {
-    const used = new Set();
-    h = `<p class="sp-lead">Греческая грамматика по главам. Раздел открывается по желанию; каждую главу можно сохранить в PDF.</p>`
-      + SP_GROUPS.map(([g, ks]) => { const T = ks.map(k => C.find(x => x[0] === k)).filter(Boolean); T.forEach(x => used.add(x[0])); return T.length ? `<div class="sp-g">${g}</div><div class="sp-tiles">${T.map(tile).join('')}</div>` : ''; }).join('')
-      + `<div class="sp-tiles">${C.filter(x => !used.has(x[0])).map(tile).join('')}</div>`;
+    const used = new Set(), shp = [shpT, 'Шпаргалка', isEn ? 'всё «Коротко» и сводные таблицы — на нескольких листах' : 'все «Коротко» и сводные таблицы глав — на нескольких листах', 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6'];
+    h = `<p class="sp-lead">${isEn ? 'Английская грамматика по главам' : 'Греческая грамматика по главам'}. Раздел открывается по желанию; каждую главу можно сохранить в PDF.</p>`
+      + `<div class="sp-tiles">${tile(shp)}</div>`
+      + groups.map(([g, ks]) => { const T = ks.map(k => C.find(x => x[0] === k)).filter(Boolean); T.forEach(x => used.add(x[0])); return T.length ? `<div class="sp-g">${g}</div><div class="sp-tiles">${T.map(tile).join('')}</div>` : ''; }).join('')
+      + `<div class="sp-tiles">${C.filter(x => !used.has(x[0]) && /^en-/.test(x[0]) === isEn).map(tile).join('')}</div>`;
   }
-  else if (ch === 'por') { ttl = c[1]; h = Poryadok.chapterHtml(); }
-  else if (ch === 'nu') { ttl = c[1]; h = KonNu.chapterHtml(); }
-  else if (ch === 'dvo') { ttl = c[1]; h = Dvo.chapterHtml(); }
-  else if (W.Glagol && Glagol.CHAPTERS.some(x => x[0] === ch)) { ttl = c[1]; h = Glagol.chapterHtml(ch); }
-  else if (ch === 'art' || ch === 'skl' || ch === 'adj') { ttl = c[1]; h = id ? Sklon.typeHtml(id, sklYours(id)) : Sklon.chapterHtml(ch); }
-  else { ttl = c[1]; h = id ? (ch === 'pri' || ch === 'suf' ? Pravopis.prefixHtml(id) : Pravopis.ruleHtml(id, spravYours(id))) : Pravopis.chapterHtml(ch); }
+  else if (ch === 'shp' || ch === 'en-shp') {
+    ttl = 'Шпаргалка';
+    const L = ch === 'en-shp' ? 'en' : 'el', gs = (L === 'en' ? SP_GROUPS_EN : SP_GROUPS).map(([g, ks]) => [g, ks.filter(k => C.some(x => x[0] === k))]);
+    h = Sprav.shpHtml(gs, k => C.find(x => x[0] === k)[1], k => spChapterHtml(k), L);
+  }
+  else {
+    ttl = c[1]; h = spChapterHtml(ch, id);
+    if (!id) {
+      const L = isEn ? 'en' : 'el', y = Sprav.yoursHtml(frYours(ch), L), at = h.lastIndexOf('<section class="sp-sec"><h3>Скажите');
+      h = Sprav.shortHtml(ch, L) + (y ? (at < 0 ? h + y : h.slice(0, at) + y + h.slice(at)) : h);
+    }
+  }
   if (ch && c) h = `<div class="sp-tools"><button class="sp-pdf" id="spPdf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>PDF</button></div>` + h;
   $('spTtl').textContent = ttl; $('spBody').innerHTML = h; window.scrollTo(0, 0);
 }

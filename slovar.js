@@ -888,6 +888,7 @@ const sozdat = LANG => {
 .slv-tb h3 .ru { font: 400 var(--t-m)/1.3 var(--f-ui); color: var(--muted); }
 @container (max-width: 439px) { .slv-tbg h3 .ru { display: none; } }
 .slv-tbp thead th { font-weight: 600; }
+.slv-fn { display: block; color: var(--accent); font: 600 var(--t-s)/1.3 var(--f-ui); margin-bottom: 2px; }
 .slv-tbstr { grid-column: 1 / -1; display: grid; gap: 4px; padding: 2px 2px 0; }
 .slv-tbstr p { margin: 0; font-size: var(--t-m); }
 .slv-tbstr .k { color: var(--muted); }
@@ -1165,6 +1166,14 @@ const sozdat = LANG => {
     return pl && bezA(pl) !== bezA(s.s) ? pl : '';
   }
   const skTip = (l, pos) => { const t = window.Sklon && EL && Sklon.tip(baza(l), pos); return t ? `<button class="ety-row sk-tiprow" data-sktip="${esc(Sklon.tipId(t))}"><span class="k">Тип ›</span><span class="g">${esc(Sklon.tipName(t))}</span></button>` : ''; };
+  /* «Спряжение ›» у глагола (21.12.2026, Ваше слово «всё сделать»): группа по виду леммы, «Коротко» главы — на месте (Справочник — в Экмафиси) */
+  const spGrupa = l => { const b = baza(l);
+    if (/(ομαι|άμαι|ούμαι|ιέμαι|ώμαι)$/.test(b)) return 'группа Г (-ομαι)';
+    if (/άω$/.test(b)) return 'группа Б1 (αγαπάω)';
+    if (/ώ$/.test(b)) return 'группа Б1 или Б2: по 2-му лицу — -άς (Б1) или -είς (Б2)';
+    if (/ω$/.test(b)) return 'группа А (ударение на основе)';
+    return ''; };
+  const spTip = l => EL && window.Korotko ? `<button class="ety-row sk-tiprow" data-sptip="${esc(baza(l))}"><span class="k">Спряжение ›</span><span class="g">${esc(spGrupa(l) || 'как спрягается')}</span></button>` : '';
   const sArt = (zag, col, row, c) => {
     const a = ROD_TB[col] !== undefined && ART_TB[zag] && ART_TB[zag][row] && ART_TB[zag][row][ROD_TB[col]];
     return a && c ? c.map(f => f && !f.startsWith('~') && f !== '—' && !/^(ο|η|το|οι|τα|του|της|τον|την|των|τους|τις) /.test(f) ? a + ' ' + f : f) : c;
@@ -1463,6 +1472,28 @@ const sozdat = LANG => {
       if (!D) return;
       if (!res.length) { list.innerHTML = `<h3>Ничего не нашлось</h3>`; return; }
       list.innerHTML = res.slice(0, shown).map(i => rh(rowOf(i))).join('') + (res.length > shown ? `<button class="more" data-more="1">ещё ${num(Math.min(100, res.length - shown))} из ${num(res.length - shown)}</button>` : '');
+      formNotes(val);
+    }
+    /* «είδα — аорист, 1 ед.» (21.12.2026): запрос — не слово статьи, а форма глагола: под первыми тремя строками — какая это форма */
+    const TN = { 'Ενεστώτας': 'наст.', 'Παρατατικός': 'имперфект', 'Αόριστος': 'аорист', 'Στιγμιαίος μέλλοντας': 'буд. однокр.', 'Εξακολουθητικός μέλλοντας': 'буд. длит.', 'Προστακτική': 'повелит.', 'Προστακτική εξακολουθητική': 'повелит. длит.', 'Προστακτική στιγμιαία': 'повелит.', 'Υποτακτική': 'сослагат.', 'Παρακείμενος': 'перфект', 'Υπερσυντελικός': 'давнопрош.' };
+    const LICO = { 'εγώ': '1 ед.', 'εσύ': '2 ед.', 'αυτός': '3 ед.', 'εμείς': '1 мн.', 'εσείς': '2 мн.', 'αυτοί': '3 мн.' };
+    function formaNota(t, k) {
+      for (const b of t || []) {
+        if (!TN[b[0]]) continue;
+        for (const r of b[3]) for (const col of r[1]) for (const v of col || []) {
+          if (gr(String(v).replace(/^(θα|να)\s+/, '').replace(/^~/, '')) === k) return TN[b[0]] + (LICO[String(r[0]).split(/[\/\s]/)[0]] ? ', ' + LICO[String(r[0]).split(/[\/\s]/)[0]] : '');
+        }
+      }
+      return '';
+    }
+    function formNotes(val) {
+      if (!EL || !isGr(val) || /\s/.test(val)) return;
+      const k = gr(val.trim());
+      [...list.querySelectorAll('button[data-l]')].slice(0, 3).forEach(b => {
+        const l = b.dataset.l; if (gr(baza(l)) === k) return;
+        const put = t => { const n = formaNota(t, k), tt = b.querySelector('.t'); if (n && tt && b.isConnected && !b.querySelector('.slv-fn')) tt.insertAdjacentHTML('afterbegin', `<span class="slv-fn" lang="ru"><span lang="el">${esc(val.trim())}</span> — ${esc(n)}</span>`); };
+        const t0 = tbSync(l); if (t0) put(t0); else if (t0 === undefined) tablicy(l).then(put).catch(() => {});
+      });
     }
     /* искали и не нашли (8.12.2026, docs/slovar.md «Журнал ненайденного»): слово, на котором человек остановился (2,5 с без
        ввода) и которого в словаре нет, — в журнал на сервер (kind 'iskal', lemma — запрос как набран); по нему пишутся
@@ -1615,6 +1646,16 @@ const sozdat = LANG => {
         if (was) was.remove(); else st.insertAdjacentHTML('afterend', `<div class="sk-tx">${Sklon.tipText(st.dataset.sktip)}</div>`);
         return;
       }
+      const sp = e.target.closest('[data-sptip]');
+      if (sp && window.Korotko) {  /* «Спряжение ›» — «Коротко» главы на месте; в Экмафиси — и ссылка на главу */
+        e.stopPropagation();
+        const was = art.querySelector('.sk-tx');
+        if (was) was.remove(); else {
+          const g = spGrupa(sp.dataset.sptip), li = (Korotko.spr || []).map(x => `<li>${Pravopis.gk(x).replace(/\*([^*]+)\*/g, '<b>$1</b>')}</li>`).join('');
+          sp.insertAdjacentHTML('afterend', `<div class="sk-tx">${g ? `<p><b>${esc(sp.dataset.sptip)}</b> — ${esc(g)}.</p>` : ''}<ul class="ar-ul">${li}</ul>${window.spravGo ? '<button class="pv-rule" data-sp="spr">Глава «Спряжение» ›</button>' : ''}</div>`);
+        }
+        return;
+      }
       const pr = e.target.closest('.pv-rule[data-rule]');
       if (pr && window.Pravopis) {  /* «Правило ›» — текст правила на месте, повторное нажатие сворачивает (Экмафиси ведёт в Справочник, здесь его нет) */
         e.stopPropagation();
@@ -1737,7 +1778,7 @@ const sozdat = LANG => {
       if (zf) h = h.replace(`>${esc(s.s)}${homSup(l)}</h1>`, `>${esc(zf)}</h1>`).replace('<button class="slv-say"', `<button class="slv-say" data-zf="${esc(zf)}"`).replace(`data-kop="${esc(baza(l))}"`, `data-kop="${esc(zf)}"`);
       if (tab) {  /* таблицы — отдельным экраном той же статьи */
         mode = 'tab';
-        const t = skT || (D.ptr.tablicyN ? tbSync(l) : null), tp = glagol(s) ? '' : skTip(l, pisPos(s));
+        const t = skT || (D.ptr.tablicyN ? tbSync(l) : null), tp = glagol(s) ? spTip(l) : skTip(l, pisPos(s));
         art.innerHTML = h + (t === undefined ? '<p class="slv-tbwait">Загружаю таблицы…</p>' : t ? tbHtml(t, v || null, setka(), glagol(s) ? null : l) + tp + WIKI : '<p class="slv-tbwait">Таблицы для этого слова нет.</p>');
         fitHead(art.querySelector('.slv-head'), art);
         if (t === undefined) tablicy(l).then(() => cur === l && mode === 'tab' && article(l, m, s)).catch(e => { const w = art.querySelector('.slv-tbwait'); if (w) w.textContent = navigator.onLine ? e.message : 'Таблицы ещё не загружались на этот телефон — откройте один раз со связью.'; });
@@ -1776,7 +1817,7 @@ const sozdat = LANG => {
       h += `<div class="slv-ety">${etyRows(l, s, e0)}</div>` + WIKI;
       if (side) {  /* статья слева, таблицы справа; таблицы ещё не в памяти — встанут, когда откроются */
         const ts = skT || tbSync(l), gs = glagol(s);  /* у склонения — без заголовка «Склонение» (Ваше слово 12.12.2026), с «Тип ›» */
-        const bokH = t => t ? (gs ? `<h2>${tbName(s)}</h2>` : '') + tbHtml(t, (vs.includes(zal.v) ? zal.v : zalogi(t)[0]) || null, true, gs ? null : l) + (gs ? '' : skTip(l, pisPos(s))) : '';
+        const bokH = t => t ? (gs ? `<h2>${tbName(s)}</h2>` : '') + tbHtml(t, (vs.includes(zal.v) ? zal.v : zalogi(t)[0]) || null, true, gs ? null : l) + (gs ? spTip(l) : skTip(l, pisPos(s))) : '';
         art.classList.add('slv-2');
         art.innerHTML = `<div class="slv-osn">${h}</div><aside class="slv-bok">${ts === undefined ? '<p class="slv-tbwait">Загружаю таблицы…</p>' : bokH(ts)}</aside>`;
         if (ts === undefined) tablicy(l).then(t => { const b = cur === l && mode === null && art.querySelector('.slv-bok'); if (b) b.innerHTML = bokH(t); }).catch(() => {});
@@ -1888,7 +1929,9 @@ const sozdat = LANG => {
   /* строка для настроек: «81 201 статья · ищется по-гречески, латиницей и по-русски»; словарь ни разу не открывался — '' */
   const opisanie = () => { let n = D ? D.ptr.n || D.n : 0; if (!n) try { n = +localStorage.getItem(STATEY) || 0; } catch (e) {}
     return n ? `${num(n)} ${n % 10 === 1 && n % 100 !== 11 ? 'статья' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'статьи' : 'статей'}` : ''; };  /* без «ищется по-гречески…» (Ваше слово 12.12.2026) */
-  return { lang: LANG, mount, load, opisanie, search: q => (D ? search(q) : []), get data() { return D; }, zamer, proverit: () => proverit(true), est, statya,
+  return { lang: LANG, mount, load, opisanie, search: q => (D ? search(q) : []),
+    /* лемма глагола, если слово — его форма (по указателю форм словаря): «ошибка в форме глагола» ведёт в главу (app.js, vbLink) */
+    formaGlagola: w => { if (!D || !EL) return ''; const k = gr(String(w)); for (const i of exactAll('g', k)) { const l = baza(row(i).l); if (/(ω|ώ|μαι)$/.test(l) && gr(l) !== k) return l; } return ''; }, get data() { return D; }, zamer, proverit: () => proverit(true), est, statya,
     etimLoad, etim, etimSync, etimHtml, etimRow, etimZapis, etimIstoriya, etimProverit: () => etimCheck(true),
     kratko: EL ? kratko : () => Promise.resolve(''), kratkoHtml: EL ? kratkoHtml : () => '',
     /* сказать слово (карточка слова Экмафиси): артикль на выбор — один, как в статье; Azure по запросу (кэш) или голос телефона */
