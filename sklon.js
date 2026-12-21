@@ -370,17 +370,44 @@ const Sklon = (() => {
     const adj = TA.includes(x); return `<b>${gk((adj ? 'Прилагательные ' : id === 'n-x' ? 'Существительные ' : TYN[x[1]] + ' ') + (adj ? x[1] : x[2]))}</b>${gk(adj ? x[4] : x[5])}`; };
   const exBtn = (a, cls) => a.map(([l, pos, ru, ok]) => `<button class="pv-ex${ok ? ' ' + ok : ''}" data-skl="${esc(l)}" data-skp="${esc(pos)}" data-skr="${esc(ru || '')}"><span class="el" lang="el">${esc(golova(l, pos))}</span>${ru ? ` <small>${esc(ru)}</small>` : ''}</button>`).join('');
   const lead = t => `<p class="sp-lead">${gk(t)}</p>`;
+  /* сводная таблица: несколько слов рядом по падежам (ед. ч., потом мн. ч.); cols — [заголовок, [[слово, F, k0, g], …]] —
+     в клетке слова идут подряд (прилагательное + существительное); формы — кодом (formy), сверены с Викисловарём */
+  function cmpTable(cols, noZv) {
+    const zvN = n => !noZv && cols.some(c => c[1].some(([, f]) => f['v' + n] !== f['n' + n]));
+    const td = (c, key) => `<td lang="el">${key[0] !== 'v' ? `<span class="sk-ar">${artOf(c[1][0][3], key, c[1][0][1][key])}</span> ` : ''}${c[1].map(([, f, k0]) => hlAll(f[key], k0)).join(' ')}</td>`;
+    const blk = (n, ttl) => `<tr class="sk-n"><th colspan="${cols.length + 1}">${ttl}</th></tr>`
+      + CASES.filter(c => c[0] !== 'v' || zvN(n)).map(c => `<tr>${cth(c)}${cols.map(col => td(col, c[0] + n)).join('')}</tr>`).join('');
+    return `<div class="sk-sc"><table class="sk-t sk-cmp"><thead><tr><th></th>${cols.map(c => `<th>${gk(c[0])}</th>`).join('')}</tr></thead><tbody>${blk('s', 'ед. ч.')}${blk('p', 'мн. ч.')}</tbody></table></div>`;
+  }
+  const nounCol = (l, pos) => { const F = formy(l, pos); return F && [`${ART[F.g].ns} ${l}`, [[l, F.f, syls(l).k, F.g]], tipId(F.t)]; };
+  /* образцы сводных таблиц: самые частые типы каждого рода */
+  const CMP = { m: [['φίλος', NM], ['πατέρας', NM], ['μαθητής', NM]], f: [['θάλασσα', NF], ['φωνή', NF], ['πόλη', NF]], n: [['βιβλίο', NN], ['σπίτι', NN], ['όνομα', NN]] };
   function sklChapterHtml() {
-    let h = lead('Существительное склоняется по роду и окончанию: найдите свой тип по им. п. ед. ч. Прилагательное склоняется так же, как существительное того же рода и окончания, — запоминать вдвое меньше. В таблицах ударный слог выделен; где ударение сдвинулось — выделен заметнее.');
-    h += '<section class="sp-sec"><h3>Существительные</h3>';
+    let h = lead('Существительное склоняется по роду и окончанию им. п. ед. ч. Сначала — сводные таблицы: три самых частых типа каждого рода рядом. Ниже — все типы: нажмите свой, откроется его таблица, правила ударения и слова из Ваших текстов. Ударный слог выделен; где ударение сдвинулось — выделен заметнее.');
     ['m', 'f', 'n'].forEach(g => {
-      h += `<div class="sp-grp"><span class="sp-g">${TYN[g]}</span>` + TY.filter(x => x[1] === g).map(x =>
-        `<button class="sp-row" data-sp="skl/${x[0]}"><span class="sp-t">${gk(x[2])} <span class="sk-pr el" lang="el">${esc(para(x[3][0][0], x[3][0][1]))}</span></span><span class="sp-w">${gk(x[4])}</span></button>`).join('') + '</div>';
+      const cols = CMP[g].map(([l, pos]) => nounCol(l, pos)).filter(Boolean);
+      h += `<section class="sp-sec"><h3>${TYN[g]}</h3>${cmpTable(cols)}<div class="sp-grp">` + TY.filter(x => x[1] === g).map(x =>
+        `<button class="sp-row" data-sp="skl/${x[0]}"><span class="sp-t">${gk(x[2])} <span class="sk-pr el" lang="el">${esc(para(x[3][0][0], x[3][0][1]))}</span></span><span class="sp-w">${gk(x[4])}</span></button>`).join('') + '</div></section>';
     });
-    h += '</section><section class="sp-sec"><h3>Прилагательные</h3><p class="small muted">По родам — как существительные с теми же окончаниями.</p><div class="sp-grp">'
-      + TA.map(x => `<button class="sp-row" data-sp="skl/${x[0]}"><span class="sp-t">${gk(x[1])} <span class="sk-pr el" lang="el">${esc(x[3])}</span></span><span class="sp-w">${gk(x[4].split('. ')[0])}</span></button>`).join('')
-      + `<p class="sp-w sk-rare">${gk('Редкие: -ων, -ουσα, -ον — ο επείγων, η επείγουσα, το επείγον (срочный): книжные, бывшие причастия, таблицы здесь нет. Степени сравнения — не в этой главе.')}</p></div></section>`;
     h += `<section class="sp-sec"><h3>Особые слова</h3><div class="sp-grp"><button class="sp-row" data-sp="skl/osob"><span class="sp-t">Склоняются по-своему</span><span class="sp-w">${gk('το φως — τα φώτα, το κρέας — τα κρέατα, το γάλα — του γάλακτος…')}</span></button></div></section>`;
+    h += `<button class="sp-row" data-sp="adj"><span class="sp-t">Прилагательные ›</span><span class="sp-w">${gk('склоняются как существительные того же рода и окончания')}</span></button>`;
+    return h;
+  }
+  /* прилагательное + существительное по родам: «ο καλός φίλος, η καλή φωνή, το καλό βιβλίο» */
+  /* звательный — только у первой (καλέ φίλε — живое обращение; «ωραίε δρόμε» никто не скажет) */
+  const ADJ_CMP = [['καλός', [['φίλος', NM], ['φωνή', NF], ['βιβλίο', NN]]], ['ωραίος', [['δρόμος', NM], ['θάλασσα', NF], ['σπίτι', NN]], 1], ['βαθύς', [['ύπνος', NM], ['θάλασσα', NF], ['νερό', NN]], 1]];
+  function adjChapterHtml() {
+    let h = lead('Прилагательное стоит в том же роде, числе и падеже, что и существительное, и склоняется как существительное с тем же окончанием: καλός — как φίλος, καλή — как φωνή, καλό — как βιβλίο. Поэтому таблицы ниже — прилагательное вместе с существительным: окончания часто совпадают. Ударение у прилагательных обычно не сдвигается.');
+    ADJ_CMP.forEach(([a, nouns, noZv]) => {
+      const A = formy(a, AJ); if (!A) return;
+      const cols = nouns.map(([l, pos]) => { const F = formy(l, pos); return F && [`${ART[F.g].ns} ${A.f[F.g].ns} ${l}`, [[a, A.f[F.g], syls(a).k, F.g], [l, F.f, syls(l).k, F.g]]]; }).filter(Boolean);
+      const x = TA.find(t => t[0] === tipId(A.t));
+      h += `<section class="sp-sec"><h3>${gk(x ? x[1] + ' — ' + x[3] : a)}</h3>${cmpTable(cols, noZv)}${x ? `<button class="sp-row" data-sp="adj/${x[0]}"><span class="sp-t">Тип ${gk(x[1])} ›</span><span class="sp-w">${gk(x[4].split('. ')[0])}</span></button>` : ''}</section>`;
+    });
+    h += '<section class="sp-sec"><h3>Все типы</h3><div class="sp-grp">'
+      + TA.map(x => `<button class="sp-row" data-sp="adj/${x[0]}"><span class="sp-t">${gk(x[1])} <span class="sk-pr el" lang="el">${esc(x[3])}</span></span><span class="sp-w">${gk(x[4].split('. ')[0])}</span></button>`).join('')
+      + `<p class="sp-w sk-rare">${gk('Редкие: -ων, -ουσα, -ον — ο επείγων, η επείγουσα, το επείγον (срочный): книжные, бывшие причастия, таблицы здесь нет. Степени сравнения — не в этой главе.')}</p></div></section>`;
+    h += `<button class="sp-row" data-sp="skl"><span class="sp-t">Существительные ›</span><span class="sp-w">${gk('типы по роду и окончанию')}</span></button>`;
     return h;
   }
   /* страница типа; yours — слова из Ваших текстов этого типа [{ l, pos, ru, ok }] */
@@ -397,7 +424,7 @@ const Sklon = (() => {
       h += `<div class="sk-blk"><div class="sk-hd"><button class="sk-w el" lang="el" data-skl="${esc(l)}" data-skp="${esc(pos)}" data-skr="${esc(ru)}">${esc(golova(l, pos))}</button> <small>${esc(ru)}</small></div>${T.html}</div>`;
     });
     h += `<p class="sp-x">${gk(txt)}</p>`;
-    if (link && !adj) h += `<button class="sp-row" data-sp="skl/${link[0]}"><span class="sp-t">Прилагательные ›</span><span class="sp-w">${gk(link[1])}</span></button>`;
+    if (link && !adj) h += `<button class="sp-row" data-sp="adj/${link[0]}"><span class="sp-t">Прилагательные ›</span><span class="sp-w">${gk(link[1])}</span></button>`;
     if (link && adj) h += `<div class="sp-grp">${link.map(([n, g]) => `<button class="sp-row" data-sp="skl/${n}"><span class="sp-t">${esc(g)} — как ${gk(para(TB[n][3][0][0], TB[n][3][0][1]).split(' — ')[0])} ›</span></button>`).join('')}</div>`;
     if (yours && yours.length) h += `<h3>Из Ваших слов</h3><div class="pv-exs">${exBtn(yours.map(w => [w.l, w.pos, w.ru, w.ok]))}</div>`;
     if (more && more.length) h += `<h3>Ещё примеры</h3><div class="pv-exs">${exBtn(more)}</div>`;
@@ -458,8 +485,9 @@ const Sklon = (() => {
 
   /* ---------- главы для Справочника (app/app.js, spravRender) ---------- */
   const CHAPTERS = [['art', 'Артикль и местоимения', 'ο, ένας и αυτός, του, τον — одной таблицей по родам и числам', 'M4 6h16M4 12h10M4 18h16M18 10v6'],
-    ['skl', 'Склонение', 'κλίση — существительные и прилагательные по типам: найти свой и его таблицу', 'M4 5h7v14H4zM13 5h7v6h-7zM13 13h7v6h-7z']];
-  const chapterHtml = ch => ch === 'art' ? artHtml() : ch === 'skl' ? sklChapterHtml() : '';
+    ['skl', 'Существительные', 'склонение по типам: сводные таблицы трёх родов, найти свой тип и его таблицу', 'M4 5h7v14H4zM13 5h7v6h-7zM13 13h7v6h-7z'],
+    ['adj', 'Прилагательные', 'склонение вместе с существительным: καλός φίλος, καλή φωνή, καλό βιβλίο', 'M4 7h16M4 12h16M4 17h9']];
+  const chapterHtml = ch => ch === 'art' ? artHtml() : ch === 'skl' ? sklChapterHtml() : ch === 'adj' ? adjChapterHtml() : '';
   /* строка в карточке слова и в «Словаре»: только у слова, чей тип определился */
   const rowHtml = (l, pos, attrs) => tip(l, pos) ? `<button class="ety-row sk-row" ${attrs}><span class="k">Склонение ›</span><span class="g">${esc(tipName(tip(l, pos)))}</span></button>` : '';
 
@@ -472,6 +500,9 @@ const Sklon = (() => {
 .sk-t tbody th { font: 600 var(--t-s)/1.3 var(--f-ui); color: var(--ink); white-space: nowrap; width: 1%; }
 .sk-t tbody th small { display: block; font: var(--t-xs)/1.3 var(--f-el); color: var(--muted); font-weight: 400; white-space: normal; }
 .sk-t td { font: var(--t-l)/1.35 var(--f-el); overflow-wrap: anywhere; }
+.sk-cmp td { font-size: var(--t-m); overflow-wrap: normal; }
+.sk-cmp thead th { font: 600 var(--t-s)/1.3 var(--f-el); color: var(--ink); letter-spacing: 0; }
+.sk-cmp tr.sk-n th { padding-top: 10px; }
 .sk-t3 td { font-size: var(--t-m); }
 .sk-t tr.sk-n th { font: 700 var(--t-xs)/1.3 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); padding-top: 12px; border-top: 0; }
 .sk-ar { color: var(--muted); }

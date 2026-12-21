@@ -2841,17 +2841,44 @@ function sklYours(id) {
   }
   return (SK_IDX[id] || []).slice(0, 12);
 }
+/* главы — группами (21.12.2026): письмо, имя, глагол, предложение; порядок внутри — от частого к редкому */
+const SP_GROUPS = [['Письмо', ['orf', 'nu', 'pri', 'suf']], ['Имя', ['art', 'skl', 'adj']], ['Глагол', ['spr', 'sub', 'pas', 'perf', 'nep']], ['Предложение', ['por', 'dvo']]];
+let SP_BACK = null;  /* вернуть вид после печати; на случай, если afterprint не пришёл, — при следующем показе главы */
 function spravRender(path) {
-  SP_PATH = path || []; const [ch, id] = SP_PATH, C = Pravopis.CHAPTERS.concat(window.Sklon ? Sklon.CHAPTERS : [], window.Poryadok ? Poryadok.CHAPTERS : [], window.KonNu ? KonNu.CHAPTERS : []), c = C.find(x => x[0] === ch);
+  if (SP_BACK) SP_BACK();
+  SP_PATH = path || [];
+  if (SP_PATH[0] === 'skl' && /^a-/.test(SP_PATH[1] || '')) SP_PATH = ['adj', SP_PATH[1]];  /* прилагательные — своя глава (прежние ссылки skl/a-…) */
+  const [ch, id] = SP_PATH, W = window, C = Pravopis.CHAPTERS.concat(...['Sklon', 'Poryadok', 'KonNu', 'Glagol', 'Dvo'].map(k => W[k] ? W[k].CHAPTERS : [])), c = C.find(x => x[0] === ch);
   let ttl = 'Справочник', h;
-  if (!ch || !c) h = `<p class="sp-lead">Греческий: правописание, приставки и суффиксы, артикль и местоимения, склонение, порядок слов, конечное -ν. Раздел открывается по желанию.</p>`
-    + C.map(([k, t, sub, d]) => `<button class="card tile sp-ch" data-ch="${k}"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span><span><b>${t}</b><small>${Pravopis.esc(sub)}</small></span></button>`).join('');
+  const tile = ([k, t, sub, d]) => `<button class="card tile sp-ch" data-ch="${k}"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span><span><b>${t}</b><small>${Pravopis.esc(sub)}</small></span></button>`;
+  if (!ch || !c) {
+    const used = new Set();
+    h = `<p class="sp-lead">Греческая грамматика по главам. Раздел открывается по желанию; каждую главу можно сохранить в PDF.</p>`
+      + SP_GROUPS.map(([g, ks]) => { const T = ks.map(k => C.find(x => x[0] === k)).filter(Boolean); T.forEach(x => used.add(x[0])); return T.length ? `<div class="sp-g">${g}</div><div class="sp-tiles">${T.map(tile).join('')}</div>` : ''; }).join('')
+      + `<div class="sp-tiles">${C.filter(x => !used.has(x[0])).map(tile).join('')}</div>`;
+  }
   else if (ch === 'por') { ttl = c[1]; h = Poryadok.chapterHtml(); }
   else if (ch === 'nu') { ttl = c[1]; h = KonNu.chapterHtml(); }
-  else if (ch === 'art' || ch === 'skl') { ttl = c[1]; h = id ? Sklon.typeHtml(id, sklYours(id)) : Sklon.chapterHtml(ch); }
+  else if (ch === 'dvo') { ttl = c[1]; h = Dvo.chapterHtml(); }
+  else if (W.Glagol && Glagol.CHAPTERS.some(x => x[0] === ch)) { ttl = c[1]; h = Glagol.chapterHtml(ch); }
+  else if (ch === 'art' || ch === 'skl' || ch === 'adj') { ttl = c[1]; h = id ? Sklon.typeHtml(id, sklYours(id)) : Sklon.chapterHtml(ch); }
   else { ttl = c[1]; h = id ? (ch === 'pri' || ch === 'suf' ? Pravopis.prefixHtml(id) : Pravopis.ruleHtml(id, spravYours(id))) : Pravopis.chapterHtml(ch); }
+  if (ch && c) h = `<div class="sp-tools"><button class="sp-pdf" id="spPdf"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>PDF</button></div>` + h;
   $('spTtl').textContent = ttl; $('spBody').innerHTML = h; window.scrollTo(0, 0);
 }
+/* «PDF» (21.12.2026): печать страницы главы — в окне печати «Сохранить как PDF» (Android, Mac, iPhone — везде). На время печати:
+   светлая тема, раскрыты ответы, скрыто всё, кроме главы (стили печати — в index.html, body.sp-print) */
+function spravPdf() {
+  const root = document.documentElement, th = root.getAttribute('data-theme'), t0 = document.title, shut = [];
+  document.querySelectorAll('#spBody details:not([open])').forEach(d => { d.open = true; shut.push(d); });
+  root.setAttribute('data-theme', 'light'); document.body.classList.add('sp-print');
+  document.title = 'Экмафиси — ' + $('spTtl').textContent + (SP_PATH[1] ? ' · ' + ($('spBody').querySelector('h2') || {}).textContent : '');
+  const back = SP_BACK = () => { SP_BACK = null; window.removeEventListener('afterprint', back); document.body.classList.remove('sp-print'); document.title = t0;
+    th == null ? root.removeAttribute('data-theme') : root.setAttribute('data-theme', th); shut.forEach(d => { d.open = false; }); };
+  window.addEventListener('afterprint', back);
+  setTimeout(() => window.print(), 50);
+}
+$('spBody').addEventListener('click', e => { if (e.target.closest('#spPdf')) spravPdf(); });
 $('spBack').onclick = () => SP_PATH.length ? goBack('sprav' + (SP_PATH.length > 1 ? '/' + SP_PATH[0] : '')) : goShelf();
 $('spCard').onclick = () => spravGo([]);
 
