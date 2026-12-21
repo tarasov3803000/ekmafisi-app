@@ -1700,7 +1700,7 @@ function cardsOf(s) {
   ev.forEach((x, k) => {
     if (drop.has(k) || UNDO[x.m]) return;
     const t = tOf(x); if (!t) return;
-    const c = C[x.p] || (C[x.p] = { s: null, d: null, last: 0, due: 0, reps: 0 });
+    const c = C[x.p] || (C[x.p] = { s: null, d: null, last: 0, due: 0, reps: 0, first: t });  /* first — первая встреча (новые ★ за день, dueList) */
     if (x.m === 'learned') fsrsStep(c, 4, t);
     else if (x.m === 'povt' || x.m === 'skor') { if (c.s === null && !c.due) c.due = addDays(t, 1); }
     else if (RATING[x.c]) fsrsStep(c, RATING[x.c], t);
@@ -1717,11 +1717,16 @@ function dueList(lang = G.lang) {
   langTexts(lang).forEach(m => { const C = cardsOf(stateOf(m)); m.phrases.forEach((p, i) => { const c = C[p.id]; if (c && c.due && c.due <= today) out.push({ id: m.id, i, due: c.due }); }); });
   out.sort((a, b) => a.due - b.due);
   /* фразы с блокировки — 10 % очереди (Ваше слово 27.11.2026), вперемежку: сначала подошедшие по сроку, потом новые
-     по порядку тренировки (🔊, потом вразброс). Со ★ (из шторки и из словаря) — своя доля (Ваше слово 8.12.2026): до половины
-     всей «Проверки» (столько же, сколько подошедших фраз текстов; меньше ★ — все, что есть) и первыми */
+     по порядку тренировки (🔊, потом вразброс). Со ★ (из шторки и из словаря) — первыми (Ваше слово 8.12.2026) и
+     независимо от фраз текстов (Ваше слово 21.12.2026: «что человек отмечает в словаре звёздочками — тоже подбрасывать в
+     проверку»; прежде ★ шли не больше числа подошедших фраз текстов, а без них — не шли вовсе): подошедшие по сроку — все,
+     новые — до ZV_DEN в день (больше, если фраз текстов больше: прежняя «половина»), считая начатые сегодня */
   const b = blokOf(lang), n = out.length;
-  if (!b || !n) return out;
-  const q = blokOchered(b), zv = q.filter(i => b.phrases[i].star).slice(0, n).map(i => ({ id: b.id, i, due: 0 }));
+  if (!b) return out;
+  const C = cardsOf(stateOf(b)), q = blokOchered(b), zq = q.filter(i => b.phrases[i].star);
+  const nov = i => !C[b.phrases[i].id], segodnya = b.phrases.filter(p => p.star && C[p.id] && C[p.id].first >= today).length;
+  const zv = [...zq.filter(i => !nov(i)), ...zq.filter(nov).slice(0, Math.max(0, Math.max(ZV_DEN, n) - segodnya))].map(i => ({ id: b.id, i, due: 0 }));
+  if (!n) return zv;
   const add = q.filter(i => !b.phrases[i].star).slice(0, Math.ceil(n * BLOK_DOLYA)).map(i => ({ id: b.id, i, due: 0 }));
   const step = n / (add.length || 1);
   add.forEach((x, j) => out.splice(Math.round(step * (j + 1)) + j, 0, x));
@@ -1804,6 +1809,7 @@ function wordsToday(lang = G.lang, w = wordStats(lang)) {
    Слова: у фраз текстов — разметка текста (леммы и значения); у примеров словаря — форма → лемма по частотному
    списку (первая тысяча) и слово статьи; прочие слова — формой (статья словаря находит её сама), в счётчик не идут. */
 const BLOK_DOLYA = 0.1;
+const ZV_DEN = 10;  /* новых ★ в «Проверке» за день, когда фраз текстов меньше (Ваше слово 21.12.2026) */
 let IST = [];
 const fnv = t => { let h = 2166136261; for (const c of t) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return h >>> 0; };
 /* фразы блока, которым пора: подошедшие по сроку, потом новые (без карточки) — в порядке тренировки; «выучено» — мимо */
