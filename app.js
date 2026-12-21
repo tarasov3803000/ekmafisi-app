@@ -1127,9 +1127,18 @@ function wPopShow(w) {
   const k = +w.dataset.k, pop = $('wPop');
   wpW = w; pop.innerHTML = glossHtml(p.words[k], p, k); pop.classList.remove('hidden'); pop.scrollTop = 0;
   pickWord(w.closest('main') || document, w, p);
-  const r = w.getBoundingClientRect(), W = pop.offsetWidth, H = pop.offsetHeight;
-  pop.style.left = Math.max(8, Math.min(r.left, innerWidth - W - 8)) + 'px';
-  pop.style.top = (r.bottom + 6 + H > innerHeight - 8 && r.top - 6 - H > 8 ? r.top - 6 - H : r.bottom + 6) + 'px';
+  wPopPlace();
+}
+function wPopPlace() {  /* и при росте карточки: происхождение догружается после показа (ResizeObserver ниже) */
+  const w = wpW, pop = $('wPop'); if (!w || !w.isConnected) return;
+  const r = w.getBoundingClientRect(), W = pop.offsetWidth, H = pop.offsetHeight, x = Math.max(8, Math.min(r.left, innerWidth - W - 8));
+  /* под словом или над ним — где окно не ляжет на кнопки экрана («Ещё раз», «Дальше»; Ваше слово 21.12.2026) и влезает */
+  const btns = [...document.querySelectorAll('main .btn')].map(b => b.getBoundingClientRect()).filter(b => b.width && b.height);
+  const hit = y => btns.reduce((s, b) => s + Math.max(0, Math.min(x + W, b.right) - Math.max(x, b.left)) * Math.max(0, Math.min(y + H, b.bottom) - Math.max(y, b.top)), 0);
+  const fits = y => y >= 8 && y + H <= innerHeight - 8;
+  const vs = [r.bottom + 6, r.top - 6 - H].map(y => ({ y, h: hit(y), f: fits(y) }));
+  const best = vs.find(v => v.f && !v.h) || vs.filter(v => v.f).sort((a, b) => a.h - b.h)[0] || vs[0];
+  pop.style.left = x + 'px'; pop.style.top = best.y + 'px';
 }
 function wDict(l) {  /* статья словаря окном поверх: экран под ним остаётся как был */
   const lang = (M && M.lang) || 'el';
@@ -1140,9 +1149,12 @@ document.addEventListener('mouseover', e => {
   if (!HOVER.matches) return;
   if (e.target.closest('#wPop')) return clearTimeout(wpT);
   const w = popWord(e.target);
-  if (!w) { if (wpW) wpLater(wPopHide, 250); return; }
+  /* ушли со слова — карточка прячется почти сразу (120 мс — успеть перейти в саму карточку); без карточки — отменить ждущую */
+  if (!w) { if (wpW) wpLater(wPopHide, 120); else clearTimeout(wpT); return; }
   if (w === wpW) return clearTimeout(wpT);
-  wpLater(() => wPopShow(w), wpW ? 0 : 200);  /* первая карточка — с короткой задержкой: не мелькает у проходящей мыши */
+  /* карточка — только если мышь задержалась на слове (Ваше слово 21.12.2026: «малейшее наведение выводит подсказки»): первая —
+     через 500 мс, смена на соседнее слово — через 250 мс; проходящая к кнопкам мышь ничего не открывает */
+  wpLater(() => wPopShow(w), wpW ? 250 : 500);
 });
 document.addEventListener('click', e => {  /* до обработчиков режимов: с мышью нажатие на слово — словарь, не карточка */
   if (!HOVER.matches || e.defaultPrevented) return;
@@ -1151,6 +1163,7 @@ document.addEventListener('click', e => {  /* до обработчиков ре
 }, true);
 $('wPop').addEventListener('click', e => { if (e.target.closest('[data-slv], [data-senses], [data-etym], [data-ety]')) wPopHide(); });
 addEventListener('scroll', () => wpW && wPopHide(), { passive: true });
+if (window.ResizeObserver) new ResizeObserver(() => wpW && wPopPlace()).observe($('wPop'));
 addEventListener('popstate', wPopHide);
 
 /* --- скорость: лесенка 0,8 · 1 · 1,5 · 2; «<» и «>» — ступенью ниже и выше; текущая — внутри кнопки звука (и в списке фраз между стрелками) --- */
