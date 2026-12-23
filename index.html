@@ -22,7 +22,7 @@
    Признак — ?app=android в адресе запуска или ссылка-источник android-app://; запоминается на устройстве */
 try { if (/[?&]app=android\b/.test(location.search) || document.referrer.startsWith('android-app://pro.antontarasov.ekmafisi')) localStorage.setItem('ekmafisi.android', '1'); } catch (e) {}
 /* версия Android-приложения (с 1.8 — в адресе запуска, Zapusk.kt): v — стоит, posl — последняя известная по прошлой сверке */
-try { const q = new URLSearchParams(location.search); if (q.get('v')) localStorage.setItem('ekmafisi.apk', JSON.stringify({ v: q.get('v'), vs: +q.get('vs') || 0, posl: q.get('posl') || '', ps: +q.get('ps') || 0 })); } catch (e) {}
+try { const q = new URLSearchParams(location.search); if (q.get('v')) localStorage.setItem('ekmafisi.apk', JSON.stringify({ v: q.get('v'), vs: +q.get('vs') || 0, posl: q.get('posl') || '', ps: +q.get('ps') || 0, pov: q.get('pov') || '' })); } catch (e) {}
 try { const u = localStorage.getItem('ekmafisi-up') ?? (localStorage.getItem('ekmafisi-big') === '1' ? '3' : '0'); document.documentElement.style.setProperty('--up', (+u || 0) + 'px'); } catch (e) {}</script>
 <link rel="stylesheet" href="tokeny.css">
 <style>
@@ -75,11 +75,14 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .srow.go { color: inherit; text-decoration: none; }
 /* «Язык изучения» — флагом; нажатие — другой язык (Ваше слово 28.11.2026) */
 .sflag { font-size: 30px; line-height: 1; padding: 4px 6px; margin-right: -6px; border: 0; background: none; border-radius: var(--r-m); }
-/* «Обновить программу» — кнопкой здесь же, под ней версия (Ваше слово 28.11.2026) */
-.srow.obn { display: grid; justify-content: stretch; gap: var(--s2); padding: 12px 0; }
-.srow.obn a.btn { justify-content: center; }
-.srow.obn p { margin: 0; text-align: center; }
-.set-foot { margin: 4px 4px 0; }  /* число статей словаря — простым текстом в конце экрана */
+/* «О программе»: кнопка «Обновить программу», под ней версия, ниже — как пользоваться */
+.opr { gap: 0; padding: 4px 16px; }
+.opr summary { min-height: 52px; font-weight: 500; }
+.opr > div { margin: 4px 0 12px; }
+.obn { display: grid; gap: var(--s2); padding-bottom: var(--s2); }
+.obn a.btn { justify-content: center; }
+.obn p { margin: 0; text-align: center; }
+.set-foot { margin-top: var(--s1); }  /* число статей словаря — последней строкой «О программе» (Ваше слово 23.12.2026) */
 .set-foot:empty { display: none; }
 .srow.go svg { color: var(--muted); flex: none; }
 .howto-txt { display: grid; gap: var(--s2); font-size: var(--t-s); }
@@ -88,6 +91,9 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .set-acct { gap: var(--s2); }
 .set-acct p { margin: 0; overflow-wrap: anywhere; }
 .set-acct .btn { min-height: 40px; padding: 8px 14px; justify-self: start; margin-top: 4px; }
+.set-acct .us-blok { border-top: 1px solid var(--line); margin: var(--s2) 0 -8px; }
+.us-blok summary { min-height: 52px; font-weight: 500; }
+.us-blok > div { margin: 0 0 var(--s3); }
 .set-acct .err:empty, .set-acct .muted:empty { display: none; }
 .acct { position: relative; display: inline-flex; }
 .acct-pop { position: absolute; right: 0; top: 46px; z-index: 6; min-width: 240px; max-width: calc(100vw - 32px); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px; display: grid; gap: var(--s2); box-shadow: 0 6px 24px rgba(0,0,0,.16); overflow-wrap: anywhere; }
@@ -272,9 +278,6 @@ table.kr th span { color: var(--accent); }
 .wleg { display: flex; gap: var(--s3); flex-wrap: wrap; font-size: var(--t-xs); color: var(--muted); }
 .wleg i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1.5px solid var(--line); margin-right: 5px; vertical-align: -1px; }
 .wleg i.ok { background: var(--g-soft); border-color: var(--g); } .wleg i.seen { border-color: var(--accent); }
-
-/* «Словарь» на полке — как поле поиска: нажал — экран словаря с курсором в поле (app/slovar.js) */
-.slv-open { display: flex; align-items: center; gap: var(--s3); width: 100%; text-align: left; color: var(--muted); padding: var(--s3) var(--s4); min-height: 48px; }
 
 /* текст */
 .meta { display: grid; gap: var(--s2); }
@@ -469,8 +472,8 @@ textarea { width: 100%; min-height: 64px; font: var(--t-l)/1.4 var(--f-el); bord
 .spd button:disabled { opacity: .3; cursor: default; }
 .sw { width: 52px; height: 32px; border-radius: var(--r-l); border: 0; background: var(--line); position: relative; padding: 0; flex: none; }
 .sw i { position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: var(--card); box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: left .15s; }
-.sw[aria-checked="true"] { background: var(--accent); }
-.sw[aria-checked="true"] i { left: 23px; }
+.sw[aria-checked="true"], [aria-checked="true"] > .sw { background: var(--accent); }
+.sw[aria-checked="true"] i, [aria-checked="true"] > .sw i { left: 23px; }
 .upd { position: fixed; left: 50%; bottom: calc(16px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 20; border: 0; border-radius: var(--r-full); padding: 10px 18px; background: var(--accent); color: var(--accent-ink); font-weight: 600; box-shadow: 0 4px 16px rgba(0,0,0,.18); }
 /* «Статистика» (28.11.2026): ступень с полосой, сегодня, по дням, по режимам */
 .tbar .wok .plus { font-weight: 600; }
@@ -521,9 +524,11 @@ a.card { color: inherit; text-decoration: none; }
 .tile small.on { color: var(--accent); font-weight: 600; }
 .tile small.on::before { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); margin-right: 6px; vertical-align: 1px; }
 .tile:disabled { cursor: default; }
+.tile.odna { grid-column: 1 / -1; }
 .tile:disabled .ib { background: var(--paper); color: var(--muted); }
 .text { padding: var(--s4); width: 100%; }
 .text .t { width: fit-content; }
+.text .top { flex-wrap: wrap; }
 .text .okk { color: var(--g); font-weight: 700; }
 .text .src { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #texts { padding: var(--s2) 0 2px; }
@@ -606,10 +611,10 @@ main:has(> .dock.mini:not(.hidden)) { padding-bottom: calc(76px + env(safe-area-
   main { max-width: 760px; padding-left: var(--s5); padding-right: var(--s5); }
   #shelf { max-width: var(--wide); grid-template-columns: 360px minmax(0, 1fr); gap: var(--s6) 48px; align-items: start; }
   #shelf > #langPick, #shelf > .gate-in { grid-column: 1 / -1; }
-  .side { position: sticky; top: 64px; }
-  .tx-fold { pointer-events: none; padding-top: 0; } .tx-fold svg { display: none; }
+  .side { position: sticky; top: calc(52px + env(safe-area-inset-top)); }
+  .tx-fold { display: none; }  /* без слова «Тексты»: карточки — вровень с плитками слева (Ваше слово 23.12.2026) */
   #txWrap { grid-template-rows: 1fr; opacity: 1; } #txWrap > div { visibility: visible; }
-  #texts { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s4); }
+  #texts { grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: var(--s4); padding-top: 0; }
   #home { max-width: 920px; gap: var(--s6); }
   #home h1 { font-size: var(--t-3xl); }
   .modes { grid-template-columns: repeat(4, 1fr); gap: var(--s4); }
@@ -660,10 +665,10 @@ main:has(> .dock.mini:not(.hidden)) { padding-bottom: calc(76px + env(safe-area-
 /* ── А. Отклик и движение (docs/dizajn.md, решение 29.11.2026; образец — prototip/dizajn/index.html) ── */
 /* всё нажимаемое сжимается и темнеет; системной вспышки Android нет */
 button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transparent; }
-.btn, .text, .mode, .tile, .lead, .slv-open, .steps button, .srow.go, .ph-play, .hist button, .gl-line, .seg button, .val, .wgrid button,
+.btn, .text, .mode, .tile, .lead, .steps button, .srow.go, .ph-play, .hist button, .gl-line, .seg button, .val, .wgrid button,
 .tbar .icon, .tbar .wok, .ic, .lrn, .mk, .ph-lrn, .ph-go, .gl-say, .nb, .sflag, .sheet .icon, .tx-fold, .back, .side-nav, .spd button, .links button, .links a, .link {
   transition: transform .28s var(--ease), background-color .2s, border-color .2s, box-shadow .2s, color .2s, opacity .2s; }
-.btn:not(.primary):not(:disabled):active, .text:active, .mode:active, .tile:active, .lead:active, .slv-open:active, .steps button:active, .srow.go:active,
+.btn:not(.primary):not(:disabled):active, .text:active, .mode:active, .tile:active, .lead:active, .steps button:active, .srow.go:active,
 .hist button:active, .gl-line:active, .seg button:not([aria-pressed="true"]):active, .val:active, .wgrid button:active {
   transform: scale(.97); background-color: var(--press); transition-duration: .06s; }
 .ph-play:active { background-color: var(--press); transition-duration: .06s; }
@@ -673,7 +678,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   transform: scale(.9); background-color: var(--accent-soft); transition-duration: .06s; }
 .tbar .wok:active { transform: scale(.94); transition-duration: .06s; }
 @media (hover: hover) and (pointer: fine) {
-  .text:hover, .mode:hover, .tile:hover, .slv-open:hover, .steps button:hover, .btn:not(.primary):not(:disabled):hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+  .text:hover, .mode:hover, .tile:hover, .steps button:hover, .btn:not(.primary):not(:disabled):hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
   .lead:hover { box-shadow: var(--lift), 0 0 0 1px color-mix(in srgb, var(--accent) 45%, transparent); }
   .tbar .icon:hover, .ic:not(:disabled):not(.play):hover, .lrn:hover, .mk:hover, .ph-lrn:hover, .gl-say:hover, .nb:hover, .back:hover, .side-nav:not(:disabled):hover, .tx-fold:hover, .srow.go:hover { background-color: var(--press); }
 }
@@ -791,8 +796,8 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
       <button class="card tile hidden" id="spCard"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3M9 7.5h6M9 11h4"/></svg></span><span><b>Справочник</b><small>грамматика: письмо, имя, глагол</small></span></button>
       <button class="card tile" id="nsOpen"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2.5" y="13.5" width="4.5" height="7" rx="1.8"/><rect x="17" y="13.5" width="4.5" height="7" rx="1.8"/></svg></span><span><b>На слух</b><small id="nsSt"></small></span></button>
       <a class="card tile hidden" id="frazaOpen" href="intent://fraza/istoriya#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9.5 8h5M9.5 11.5h3"/></svg></span><span><b>Фразы на блокировке</b><small id="frSt"></small></span></a>
+      <button class="card tile hidden" id="slvOpen"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><span><b>Словарь</b><small>поиск, формы, примеры</small></span></button>
     </div>
-    <button class="card slv-open hidden" id="slvOpen"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Словарь</span></button>
   </div>
   <section class="shelf" id="shelfList">
     <button class="tx-fold" id="txFold" aria-expanded="false" aria-controls="texts">Тексты <small id="txN"></small><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>
@@ -803,53 +808,42 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 </main>
 
 <main id="settings" class="hidden">
-  <!-- всё на одном экране, строкой «название — выбор» (Ваше слово 26.11.2026); «О программе» и учётная запись — своими блоками ниже (28.11.2026) -->
+  <!-- всё на одном экране, строкой «название — выбор» (Ваше слово 26.11.2026); учётная запись с «Пользователями» и «О программе» — своими блоками ниже, «О программе» — последней (23.12.2026) -->
   <section class="card set">
     <a class="srow go" id="setStat" href="#stat"><span>Статистика</span><span class="st-sum"><span class="muted" id="setStatSum"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
     <div class="srow"><span>Язык изучения</span><button class="sflag" id="setLang"></button></div>
     <div class="srow" id="setLevelCard"><span>Уровень</span><div class="seg" id="setLevel" role="group" aria-label="Уровни на полке"></div></div>
     <div class="srow"><span>Размер шрифта</span><span class="rng"><button class="val" id="setBigV" aria-expanded="false" aria-label="Размер шрифта"></button><span class="pop hidden"><input type="range" id="setBig" min="0" max="5" step="1" aria-label="Размер шрифта"></span></span></div>
     <div class="srow"><span>Обратный перевод — фраз за раз</span><span class="rng"><button class="val" id="setBtNV" aria-expanded="false" aria-label="Обратный перевод — фраз за раз"></button><span class="pop hidden"><input type="range" id="setBtN" min="1" max="3" step="1" aria-label="Обратный перевод — фраз за раз"></span></span></div>
+    <a class="srow go hidden" id="setPov" role="switch" aria-checked="false" href="#settings"><span>Не поворачивать экран</span><span class="sw" aria-hidden="true"><i></i></span></a>
     <a class="srow go hidden" id="setFraza" href="intent://fraza#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end"><span>Фраза на экране блокировки</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
-    <div class="srow obn hidden" id="setObnRow"><a class="btn wide" id="setObn" href="intent://fraza/obnovlenie?srazu=1#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end">Обновить программу</a><p class="small muted" id="setVer"></p></div>
   </section>
-  <!-- «О программе» и учётная запись — снова в настройках, каждая своим блоком (Ваше слово 28.11.2026; с 26.11 были значками вверху) -->
-  <section class="card set"><a class="srow go" id="aboutOpen" href="#about"><span>О программе</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a></section>
   <section class="card set-acct" aria-label="Учётная запись">
     <h2>Учётная запись</h2>
     <p id="acctWho"></p><p class="small muted" id="acctSync"></p>
     <button class="btn" id="signOut">Выйти</button><p class="err" id="signInErr"></p>
+    <!-- только Антону (EK.admin); в одной плашке с учётной записью (Ваше слово 23.12.2026) -->
+    <details class="howto us-blok hidden" id="setUsers">
+      <summary><span>Пользователи</span><svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+      <div>
+        <div id="usList" class="us"></div>
+        <form id="usAdd" class="us-add">
+          <h3>Добавить</h3>
+          <input id="usEmail" type="email" placeholder="адрес Gmail" autocomplete="off" required>
+          <input id="usNote" type="text" placeholder="имя" autocomplete="off">
+          <label class="gal"><input id="usEkm" type="checkbox" checked>Разрешить в Экмафиси</label>
+          <label class="gal"><input id="usPer" type="checkbox">Разрешить в переводчике</label>
+          <button class="btn" type="submit">Добавить</button>
+          <p class="small muted" id="usMsg"></p>
+        </form>
+      </div>
+    </details>
   </section>
-  <details class="card howto hidden" id="setUsers">
-    <summary><h2>Пользователи</h2><svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
+  <!-- раскрывается на месте: обновление с версией (Android) и как пользоваться (Ваше слово 23.12.2026) -->
+  <details class="card howto opr" id="setAbout">
+    <summary><span>О программе</span><span class="st-sum"><span class="muted" id="setNov"></span><svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
     <div>
-      <div id="usList" class="us"></div>
-      <form id="usAdd" class="us-add">
-        <h3>Добавить</h3>
-        <input id="usEmail" type="email" placeholder="адрес Gmail" autocomplete="off" required>
-        <input id="usNote" type="text" placeholder="имя" autocomplete="off">
-        <label class="gal"><input id="usEkm" type="checkbox" checked>Разрешить в Экмафиси</label>
-        <label class="gal"><input id="usPer" type="checkbox">Разрешить в переводчике</label>
-        <button class="btn" type="submit">Добавить</button>
-        <p class="small muted" id="usMsg"></p>
-      </form>
-    </div>
-  </details>
-  <p class="small muted set-foot" id="setSlv"></p>
-</main>
-
-<!-- «Статистика» (28.11.2026, docs/zamysel.md «Статистика — решено 28 ноября 2026»): по языку; флаги — если занимались на двух -->
-<main id="stat" class="hidden">
-  <div class="bar"><span class="ttl">Статистика</span><span class="st-flags" id="stFlags"></span></div>
-  <section class="card st-lvl" id="stLvl"></section>
-  <section class="card" id="stDay"></section>
-  <section class="card" id="stDni"></section>
-  <section class="card" id="stRezh"></section>
-</main>
-
-<!-- ⓘ — о программе: как пользоваться («Итог» убран 26.11.2026 — прогресс на сервере) -->
-<main id="about" class="hidden">
-  <section class="card howto-txt">
+      <div class="obn hidden" id="setObnRow"><a class="btn wide" id="setObn" href="intent://fraza/obnovlenie?srazu=1#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end">Обновить программу</a><p class="small muted" id="setVer"></p></div>
       <p>Каждый текст учится тремя способами — любым, в каком хочется порядке:</p>
       <ul>
         <li><b>Повторение</b> — слушайте фразу и повторяйте вслух, пока она не начнёт говориться сама.</li>
@@ -859,7 +853,18 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
       <p><b>На слух</b> (на полке) — фраза, перевод и снова фраза, потом пауза; руки свободны. Свайп — следующая или предыдущая фраза; слово: нажать — словарь, подержать — происхождение.</p>
       <p>Цвет фразы ставите сами: шапочка — «уже знаю», в обратном переводе — «трудно» и «не знаю».</p>
       <p>Новый текст — только когда сами его откроете. Слово: нажать — перевод, подержать — происхождение. Карточки листаются свайпом влево и вправо.</p>
-  </section>
+      <p class="muted set-foot" id="setSlv"></p>
+    </div>
+  </details>
+</main>
+
+<!-- «Статистика» (28.11.2026, docs/zamysel.md «Статистика — решено 28 ноября 2026»): по языку; флаги — если занимались на двух -->
+<main id="stat" class="hidden">
+  <div class="bar"><span class="ttl">Статистика</span><span class="st-flags" id="stFlags"></span></div>
+  <section class="card st-lvl" id="stLvl"></section>
+  <section class="card" id="stDay"></section>
+  <section class="card" id="stDni"></section>
+  <section class="card" id="stRezh"></section>
 </main>
 
 <!-- «На слух» (26.11.2026): фраза на языке → 1 с → по-русски → 1 с → снова на языке → пауза (10–120 с) → следующая.

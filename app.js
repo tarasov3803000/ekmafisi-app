@@ -299,7 +299,7 @@ const tallyHtml = (c, n) => ['g', 'y', 'r'].map(k => `<span style="width:${c[k] 
    (домик, системное «назад», «‹ Режим») — слева; название текста переезжает с карточки полки в заголовок и обратно.
    Подмена видимости — в обратном вызове перехода (кадром позже): содержимое нового экрана рисуется сразу, пока он скрыт;
    что требует видимого экрана (фокус в поле), — через afterShow. Без поддержки или при «меньше движения» — сразу, как раньше */
-const SCREENS = ['shelf', 'settings', 'stat', 'about', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'frazy', 'glagoly', 'glgo', 'sprav'];
+const SCREENS = ['shelf', 'settings', 'stat', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'frazy', 'glagoly', 'glgo', 'sprav'];
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 let vtTo = null, navDir = 'fwd', vtEl = null;  /* vtTo — экран, на который идёт переход; vtEl — нажатая карточка текста */
 const vtQ = [];
@@ -464,7 +464,7 @@ function goBack(fallback) {  /* открыто ссылкой прямо сюд�
 }
 function goShelf() { const n = depth(); if (n > 0) backOr(n, ''); else goTo(''); }  /* на полку: все шаги назад до неё — системное «назад» потом не вернёт в занятие */
 function parseHash(h) {
-  if (['settings', 'stat', 'about', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'glagoly', 'glgo'].includes(h)) return { v: h };
+  if (['settings', 'stat', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'glagoly', 'glgo'].includes(h)) return { v: h };
   if (h === 'sprav' || h.startsWith('sprav/')) return { v: 'sprav', path: h.split('/').slice(1).filter(Boolean) };  /* #sprav[/глава[/правило]] — «Справочник» */
   if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym|/pis|/skl] — статья, её таблицы или происхождение */
     const r = h.length > 7 ? decodeURIComponent(h.slice(7)) : null, m = r && r.match(/\/(tab|etym|hist|pis|skl)$/);
@@ -475,7 +475,7 @@ function parseHash(h) {
 }
 function applyLoc(force) {  /* force — первый вход: экран рисуется, даже если уже виден */
   const t = parseHash(curHash()), sh = history.state && history.state.sheet;
-  if (['shelf', 'settings', 'stat', 'about', 'nasluh', 'words', 'fraza'].includes(t.v)) { if (force || !shown(t.v)) show(t.v); }
+  if (['shelf', 'settings', 'stat', 'nasluh', 'words', 'fraza'].includes(t.v)) { if (force || !shown(t.v)) show(t.v); }
   else if (t.v === 'check') { if (force || !shown('check')) checkOpen(); }
   else if (t.v === 'slovar') { if (force || !shown('slovar')) show('slovar'); slvPokaz().show(t.l, t.m); }
   else if (t.v === 'soberi') { if (force || !shown('soberi')) soberiOpen(); }
@@ -497,17 +497,22 @@ window.addEventListener('popstate', () => { navDir = depth() < lastD ? 'back' : 
 
 /* --- полка --- */
 const fraz = n => `${n} ${plural(n, 'фраза', 'фразы', 'фраз')}`;
+const SHIR = matchMedia('(min-width: 960px)');  /* полка в два столбца — как в index.html */
+SHIR.addEventListener('change', () => { if (shown('shelf')) renderShelf(); });
 const CHEV_R = '<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 function renderShelf() {
   /* язык не выбран — сначала выбор; выбран — на полке только его тексты */
   $('langPick').classList.toggle('hidden', !!G.lang);
   $('shelfList').classList.toggle('hidden', !G.lang);
   $('shelfSide').classList.toggle('hidden', !G.lang);
+  /* текст, с которым работали последним, — на полке один раз (Ваше слово 23.12.2026): на широком экране — первой карточкой «Текстов»
+     с пометкой «Продолжить», на телефоне — ведущей карточкой сверху, а в «Текстах» его нет */
+  const last = G.lang && LIB.find(m => m.id === lastId() && (m.lang || 'el') === G.lang), lead = last && !SHIR.matches;
   /* карточка текста: уровень и «N из M» (выучено — зелёные) или «✓ выучен»; название, перевод, источник, полоса цветов */
   const textHtml = m => {
-    const pr = progOf(m), c = counts(m, pr.colors), n = m.phrases.length, all = c.g === n;
+    const pr = progOf(m), c = counts(m, pr.colors), n = m.phrases.length, all = c.g === n, ved = m === last;
     return `<button class="card text" data-id="${m.id}">
-      <span class="top"><span class="row" style="gap:6px"><span class="chip lang" title="${esc(LG(m).name)}">${esc(LG(m).chip)}</span><span class="chip">${esc(m.level)}</span></span><span class="meta2${all ? ' okk' : ''}">${all ? '✓ выучен' : c.g ? `${c.g} из ${n}` : fraz(n)}</span></span>
+      <span class="top"><span class="row" style="gap:6px"><span class="chip lang" title="${esc(LG(m).name)}">${esc(LG(m).chip)}</span><span class="chip">${esc(m.level)}</span>${ved ? '<span class="eyebrow">Продолжить</span>' : ''}</span><span class="meta2${all ? ' okk' : ''}">${all ? '✓ выучен' : c.g ? `${ved ? 'выучено ' : ''}${c.g} из ${n}` : fraz(n)}</span></span>
       <span class="t">${esc(TTL(m))}</span>
       <span class="tru">${esc(m.title)}</span>
       <span class="meta2 src">${esc(AUTHOR(m))}, «${esc(m.source.channel)}»</span>
@@ -515,14 +520,14 @@ function renderShelf() {
     </button>`;
   };
   /* «Тексты» свёрнуты или раскрыты — высотой (по уровням, включённым в настройках: onShelf); на широком экране всегда раскрыты */
-  const open = txOpen(), list = LIB.filter(onShelf);
+  const open = txOpen(), list = LIB.filter(m => onShelf(m) && m !== last);
+  if (last && SHIR.matches) list.unshift(last);
   $('txFold').setAttribute('aria-expanded', String(open)); $('txWrap').classList.toggle('open', open);
-  $('txN').textContent = list.length || '';
+  $('txN').textContent = list.length || ''; $('txFold').classList.toggle('hidden', !list.length);
   $('texts').innerHTML = list.map(textHtml).join('');
   /* ведущая карточка «Продолжить» — текст, с которым работали последним (единственный приподнятый предмет полки); нажатие — сам текст */
-  const last = G.lang && LIB.find(m => m.id === lastId() && (m.lang || 'el') === G.lang);
-  $('lastText').classList.toggle('hidden', !last);
-  if (last) {
+  $('lastText').classList.toggle('hidden', !lead);
+  if (lead) {
     const c = counts(last, progOf(last).colors), n = last.phrases.length;
     $('lastText').innerHTML = `<button class="card lead" data-id="${last.id}">
       <span class="row1"><span class="eyebrow">Продолжить</span><span class="chip">${esc(last.level)}</span></span>
@@ -540,7 +545,7 @@ function renderShelf() {
     $('chkSt').classList.toggle('on', !!n);
     chk.disabled = !n;
     if (n && tools.firstElementChild !== chk) tools.prepend(chk);
-    if (!n && tools.lastElementChild !== chk) tools.append(chk);
+    if (!n && chk.nextElementSibling !== $('slvOpen')) $('slvOpen').before(chk);  /* «Словарь» — всегда последним */
     if (SB_YAZ.includes(G.lang)) { const k = sbStep(G.lang), x = ladder(G.lang).find(y => y.k === k); $('sbSt').textContent = `ступень ${k}${x ? ' · ' + x.t.split(/[:,(]/)[0].trim() : ''}`; }
     $('nsSt').textContent = (nsSrcOk(G.nsSrc) && (G.nsSrc || 'slovar') === 'slovar' ? 'из словаря' : 'из обучения') + (G.nsHard ? ' · сложные' : '');
     const fn = IST.filter(r => (r.lang || 'el') === G.lang).length;
@@ -558,6 +563,9 @@ function renderShelf() {
   glPaintTile();  /* «Неправильные глаголы» — у английского (9.12.2026) */
   $('spCard').classList.toggle('hidden', !['el', 'en'].includes(G.lang || 'el'));  /* «Справочник» — у греческого (10.12.2026) и английского (21.12.2026) */
   $('spCard').querySelector('small').textContent = G.lang === 'en' ? 'грамматика: времена, глагол, предложение, имя' : 'грамматика: письмо, имя, глагол, предложение';
+  /* последняя плитка без пары (у английского их семь) — во всю ширину */
+  const pl = [...$('shelfTools').children].filter(x => !x.classList.contains('hidden'));
+  pl.forEach((x, i) => x.classList.toggle('odna', i === pl.length - 1 && i % 2 === 0));
   /* гость: открыто своё (пересказы, своя озвучка); прочие тексты — по ролику или фильму — только своим, после входа */
   const gn = EK.guest && G.lang;
   $('guestNote').classList.toggle('hidden', !gn);
@@ -657,10 +665,17 @@ function renderSettings() {
   /* srazu=1: с 1.8 родная часть сверяется и ставит сразу, без своего экрана (ответ — всплывающей строкой); 1.7 и раньше — открывает экран обновления */
   $('setFraza').href = andrUrl('fraza'); $('setObn').href = andrUrl('fraza/obnovlenie?srazu=1');
   $('setVer').textContent = verTxt();
+  /* есть новее — видно и на свёрнутом «О программе» */
+  const a = isAndr() && apk(); $('setNov').textContent = a && a.ps > a.vs ? `есть ${a.posl}` : '';
+  /* «Не поворачивать экран»: странице Chrome поворот не подчиняется, его держит родная часть (с 1.11, она и сообщает pov в адресе
+     запуска); где запретить нельзя — в браузере, на iPhone, в прежнем APK — строки нет */
+  const pov = a && a.pov; $('setPov').classList.toggle('hidden', !pov);
+  $('setPov').setAttribute('aria-checked', String(pov === 'net'));
+  $('setPov').href = andrUrl('fraza/povorot?net=' + (pov === 'net' ? 0 : 1));
   /* «Статистика ›» — справа ступень текущего языка */
   if (G.lang && LIB.length) { const w = wordStats(), st = stupen(G.lang, w.ok); $('setStatSum').textContent = st.cur ? `${st.cur} · ${nf(w.ok)}` : `до ${st.next} · ${nf(w.ok)}`; }
-  /* число статей словаря — простым текстом в конце экрана (Ваше слово 28.11.2026) */
-  $('setSlv').textContent = window.Slovar && Slovar.opisanie ? Slovar.opisanie() : '';
+  /* число статей словаря — последней строкой «О программе» (Ваше слово 23.12.2026) */
+  $('setSlv').textContent = window.Slovar && Slovar.opisanie && Slovar.opisanie() ? Slovar.opisanie() + ' словаря' : '';
   paintFlag();
   $('setBtN').value = G.btN || 3; $('setBtNV').textContent = G.btN || 3;
   closePops();
@@ -686,8 +701,9 @@ function paintFlag() {
 }
 $('setLang').onclick = () => { G.lang = nextLang(); saveG(); renderSettings(); };
 /* приписка под «Обновить программу»: версия приложения и последняя ли она — по прошлой сверке родной части (адрес запуска, с 1.8) */
+const apk = () => { try { return JSON.parse(localStorage.getItem('ekmafisi.apk')); } catch (e) { return null; } };
 function verTxt() {
-  let a = null; try { a = JSON.parse(localStorage.getItem('ekmafisi.apk')); } catch (e) {}
+  const a = apk();
   if (!a || !a.v) return 'Версия 1.7 или раньше — обновите, и здесь будет номер';
   if (!a.ps) return `Версия ${a.v}`;
   return a.ps > a.vs ? `Версия ${a.v} — есть новее: ${a.posl}` : `Версия ${a.v} — последняя`;
@@ -711,8 +727,6 @@ document.querySelectorAll('.rng .val').forEach(b => b.onclick = () => {
   closePops(r); b.setAttribute('aria-expanded', String(open));
 });
 document.addEventListener('click', e => { if (!e.target.closest('.rng')) closePops(); });
-/* «О программе» — строкой в настройках (с 28.11.2026; до того значок ⓘ вверху) */
-$('aboutOpen').onclick = e => { e.preventDefault(); if (!shown('about')) { push('about'); show('about'); } };
 /* значок учётной записи: адрес и «Выйти» (или «Войти через Google») — окошком под значком */
 
 function setText(id, quiet) {  /* quiet — для «Проверки»: текст нужен, последний текст полки не трогаем */
