@@ -242,8 +242,10 @@ const sozdat = LANG => {
      Новая версия — как у словаря: при первом обращении, при возврате в приложение (не чаще раза в 5 минут); подменяет сразу.
      Экмафиси зовёт etimLoad() сам, без словаря: строке «Происхождение ›» в карточке слова словарь на 24 МБ не нужен. */
   const ECACHE = EL ? 'ekmafisi-etim-v1' : `ekmafisi-etim-${LANG}-v1`, EPTR = LANG + '/etim.json';
-  /* eNet — у языка статей о происхождении пока нет (указатель 404, как у английского 27.11.2026): до перезагрузки страницы
-     не спрашиваем снова, статьи нет (null), строки «Происхождение ›» нет */
+  /* английский (23.12.2026, tools/etim_en_telefon.py) — тот же вид файла: en/etim.json → en/etim-<отп>.txt.gz (≈ 1,1 МБ); при запуске
+     не качается — только когда открыли статью словаря, карточку английского слова или его происхождение.
+     eNet — у языка статей о происхождении нет (указатель 404): до перезагрузки страницы не спрашиваем снова, статьи нет (null),
+     строки «Происхождение ›» нет */
   let E = null, eLoading = null, eChecking = null, eChecked = 0, eListen = false, eNet = false;
   function eRazobrat(buf, p) {
     const u8 = new Uint8Array(buf), ix = new Map(), bx = new Map();
@@ -398,6 +400,26 @@ const sozdat = LANG => {
   /* слово, которого в словаре нет (τίθημι, ἔργον, νέμω), — отсылкой на живое (θέτω, έργο, νέμομαι): карта статьи e.k
      (tools/etim_ssylki.py, 8.12.2026); лемма проверена при сборке, здесь — только что она есть в открытом словаре */
   const eKarta = (k, c) => { const l = k && (k[c] || k[c.normalize('NFC')]); return l && D && by(l) !== undefined ? l : null; };
+  /* английская статья (23.12.2026): латиницей в ней и латынь, и французский, и древнеанглийский — «air», «causa» там не английские.
+     Ссылками — только слова семьи и источников «(English)» (enSl), и не после пометы чужого языка («лат. animal», «старофранцузское age») */
+  const ENWS = /[\p{L}\p{M}]+(?:['’-][\p{L}\p{M}]+)*/gu;
+  const CHUZH = /(?:(?:лат|фр|франц|греч|нем|нидерл|голл|ит|итал|исп|порт|сканд|норв|исл|кельт|ирл|гэльск|англ)\.|(?:^|[^а-яё-])(?!английск)[а-яё-]*(?:ск|цк)(?:ий|ого|ому|ое|ая|ой|ом|им|ую|ие|их)|латын[ьи]|идиш|иврит[а-я]*)\s+[„“"«]?$/i;
+  const enSl = e => new Set([...(e.f || []).map(x => x[0]), ...(e.i || []).map(x => (x.match(/^en\.wiktionary: (.+) \(English\)$/) || [])[1])]
+    .filter(x => x && !/^-|-$/.test(x)).map(x => x.toLowerCase()));
+  function enSsylka(w, own, html) {  /* английское слово → статья словаря (нажатие) и своё происхождение (удержание) */
+    const ke = eSsylka(w), kd = D ? (by(w) !== undefined ? w : slovoLemma(w)) : null, e = ke && ke !== own && ke, d = kd && kd !== own && kd;
+    return e || d ? `<span class="ety-w" lang="en" data-lang="en"${d ? ` data-slv="${esc(d)}"` : ''}${e ? ` data-ety="${esc(e)}"` : ''}>${html}</span>` : html;
+  }
+  function enSlova(t, own, sl) {
+    let h = '', at = 0;
+    for (const m of t.matchAll(ENWS)) {
+      const w = m[0], i = m.index;
+      if (isGr(w)) { h += esc(t.slice(at, i)) + `<span lang="el">${esc(w)}</span>`; at = i + w.length; continue; }
+      if (!sl.has(w.toLowerCase()) || /[-*]$/.test(t.slice(0, i)) || t[i + w.length] === '-' || CHUZH.test(t.slice(0, i))) continue;
+      h += esc(t.slice(at, i)) + enSsylka(w, own, esc(w)); at = i + w.length;
+    }
+    return h + esc(t.slice(at));
+  }
   function eSlova(t, own, k) {
     /* часть слова («κειμ-», «-ήλιος») — не ссылка: суффикс -ήλιος не слово ήλιος «солнце».
        Ссылка: data-slv — статья словаря (нажатие), data-ety — своя статья о происхождении (удержание; словарной нет — и нажатие) */
@@ -415,7 +437,7 @@ const sozdat = LANG => {
     const e = (d && etimSync(d)) || (el.dataset.ety && etimSync(el.dataset.ety)) || null;
     const s = r ? r.s : e && (e.s || el.dataset.ety), z = r ? r.z : e && e.z ? e.z.split(/;\s*/) : [];
     if (!s) return '';
-    return `<div class="w"><b lang="el">${esc(s)}</b><span class="p">${e && e.p && !r ? esc(e.p) : ''}</span></div>`
+    return `<div class="w"><b lang="${LANG}">${esc(s)}</b><span class="p">${e && e.p && !r ? esc(e.p) : ''}</span></div>`
       + z.slice(0, 3).map(x => `<div class="z">${esc(x)}</div>`).join('') + (e && e.g ? `<div class="g">${esc(e.g)}</div>` : '');
   }
   function tipShow(el) {
@@ -429,10 +451,11 @@ const sozdat = LANG => {
     tipEl.style.top = (b.bottom + 6 + hh < innerHeight - 8 ? b.bottom + 6 : Math.max(8, b.top - hh - 6)) + 'px';
   }
   function tipHide() { clearTimeout(tipT); tipW = null; if (tipEl) tipEl.classList.add('hidden'); }
-  if (EL) {
+  {
     document.addEventListener('pointerover', e => {
       if (e.pointerType !== 'mouse') return;
-      const el = e.target.closest && e.target.closest('.ety-w'); if (el === tipW) return;
+      let el = e.target.closest && e.target.closest('.ety-w'); if (el && (el.dataset.lang || 'el') !== LANG) el = null;  /* слово другого языка — его словарю */
+      if (el === tipW) return;
       tipHide(); if (!el) return;
       tipW = el; tipT = setTimeout(() => tipW === el && tipShow(el), 300);
     });
@@ -444,35 +467,36 @@ const sozdat = LANG => {
     return `<li><a href="https://${m[1]}.wiktionary.org/wiki/${encodeURIComponent(m[2])}" target="_blank" rel="noopener">${esc(s)}</a></li>`;
   }
   function etimHtml(l, e, slovo, zakaz) {  /* slovo — заголовок, когда статьи нет (слово с артиклем из словаря); zakaz — слово своего словаря: можно заказать статью */
-    if (!e) return `<article class="ety"><header class="ety-shapka"><h2 lang="el">${esc(slovo || l)}</h2></header>${zakaz && EL ? eZona(l) : '<p class="ety-net">Статьи пока нет.</p>'}</article>`;
+    if (!e) return `<article class="ety"><header class="ety-shapka"><h2 lang="${LANG}">${esc(slovo || l)}</h2></header>${zakaz && EL ? eZona(l) : '<p class="ety-net">Статьи пока нет.</p>'}</article>`;
+    const sl = EL ? null : enSl(e), tx = x => EL ? eSlova(x, l, e.k) : enSlova(x, l, sl);  /* слова текста — ссылками своего языка */
     const sec = (t, body) => body ? `<section><h3>${t}</h3>${body}</section>` : '';
-    return `<article class="ety"><header class="ety-shapka"><div class="ety-h"><h2 lang="el">${esc(e.s || l)}</h2>${confHtml(e.d)}${kopBtn(l)}</div>
+    return `<article class="ety"><header class="ety-shapka"><div class="ety-h"><h2 lang="${LANG}"${EL ? '' : ` style="--n:${shirina(e.s || l)}"`}>${esc(e.s || l)}</h2>${confHtml(e.d)}${kopBtn(l)}</div>
         ${e.z ? `<p class="ety-znach">${e.p ? `<span class="ety-pos">${esc(e.p)}</span> ` : ''}${esc(e.z)}</p>` : ''}</header>
-      ${e.r ? `<p class="ety-razbor">${eSlova(e.r, l, e.k)}</p>` : ''}
-      ${e.a ? `<p class="ety-alt">${eSlova(e.a, l, e.k)}</p>` : ''}
+      ${e.r ? `<p class="ety-razbor">${tx(e.r)}</p>` : ''}
+      ${e.a ? `<p class="ety-alt">${tx(e.a)}</p>` : ''}
       ${sec('Как пишется [и] и [о]', e.o && `<ul class="ety-pis">${e.o.map(([ch, vid, po]) => `<li><b>${eSlova(ch, l, e.k)}</b>${vid ? ` <span class="ety-lng">${esc(vid)}</span>` : ''}${po ? ' — ' + eSlova(po, l, e.k) : ''}</li>`).join('')}</ul>`)}
-      ${sec('Семья в греческом', e.f && `<ul class="ety-fam">${e.f.map(([w, ru]) => `<li>${eSlova(w, l, e.k)}${ru ? ' — ' + esc(ru) : ''}</li>`).join('')}</ul>`)}
+      ${sec(EL ? 'Семья в греческом' : 'Семья в английском', e.f && `<ul class="ety-fam">${e.f.map(([w, ru]) => `<li>${EL ? eSlova(w, l, e.k) : enSsylka(w, l, esc(w))}${ru ? ' — ' + esc(ru) : ''}</li>`).join('')}</ul>`)}
       ${sec('В русском, английском, латыни', e.v && `<ul class="ety-fam">${e.v.map(([w, lg, n]) => `<li><b>${esc(w)}</b> <span class="ety-lng">${esc([lg, n].filter(Boolean).join(', '))}</span></li>`).join('')}</ul>`)}
       ${sec('В церковном языке', e.c && `<p>${eSlova(e.c, l, e.k)}</p>`)}
-      ${e.h ? `<aside class="ety-hook"><h3>Зацепка</h3><p>${eSlova(e.h, l, e.k)}</p></aside>` : ''}
+      ${e.h ? `<aside class="ety-hook"><h3>Зацепка</h3><p>${tx(e.h)}</p></aside>` : ''}
       ${e.i ? `<details class="ety-ist"><summary>Источники</summary><ol>${e.i.map(eIst).join('')}</ol></details>` : ''}${WIKI}</article>`;
   }
   /* строка «Происхождение ›» с выжимкой — в статье словаря и в карточке слова Экмафиси */
   /* история просмотров статей о происхождении — общая с Экмафиси: тот же адрес github.io — то же хранилище, ключ ekmafisi.<id>.etym,
-     строки { id, l, t } (app/app.js, openEtym). На сервер — очередью EK.queueLog: её отправляет Экмафиси при синхронизации
+     строки { id, l, t, g } — g язык, у греческого его нет (app/app.js, openEtym). На сервер — очередью EK.queueLog: её отправляет Экмафиси при синхронизации
      («Словарь» синхронизацию не ведёт), а чужие устройства приходят в эту историю тоже через Экмафиси */
   const ekey = () => window.EK && EK.uid ? 'ekmafisi.' + EK.uid + '.etym' : null;
   const uuid = () => crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random() * 16 | 0; return (c === 'x' ? r : (r & 3 | 8)).toString(16); });
   function etimZapis(l) {
     const k = ekey(); if (!k || !l) return;
     const id = uuid(), at = new Date().toISOString(), log = readJ(k) || [];
-    log.push({ id, l, t: at.slice(0, 16) });
+    log.push(EL ? { id, l, t: at.slice(0, 16) } : { id, l, t: at.slice(0, 16), g: LANG });  /* g — язык; нет — греческий */
     try { localStorage.setItem(k, JSON.stringify(log)); } catch (e) {}
     if (EK.queueLog) EK.queueLog({ id, at, kind: 'etym', lang: LANG, lemma: l });
   }
   function etimIstoriya() {  /* [{ l, n, t }] — последние сверху */
     const seen = new Map();
-    (readJ(ekey()) || []).forEach((x, i) => { const s = seen.get(x.l) || { l: x.l, n: 0, t: '', i: 0 }; s.n++; if (x.t >= s.t) { s.t = x.t; s.i = i; } seen.set(x.l, s); });
+    (readJ(ekey()) || []).forEach((x, i) => { if ((x.g || 'el') !== LANG) return; const s = seen.get(x.l) || { l: x.l, n: 0, t: '', i: 0 }; s.n++; if (x.t >= s.t) { s.t = x.t; s.i = i; } seen.set(x.l, s); });
     return [...seen.values()].sort((a, b) => b.t.localeCompare(a.t) || b.i - a.i);  /* время — до минуты: в одну минуту — по порядку записи */
   }
   const raz = n => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'раза' : 'раз';
@@ -483,11 +507,12 @@ const sozdat = LANG => {
   /* под статьёй (Ваше слово 12.12.2026): разбор «как пишется» — сразу раскрыт, без заголовка и без сворачивания, от статьи
      отделён чертой; в слове нечего выбирать — ничего. «Происхождение ›» нет (вход — долгим касанием слова), «Склонение ›» нет
      (таблица — касанием слова). Корни — из статьи о происхождении: файл открылся позже — блок перерисуется (.slv-ety) */
-  const etyRows = (l, s, e) => { if (!(EL && window.Pravopis && s)) return '';
+  /* английский: «Происхождение ›» с выжимкой — видимый вход под статьёй (23.12.2026); разбора «как пишется» у него нет */
+  const etyRows = (l, s, e) => { if (!EL) return etimRow(l, e); if (!(window.Pravopis && s)) return '';
     const pl = Pravopis.places(bezArt(s.s), l, pisPos(s), e && e.o);
     return pl.length ? `<div class="pv pv-art">${Pravopis.listHtml(pl)}</div>` : ''; };
   const WIKI = '<p class="slv-wiki">Викисловарь</p>';  /* подпись источника — CC BY-SA её требует (Ваше слово 12.12.2026: одним словом) */
-  const etimRow = (l, e) => e && e.g ?`<button class="ety-row" data-ety="${esc(l)}"><span class="k">Происхождение ›</span><span class="g">${esc(e.g)}</span></button>` : '';
+  const etimRow = (l, e) => e && e.g ?`<button class="ety-row" data-ety="${esc(l)}"${EL ? '' : ` data-lang="${LANG}"`}><span class="k">Происхождение ›</span><span class="g">${esc(e.g)}</span></button>` : '';
 
   /* --- поиск: двоичный по ключам-байтам UTF-8 (порядок байтов = порядок, в котором их сложил tools/slovar_telefon.py) --- */
   function cmp(ix, j, q) {  /* ключ j против запроса q (байты) */
@@ -983,6 +1008,10 @@ const sozdat = LANG => {
 .ety p, .ety ul, .ety ol { margin: 0; }
 .ety-shapka { display: grid; gap: 4px; }
 .ety h2 { font: 600 var(--t-3xl)/1.15 var(--f-el); margin: 0; letter-spacing: 0; text-transform: none; color: var(--ink); }
+/* английское слово длиннее строки (congratulations, крупный шрифт) — мельче, по ширине букв --n (в em, shirina), значки остаются в карточке (23.12.2026) */
+.ety:has(h2[lang="en"]) { grid-template-columns: minmax(0, 1fr); }  /* длинное слово текста переносится, карточку не растягивает */
+.ety-shapka:has(h2[lang="en"]) { container-type: inline-size; }
+.ety-h h2[lang="en"] { font-size: min(var(--t-3xl), calc((100cqw - 112px - 4 * var(--up, 0px)) / var(--n))); min-width: 0; overflow-wrap: anywhere; }
 .ety-pos { color: var(--muted); font-size: .9em; margin-right: 4px; }
 .ety h3 { font: 700 var(--t-xs)/1.3 var(--f-ui); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
 .ety-conf { flex: none; width: 1.15em; height: 1.15em; display: inline-grid; place-items: center; border-radius: .26em; background: color-mix(in srgb, currentColor 14%, transparent); cursor: default; -webkit-touch-callout: none; user-select: none; }
@@ -1384,6 +1413,8 @@ const sozdat = LANG => {
     if (h1.scrollWidth > h1.clientWidth) h1.classList.add('wrap');
   }
   /* греческие слова — каждое в <span class="slv-w">: касание открывает статью (текст уже экранирован, греческие буквы esc не трогает) */
+  /* ширина английского слова жирной антиквой, в em, с запасом: m и w широкие, i и l узкие */
+  const shirina = w => [...w].reduce((s, c) => s + (/[mwMW]/.test(c) ? .98 : /[iljtfr'’ .-]/.test(c) ? .42 : /[A-Z]/.test(c) ? .76 : .62), 0).toFixed(2);
   const GRW = /[\u0370-\u03ff\u1f00-\u1fff]+/g;
   /* английское слово — с апострофом внутри (don't, I'm); «&amp;» и прочие замены esc — не слова */
   const ENW = /&[a-z]+;|[A-Za-z]+(?:['’][A-Za-z]+)*/g;
@@ -1852,7 +1883,7 @@ const sozdat = LANG => {
         const v = hq.value.trim(), g = gr(v), r = ru(v);
         const rows = items.map(x => Object.assign({ e: etimSync(x.l) || null }, x))
           .filter(x => !v || gr(x.l).includes(g) || (x.e && (gr(x.e.s || '').includes(g) || ru(x.e.z || '').includes(r))));
-        box.innerHTML = rows.length ? rows.map(x => `<button data-l="${esc(x.l)}"><span class="w"><span lang="el">${esc((x.e && x.e.s) || x.l)}</span>${x.e && x.e.z ? ` <span class="r">${esc(x.e.z.split(';')[0])}</span>` : ''}</span>`
+        box.innerHTML = rows.length ? rows.map(x => `<button data-l="${esc(x.l)}"><span class="w"><span lang="${LANG}">${esc((x.e && x.e.s) || x.l)}</span>${x.e && x.e.z ? ` <span class="r">${esc(x.e.z.split(';')[0])}</span>` : ''}</span>`
           + `<span class="t">${x.e && x.e.g ? esc(x.e.g) + ' · ' : ''}${x.n} ${raz(x.n)}</span></button>`).join('')
           : `<p>${items.length ? 'Ничего не найдено.' : 'Пока пусто: статью о происхождении открывает долгое нажатие на слово.'}</p>`;
       };
@@ -1915,7 +1946,7 @@ const sozdat = LANG => {
     const zakryt = msg => { konec = true; bar.classList.add('hidden'); if (msg) st.textContent = msg; else status(); };
     api.ready = load(hod)
       .then(d => { clearTimeout(slow); d.s ? zakryt() : d.sP.then(() => zakryt(), e => zakryt(navigator.onLine ? 'Статьи словаря не догрузились — откройте словарь ещё раз.' : 'Статьи словаря не догрузились: пропала связь. Откройте словарь ещё раз со связью.'));
-        if (q.value.trim()) run(); api.show(want, wantM); etimLoad().catch(e => console.warn('slovar: этимология', e)); })
+        if (q.value.trim()) run(); api.show(want, wantM); if (EL) etimLoad().catch(e => console.warn('slovar: этимология', e)); })
       .catch(e => { clearTimeout(slow); zakryt(e.message || String(e)); });
     return api;
   }

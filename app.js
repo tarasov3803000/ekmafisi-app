@@ -868,6 +868,7 @@ function glossHtml(w, p, k) {
   if (!isEl) h += enSlHtml(w.l, L);
   /* «Происхождение ›» с выжимкой — второй путь к статье, для тех, кто про долгое нажатие не знает (решение 5.11.2026) */
   if (!M || M.lang === 'el') h += Slovar.etimRow(w.l, Slovar.etimSync(w.l)) + pisRow(w, L) + sklRow(w, L);
+  else if (M.lang === 'en') h += enEtHtml(w.l);
   return h;
 }
 /* нажатое слово подсвечено в предложении, пока открыта его карточка */
@@ -907,12 +908,17 @@ function showInline(box, src, fn) {
   const w = src && src.closest('.w'); if (w) pickWord(w.closest('main') || document, w);
   box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
-function openEtym(l, src) {  /* src — откуда открыто: слово или ссылка; по нему — место статьи на широком экране */
+/* язык слова: у ссылок английской статьи — data-lang, у греческой его нет; у слова текста — язык текста (23.12.2026) */
+const etLang = el => (el && el.dataset.lang) || (el && el.matches('.ety-w, [data-ety]') ? 'el' : (M && M.lang) || 'el');
+function openEtym(l, src, lang = etLang(src)) {  /* src — откуда открыто: слово или ссылка; по нему — место статьи на широком экране */
   const log = read(EKEY) || [];
-  if ((!M || M.lang === 'el') && Slovar.etimSync(l) !== null) { const id = uuid(), at = now(); log.push({ id, l, t: at.slice(0, 16) }); write(EKEY, log); EK.queueLog({ id, at, kind: 'etym', lang: (M && M.lang) || 'el', lemma: l }); }
+  if (SLV_YAZ.includes(lang) && Slovar.yazyk(lang).etimSync(l) !== null) {
+    const id = uuid(), at = now(), x = { id, l, t: at.slice(0, 16) }; if (lang !== 'el') x.g = lang;  /* g — язык записи; нет — греческий */
+    log.push(x); write(EKEY, log); EK.queueLog({ id, at, kind: 'etym', lang, lemma: l });
+  }
   const box = inlineBox(src);
-  if (box) return showInline(box, src, b => renderEtym(l, b));
-  push(curHash(), { k: 'etym', l }); openSheet(history.state.sheet);
+  if (box) return showInline(box, src, b => renderEtym(l, b, lang));
+  push(curHash(), { k: 'etym', l, lang }); openSheet(history.state.sheet);
 }
 /* статья словаря из карточки слова (Ваше слово 27.11.2026) — окном поверх, на любом экране: тот же «Словарь», без поиска и списка;
    слово примера и «Происхождение ›» внутри — шаги истории, «назад» — на шаг выше */
@@ -937,7 +943,7 @@ function openSheet(sh) {
   $('eBody').classList.toggle('hidden', slv); $('eSlv').classList.toggle('hidden', !slv); $('eHist').classList.toggle('hidden', slv);
   $('etym').classList.toggle('e-slv', slv);  /* статья словаря — без шапки «Словарь» (Ваше слово 09.12.2026); не «slv»: так зовётся сетка словаря (slovar.js), окно сжималось и вставало посередине */
   if (slv) slvE(sh.lang).show(sh.l, sh.m);
-  else sh.k === 'hist' ? renderHist() : sh.k === 'pis' ? renderPis(sh) : sh.k === 'skl' ? renderSkl(sh) : sh.k === 'senses' ? renderSenses(sh.l) : sh.k === 'word' ? renderWord(sh.l) : renderEtym(sh.l);
+  else sh.k === 'hist' ? renderHist(sh.lang) : sh.k === 'pis' ? renderPis(sh) : sh.k === 'skl' ? renderSkl(sh) : sh.k === 'senses' ? renderSenses(sh.l) : sh.k === 'word' ? renderWord(sh.l) : renderEtym(sh.l, null, sh.lang);
   $('etym').classList.remove('hidden'); document.body.style.overflow = 'hidden'; ewLater();
 }
 function closeSheet() { sheetNow = null; $('etym').classList.add('hidden'); document.body.style.overflow = ''; }
@@ -986,7 +992,7 @@ addEventListener('keydown', e => {
   if (!sheetNow && !(history.state && history.state.sheet) && modeStep(dir)) return;
   if (dir > 0) history.forward(); else if (depth() > 0 || sheetNow) history.back(); else if (curHash()) goTo('');
 });
-$('eHist').onclick = () => { if (!sheetNow || sheetNow.k !== 'hist') { push(curHash(), { k: 'hist' }); openSheet(history.state.sheet); } };
+$('eHist').onclick = () => { if (!sheetNow || sheetNow.k !== 'hist') { push(curHash(), { k: 'hist', lang: (sheetNow && sheetNow.k === 'etym' && sheetNow.lang) || 'el' }); openSheet(history.state.sheet); } };
 let etymCur = null;  /* чья статья на виду: пока грузится, могли открыть другую */
 function headHtml(l, D) {
   const L = lexOf(l) || {}, p = phraseOf(l), forms = formsOf(L, D);
@@ -1014,17 +1020,18 @@ function renderSenses2(l, inl) {
   if (!D) { box.innerHTML = top + `<div class="e-head"><span class="lem">${esc(l)}</span></div><p class="muted">Статьи пока нет.</p>`; return; }
   box.innerHTML = top + headHtml(l, D) + sensesHtml(D.dict) + `<div class="e-foot"><span>Значения написаны ИИ (Claude) по Викисловарю (CC BY-SA); человеком — не проверено.</span></div>`;
 }
-/* статья о происхождении — общий вид с «Словарём» (app/slovar.js, etimHtml; файл el/etim-<отп>.txt.gz, tools/etim_telefon.py) */
-function renderEtym(l, inl) {
+/* статья о происхождении — общий вид с «Словарём» (app/slovar.js, etimHtml; файлы el/etim-<отп>.txt.gz, tools/etim_telefon.py, и en/etim-…, tools/etim_en_telefon.py) */
+function renderEtym(l, inl, lang = (M && M.lang) || 'el') {
   const [box, top] = boxOf(inl, 'Происхождение'), q = id => box.querySelector('#' + id);
   etymCur = l;
-  if (M && M.lang !== 'el') { box.innerHTML = top + `<div class="e-head"><span class="lem">${esc(l)}</span></div><p class="muted">Статей о происхождении для этого языка пока нет.</p>`; return; }
+  if (!SLV_YAZ.includes(lang)) { box.innerHTML = top + `<div class="e-head"><span class="lem">${esc(l)}</span></div><p class="muted">Статей о происхождении для этого языка пока нет.</p>`; return; }
+  const S = Slovar.yazyk(lang);  /* словарь и статьи — языка слова */
   /* заказанная статья пришла (app/slovar.js, «статья по нажатию — через Мак»): открыта она — перерисовать; экран ушёл — слушатель снять */
-  const onNew = ev => { if (!box.isConnected || etymCur !== l) return removeEventListener('etim-statya', onNew); if (ev.detail.lemma === l) draw(Slovar.etimSync(l)); };
+  const onNew = ev => { if (!box.isConnected || etymCur !== l) return removeEventListener('etim-statya', onNew); if (ev.detail.lemma === l) draw(S.etimSync(l)); };
   addEventListener('etim-statya', onNew);
   const draw = e => {
     if (etymCur !== l) return;
-    box.innerHTML = top + Slovar.etimHtml(l, e, undefined, Slovar.est(l) === true) + (e ? `<div class="e-sec"><button class="link" id="eFlag" style="justify-self:start">Неверно?</button>
+    box.innerHTML = top + S.etimHtml(l, e, undefined, S.est(l) === true) + (e ? `<div class="e-sec"><button class="link" id="eFlag" style="justify-self:start">Неверно?</button>
       <div id="eFlagBox" class="hidden" style="display:grid;gap:8px"><textarea id="eFlagText" placeholder="Что не так — коротко"></textarea><button class="btn" id="eFlagSave">Сохранить</button></div></div>` : '');
     if (!e) return;
     const flags = read(FKEY) || {};
@@ -1037,11 +1044,11 @@ function renderEtym(l, inl) {
     };
   };
   /* слова статьи ведут в словарь — для ссылок нужен открытый словарь: не открыт — откроется, статья перерисуется со ссылками */
-  if (!Slovar.data) Slovar.load().then(() => { if (etymCur === l && Slovar.etimSync(l) !== undefined && box.isConnected && box.querySelector('.ety')) draw(Slovar.etimSync(l)); }, () => {});
-  const e0 = Slovar.etimSync(l);
+  if (!S.data) S.load().then(() => { if (etymCur === l && S.etimSync(l) !== undefined && box.isConnected && box.querySelector('.ety')) draw(S.etimSync(l)); }, () => {});
+  const e0 = S.etimSync(l);
   if (e0 !== undefined) return draw(e0);
   box.innerHTML = top + '<p class="muted">Открываю статьи о происхождении…</p>';
-  Slovar.etim(l).then(draw, err => { if (etymCur === l) box.innerHTML = top + `<p class="muted">${esc(err.message || String(err))}</p>`; });
+  S.etim(l).then(draw, err => { if (etymCur === l) box.innerHTML = top + `<p class="muted">${esc(err.message || String(err))}</p>`; });
 }
 /* листок «Как пишется»: слово с местами, где звучит [и], [о], [е] (и двойные согласные, γγ, ευ): буквы, часть слова, почему, правило;
    sh — { t форма, l лемма, p часть речи, r перевод, u что написал человек } */
@@ -1068,16 +1075,17 @@ function renderSkl(sh) {
     <button class="ety-row" data-slv="${esc(l)}"><span class="k">Словарь ›</span><span class="g el" lang="el">${esc(l)}</span></button>
     <p class="small muted pv-foot">Таблицу построил код по типу склонения (Справочник, «Склонение»); код сверен с таблицами Викисловаря на словах Ваших текстов и двух тысячах частотных. Ударный слог выделен, сдвинувшееся ударение — красным.</p></div>`;
 }
-function renderHist() {
+function renderHist(lang = 'el') {  /* история одного языка — той статьи, из которой открыта */
   $('eTtl').textContent = 'История';
   const log = read(EKEY) || [], seen = {};
-  log.forEach((x, i) => { seen[x.l] = seen[x.l] || { n: 0, t: '', i: 0 }; seen[x.l].n++; if (x.t >= seen[x.l].t) { seen[x.l].t = x.t; seen[x.l].i = i; } });
+  log.forEach((x, i) => { if ((x.g || 'el') !== lang) return; seen[x.l] = seen[x.l] || { n: 0, t: '', i: 0 }; seen[x.l].n++; if (x.t >= seen[x.l].t) { seen[x.l].t = x.t; seen[x.l].i = i; } });
   const items = Object.keys(seen).sort((a, b) => seen[b].t.localeCompare(seen[a].t) || seen[b].i - seen[a].i);  /* время — до минуты: в одну минуту — по порядку записи */
   $('eBody').innerHTML = `<div class="hist" style="display:grid;gap:8px"><input id="hQ" type="search" placeholder="Поиск" autocomplete="off"><div id="hList"></div></div>`;
+  const S = Slovar.yazyk(lang), znach = l => (lexOf(l) || {}).ru || (lang === 'el' ? '' : ((S.etimSync(l) || {}).z || '').split(/;\s*/)[0]);
   const draw = q => {
     const qq = base(q || '');
-    const rows = items.filter(l => !qq || base(l).includes(qq) || base((lexOf(l) || {}).ru || '').includes(qq));
-    $('hList').innerHTML = rows.length ? rows.map(l => `<button data-etym="${esc(l)}"><span><span class="el">${esc(l)}</span> <span class="muted small">${esc((lexOf(l) || {}).ru || '')}</span></span><span class="small muted">${esc((Slovar.etimSync(l) || {}).g || '')} · ${seen[l].n} ${plural(seen[l].n, 'раз', 'раза', 'раз')}</span></button>`).join('')
+    const rows = items.filter(l => !qq || base(l).includes(qq) || base(znach(l)).includes(qq));
+    $('hList').innerHTML = rows.length ? rows.map(l => `<button data-etym="${esc(l)}" data-lang="${lang}"><span><span class="el">${esc(l)}</span> <span class="muted small">${esc(znach(l))}</span></span><span class="small muted">${esc((S.etimSync(l) || {}).g || '')} · ${seen[l].n} ${plural(seen[l].n, 'раз', 'раза', 'раз')}</span></button>`).join('')
       : `<p class="muted small">${items.length ? 'Ничего не найдено.' : 'Пока пусто: откройте статью долгим нажатием на слово.'}</p>`;
   };
   $('hQ').oninput = e => draw(e.target.value); draw('');
@@ -2268,7 +2276,7 @@ function renderWord(l) {
         : x.forms ? `<span class="el muted">${esc(x.forms.join(' · '))}${fsayHtml(x.forms.join(' · '), G.lang)}</span>` : ''}
       ${p ? `<span class="small muted"><span class="el">${esc(TX(p))}</span><br>${esc(p.ru)}</span>` : ''}</div>
     ${D && D.dict.senses.length ? `<div class="gl-links"><button class="link" data-senses="${esc(l)}">Значения</button></div>` : (G.lang || 'el') !== 'el' ? enSlHtml(l, { ru: L.ru, forms: x.forms }) : ''}
-    ${(G.lang || 'el') === 'el' ? Slovar.etimRow(l, Slovar.etimSync(l)) : ''}`;
+    ${(G.lang || 'el') === 'el' ? Slovar.etimRow(l, Slovar.etimSync(l)) : G.lang === 'en' ? enEtHtml(l) : ''}`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('[data-word]'); if (b) { push(curHash(), { k: 'word', l: b.dataset.word }); openSheet(history.state.sheet); } });
 
@@ -3204,12 +3212,21 @@ addEventListener('resize', () => document.querySelectorAll('[data-krd]').forEach
 new MutationObserver(() => {
   document.querySelectorAll('[data-kr]:not([data-krd])').forEach(krFill);
   document.querySelectorAll('[data-ensl]:not([data-ensld])').forEach(enFill);
+  document.querySelectorAll('[data-enet]:not([data-enetd])').forEach(enEtFill);
 }).observe(document.body, { childList: true, subtree: true });
 /* --- английское слово (27.11.2026): <div data-ensl="лемма" data-ru="0|1" data-f3="0|1"> — статья своего словаря
    (Slovar.yazyk('en').statya), если есть: значения (когда в lexicon текста перевода нет, data-ru="0"), транскрипция, три формы
    неправильного глагола (когда их нет в lexicon, data-f3="0") и «Значения» — вся статья. Статьи или словаря нет — пусто:
    карточка как была, из lexicon. Словарь открывается при первом слове (≈ 1–3 МБ на 5 000 статей), дальше из кэша */
 const enSlHtml = (l, L) => `<div class="ensl" data-ensl="${esc(l)}" data-ru="${L && L.ru ? 1 : 0}" data-f3="${L && L.forms ? 1 : 0}"></div>`;
+/* «Происхождение ›» английского слова (23.12.2026): <div data-enet="лемма"> — строка с выжимкой, как у греческого; файл статей
+   (≈ 1,1 МБ) качается при первой такой карточке, не при запуске. Статьи нет, нет сети — пусто */
+const enEtHtml = l => { const S = Slovar.yazyk('en'), e = S.etimSync(l); return e ? S.etimRow(l, e) : e === null ? '' : `<div class="ensl" data-enet="${esc(l)}"></div>`; };
+function enEtFill(el) {
+  el.dataset.enetd = '1';
+  const S = Slovar.yazyk('en'), l = el.dataset.enet;
+  S.etim(l).then(e => { if (el.isConnected) el.innerHTML = S.etimRow(l, e); }, () => {});
+}
 function enFill(el) {
   el.dataset.ensld = '1';
   Slovar.yazyk('en').statya(el.dataset.ensl).then(s => {
@@ -3496,8 +3513,9 @@ const nsDictApi = yazBox($('nsDict'), lang => ({
 function nsDictOpen(l, m) {
   if (!$('nasluh').classList.contains('dict')) NS.d0 = depth();
   const lang = G.lang || 'el';
-  if (lang !== 'el' && m === 'etym') m = null;  /* происхождения у английского пока нет (бэклог 28.11.2026) — долгое касание = статья */
-  if (m === 'etym' && Slovar.etimSync(l)) Slovar.etimZapis(l);
+  const S = Slovar.yazyk(lang);
+  if (lang !== 'el' && m === 'etym' && S.etimSync(l) === null) m = null;  /* у английского слова статьи о происхождении нет — долгое касание = статья словаря */
+  if (m === 'etym' && S.etimSync(l)) S.etimZapis(l);
   push('nasluh', { k: 'nsd', l, m: m || null, lang }); nsDict(history.state.sheet);
 }
 function nsDictClose() {
@@ -3590,7 +3608,7 @@ EK.onRemote = ({ progress, log, settings }) => {
   const vlog = read(VKEY) || [], vseen = new Set(vlog.map(x => x.id)), slog = read(SBLKEY) || [], sseen = new Set(slog.map(x => x.id));
   let vadd = false, sadd = false;
   log.forEach(r => {
-    if (r.kind === 'etym') { if (!eseen.has(r.id)) { elog.push({ id: r.id, l: r.lemma, t: r.at.slice(0, 16) }); eadd = true; } return; }
+    if (r.kind === 'etym') { if (!eseen.has(r.id)) { elog.push({ id: r.id, l: r.lemma, t: r.at.slice(0, 16), ...(r.lang && r.lang !== 'el' ? { g: r.lang } : {}) }); eadd = true; } return; }
     /* время занятий и отметки «Собери» — свои списки на устройстве (статистика, счётчик) */
     if (r.kind === 'time') { if (!vseen.has(r.id) && r.sec > 0) { vlog.push({ id: r.id, t: r.at.slice(0, 16), lang: r.lang || 'el', m: r.mode, x: r.text_id || null, s: r.sec }); vadd = true; } return; }
     if (r.kind === 'mark' && r.text_id === 'soberi') {
