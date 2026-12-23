@@ -43,13 +43,16 @@
   EK.content = async (path, fresh) => {
     const c = await caches.open(CC), k = ckey(path), hit = await c.match(k);
     if (hit && !fresh) return hit;
-    try {
+    const izSeti = async () => {
       const r = await fetchRemote(path);
       if (!r.ok) throw new Error(r.status);
       await c.put(k, r.clone());
       return r;
-    } catch (e) { if (hit) return hit; throw e; }
+    };
+    /* сеть есть, но сервер молчит (23.12.2026: пустой экран): своё с устройства — через 5 с, свежее доедет в кэш к следующему разу */
+    try { return await (hit ? srok(izSeti(), 5000) : izSeti()); } catch (e) { if (hit) return hit; throw e; }
   };
+  const srok = (p, ms) => Promise.race([p, new Promise((_, net) => setTimeout(() => net(new Error('сервер не ответил')), ms))]);
   async function loadLibrary() {
     const r = await EK.content(EK.guest ? 'library-open.json' : 'library.json', navigator.onLine);
     const lib = await r.json();
@@ -285,8 +288,10 @@
     EK.uid = u.id; EK.email = u.email;
     if (ONLY_LEX) return runApp();
     checkAdmin().catch(() => {});
-    try { EK.lib = await loadLibrary(); }
+    const zhdu = setTimeout(() => gate('Связь медленная, загружаю…', false), 2500);  /* не пустой экран */
+    try { EK.lib = await srok(loadLibrary(), 30000); clearTimeout(zhdu); }
     catch (e) {
+      clearTimeout(zhdu);
       console.warn('library', e);
       return gate(navigator.onLine ? 'Тексты не загрузились. Попробуйте ещё раз.' : 'Нет сети, а тексты на этом телефоне ещё не загружались. Откройте приложение один раз со связью.', !EK.guest || !!EK.email);
     }
