@@ -58,6 +58,9 @@
     const lib = await r.json();
     /* старые версии звука и словаря — из кэша вон */
     const keep = new Set([ckey('library.json'), ckey('library-open.json'), ckey('el/slovar2-primery.json')]);  /* примеры словаря — режим «На слух» */
+    /* частотный список — слова фраз с блокировки (счётчик «Освоено»), пакет «Собери»: без них запуск без сети недосчитывался слов
+       (23.12.2026: телефон — 176 вместо 182) */
+    ['el', 'en'].forEach(l => { keep.add(ckey(l + '/chastoty.json')); keep.add(ckey(l + '/soberi-start.json')); });
     lib.forEach(m => { keep.add(ckey(m.audio.file)); if (m.slovar) keep.add(ckey(m.slovar)); });
     caches.open(CC).then(c => c.keys().then(ks => ks.forEach(q => keep.has(q.url) || c.delete(q))));
     return lib;

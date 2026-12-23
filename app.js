@@ -1923,7 +1923,8 @@ const F2L = {};  /* язык → форма (без ударений) → лем
 async function blokF2L(lang) {
   if (F2L[lang]) return F2L[lang];
   const mp = new Map();
-  try { (await (await EK.content(lang + '/chastoty.json')).json()).lemmas.forEach(x => [x.lemma, ...(x.forms || [])].forEach(f => mp.has(nsNorm(f)) || mp.set(nsNorm(f), x.lemma))); } catch (e) {}
+  /* не загрузился — пустой не запоминать: при появлении сети спросится снова (bezSeti) */
+  try { (await (await EK.content(lang + '/chastoty.json', navigator.onLine)).json()).lemmas.forEach(x => [x.lemma, ...(x.forms || [])].forEach(f => mp.has(nsNorm(f)) || mp.set(nsNorm(f), x.lemma))); } catch (e) { console.warn('частотный список', lang, e); return mp; }
   return (F2L[lang] = mp);
 }
 /* свои примеры из словаря (★ у примера статьи, Ваше слово 8.12.2026; app/slovar.js, настройки primery / primery-en) — к истории
@@ -2343,9 +2344,10 @@ const sbLang = () => SB_YAZ.includes(G.lang) ? G.lang : 'el';
 const ladder = (l = sbLang()) => LADDERS[l] || LADDER_EL;
 const SBKEY = 'ekmafisi.soberi', SBCKEY = 'ekmafisi.soberi.chains';
 let SB = Object.assign({ step: 'И1', steps: {}, level: {}, opora: true, played: [], flags: {}, mine: {} }, read(SBKEY) || {});
-const SB_LV = ['A1', 'A2', 'B1'], SB_LV_DEF = { el: 'A1', en: 'A2' };
-const SB_LV_TXT = { A1: 'короткие фразы из Ваших слов', A2: 'длиннее, с «когда», «где», «с кем»; + 1 000 частых слов', B1: 'с придаточными; + 3 000 частых слов' };
-const sbLevel = (l = sbLang()) => { const v = (SB.level || {})[l]; return SB_LV.includes(v) ? v : SB_LV_DEF[l] || 'A1'; };
+const SB_LV_DEF = { el: 'A1', en: 'A2' };
+const sbLvs = (l = sbLang()) => l === 'el' ? ['A1', 'A2', 'B1', 'B2'] : ['A1', 'A2', 'B1'];  /* B2 — только греческий и только готовые блоки (23.12.2026) */
+const SB_LV_TXT = { A1: 'короткие фразы из Ваших слов', A2: 'длиннее, с «когда», «где», «с кем»; + 1 000 частых слов', B1: 'с придаточными; + 3 000 частых слов', B2: 'длинная мысль целиком: условия, причины, пересказ' };
+const sbLevel = (l = sbLang()) => { const v = (SB.level || {})[l]; return sbLvs(l).includes(v) ? v : SB_LV_DEF[l] || 'A1'; };
 const sbSetLevel = (v, l = sbLang()) => { (SB.level = SB.level || {})[l] = v; saveSB(); };
 const sbLv = (c, l) => c.level || SB_LV_DEF[l] || 'A1';  /* цепочка без пометки — уровня языка по умолчанию */
 /* выбранная ступень языка: греческая — прежний ключ step, прочие — steps[язык]; первый раз — первая ступень лестницы */
@@ -2356,7 +2358,7 @@ setSynced('soberi', SB);
 const SBSTART = {};  /* первый пакет по языку */
 let SBC = (read(SBCKEY) || []).map(r => Object.assign({ lang: 'el' }, r));  /* запас с сервера: [{ id, lang, step, chain }] */
 async function sbLoad(l = sbLang(), force) {  /* force — перечитать пакет из сети; прежний остаётся, пока новый не пришёл */
-  if (!SBSTART[l] || force) try { SBSTART[l] = (await (await EK.content(l + '/soberi-start.json', navigator.onLine)).json()).chains; } catch (e) { if (!SBSTART[l]) SBSTART[l] = []; }
+  if (!SBSTART[l] || force) try { SBSTART[l] = (await (await EK.content(l + '/soberi-start.json', navigator.onLine)).json()).chains; } catch (e) { console.warn('пакет «Собери»', l, e); }  /* пустой не запоминать — спросится снова */
   try { const rows = await EK.chains(); if (rows) { SBC = rows.filter(r => SB_YAZ.includes(r.lang)).map(r => ({ id: r.id, lang: r.lang, step: r.step, level: r.level, chain: Object.assign({}, r.chain, { id: r.id, step: r.step, level: r.level || SB_LV_DEF[r.lang] }) })); write(SBCKEY, SBC); } } catch (e) { console.warn('chains', e); }
 }
 /* блоки «ИС» от уровня фразы не зависят; виден первый непройденный (следующий открывается, когда пройден предыдущий).
@@ -2376,7 +2378,8 @@ const sbStock = (step, l = sbLang(), lv = sbLevel(l)) => {
 let sbAsked = {};
 function sbRefill(step, l = sbLang(), lv = sbLevel(l)) {
   const key = l + ':' + step + ':' + lv;
-  if (step === SB_MIX || EK.DEV || !navigator.onLine || sbAsked[key] || (l === 'el' && sbHasBlocks(step, l, lv) ? sbStock(step, l, lv).some(c => c.block) : sbStock(step, l, lv).length >= 2)) return;
+  if (!SBSTART[l]) return;  /* пакет не загрузился — запас неизвестен, у ИИ не просить */
+  if (step === SB_MIX || lv === 'B2' || EK.DEV || !navigator.onLine || sbAsked[key] || (l === 'el' && sbHasBlocks(step, l, lv) ? sbStock(step, l, lv).some(c => c.block) : sbStock(step, l, lv).length >= 2)) return;
   sbAsked[key] = true;
   /* греческий — блок (20 фраз): номер следующего и слова прежних блоков этой ступени и уровня, чтобы не повторялись */
   const blocks = l === 'el' ? [...sbAllOf(step, l), ...(read(SBDKEY) || []).filter(c => c.lang === l && c.step === step)].filter(c => c.block && sbLv(c, l) === lv) : [];
@@ -2404,12 +2407,12 @@ async function soberiOpen() {
 const sbCnt = (step, l) => { const st = sbStock(step, l), nb = st.filter(c => c.block).length; return sbHasBlocks(step, l) && st.length > nb ? `${nb} + ${st.length - nb}` : st.length; };
 function renderSteps() {
   const l = sbLang(), cur = sbStep(l), ok = !!SBSTART[l], lv = sbLevel(l);
-  $('sbLevel').innerHTML = SB_LV.map(v => `<button data-lv="${v}" aria-pressed="${v === lv}">${v}</button>`).join('');
+  $('sbLevel').innerHTML = sbLvs(l).map(v => `<button data-lv="${v}" aria-pressed="${v === lv}">${v}</button>`).join('');
   $('sbLvTxt').textContent = SB_LV_TXT[lv];
   document.querySelectorAll('#sbLevel button').forEach(b => b.onclick = () => { sbSetLevel(b.dataset.lv, l); renderSteps(); });
   $('sbSteps').innerHTML = ladder(l).map(x => `<button data-step="${x.k}" aria-pressed="${x.k === cur}"><b>${x.k}</b><span>${esc(x.t)}</span><span class="n">${ok ? sbCnt(x.k, l) : ''}</span><span class="ex" lang="${l}">${esc(x.ex)}</span></button>`).join('');
   const nb = l === 'el' ? ladder(l).filter(x => x.k !== SB_MIX && sbHasBlocks(x.k, l, lv)).length : 0, nst = ladder(l).filter(x => x.k !== SB_MIX).length;
-  $('sbStock').textContent = !ok ? 'Загружаю цепочки…' : !nb ? `Число справа — сколько готовых цепочек уровня ${lv} в запасе.` : nb === nst ? `Число справа — сколько блоков по 20 фраз уровня ${lv} осталось; «+ N» — прежние цепочки, они идут после блоков.` : `Число справа — сколько блоков по 20 фраз или готовых цепочек уровня ${lv} осталось; «+ N» — прежние цепочки, они идут после блоков.`;
+  $('sbStock').textContent = !ok ? (navigator.onLine ? 'Загружаю цепочки…' : 'Цепочки загрузятся со связью.') : !nb ? `Число справа — сколько готовых цепочек уровня ${lv} в запасе.` : nb === nst ? `Число справа — сколько блоков по 20 фраз уровня ${lv} осталось; «+ N» — прежние цепочки, они идут после блоков.` : `Число справа — сколько блоков по 20 фраз или готовых цепочек уровня ${lv} осталось; «+ N» — прежние цепочки, они идут после блоков.`;
   document.querySelectorAll('#sbSteps button').forEach(b => b.onclick = () => { sbSetStep(b.dataset.step, l); push('sbgo'); sbGo(b.dataset.step); });
 }
 /* --- шаг --- */
@@ -2442,8 +2445,9 @@ async function sbGo(step, again = null) {
     $('gEnd').classList.remove('hidden'); $('gMore').classList.add('hidden');
     const old = sbDone(step, l)[0];
     $('gRe').classList.toggle('hidden', !old); $('gRe').textContent = 'Повторить пройденную'; $('gRe').onclick = () => sbGo(step, old);
-    if (step === SB_MIX) {  /* блоки не заказываются у ИИ: либо все пройдены, либо ещё не выложены */
-      $('gEndTxt').textContent = (SBSTART[l] || []).some(c => c.step === SB_MIX) ? 'Все блоки пройдены.' + (old ? ' Можно повторить любой.' : '') : 'Блоки этой ступени ещё готовятся.';
+    if (!SBSTART[l]) { $('gEndTxt').textContent = 'Цепочки не загрузились — нужна связь.'; go = null; return; }  /* со связью откроется сама (bezSeti) */
+    if (step === SB_MIX || lv === 'B2') {  /* блоки не заказываются у ИИ: либо все пройдены, либо ещё не выложены */
+      $('gEndTxt').textContent = (SBSTART[l] || []).some(c => c.step === step && (step === SB_MIX || sbLv(c, l) === lv)) ? 'Все блоки пройдены.' + (old ? ' Можно повторить любой.' : '') : 'Блоки этой ступени ещё готовятся.';
       go = null; return;
     }
     const wd = isBlk ? 'Блоки' : 'Цепочки', wd1 = isBlk ? 'блок' : 'цепочку';
@@ -3259,7 +3263,7 @@ const nsNorm = w => w.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCa
 const nsChast = {};  /* язык → Set форм первой тысячи */
 async function nsChastoty(lang) {
   if (!nsChast[lang]) {
-    const d = await (await EK.content(lang + '/chastoty.json')).json();
+    const d = await (await EK.content(lang + '/chastoty.json', navigator.onLine)).json();
     nsChast[lang] = new Set(d.lemmas.flatMap(x => [x.lemma, ...(x.forms || [])]).map(nsNorm));
   }
   return nsChast[lang];
@@ -3720,6 +3724,18 @@ function sbLemLoad() {
   });
 }
 sbLemLoad();
+/* запуск без сети: чего не хватило (частотный список, пакет «Собери») — дозагрузить, когда сеть появилась или к приложению вернулись */
+async function bezSeti() {
+  if (!navigator.onLine || EK.guest) return;
+  if (BLOK.some(b => b.phrases.length && !F2L[b.lang])) blokLoad();
+  sbLemLoad();
+  if ((shown('soberi') || (shown('sbgo') && !go)) && !SBSTART[sbLang()]) {
+    await sbLoad();
+    if (shown('soberi')) renderSteps(); else if (shown('sbgo') && !go && SBSTART[sbLang()]) sbGo(sbStep());
+  }
+}
+addEventListener('online', bezSeti);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') bezSeti(); });
 if (isAndr() && !EK.guest) EK.frazaKluch().then(k => { FK = k; if (shown('shelf')) renderShelf(); if (shown('settings')) renderSettings(); });
 /* статьи о происхождении — в фоне: строка «Происхождение ›» в карточке слова и долгое нажатие без ожидания (≈ 1,7 МБ один раз) */
 if (LIB.some(m => (m.lang || 'el') === 'el')) setTimeout(() => Slovar.etimLoad().catch(e => console.warn('этимология:', e)), 1500);  /* подтянуть с сервера то, что изменилось на других устройствах */
