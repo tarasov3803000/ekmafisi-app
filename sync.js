@@ -165,16 +165,30 @@
   /* Настройки → «Пользователи» (только у admin в allowed): список допуска с расходом, добавить человека, поправить имя.
      В ?dev — пример, чтобы проверить вёрстку без сервера. */
   EK.admin = false;
-  const DEV_USERS = [{ email: 'antoni@example.com', note: 'Антон', added_at: '2026-11-05T21:52:55Z', signed_in_at: '2026-11-24T22:29:51Z', ai_usd: 0.13957, golos_znaki: 293 },
-    { email: 'drug@example.com', note: null, added_at: '2026-11-25T14:56:27Z', signed_in_at: null, ai_usd: null, golos_znaki: null }];
+  const DEV_USERS = [{ email: 'antoni@example.com', note: 'Антон', added_at: '2026-11-05T21:52:55Z', signed_in_at: '2026-11-24T22:29:51Z', ai_usd: 0.13957, golos_znaki: 293, ekm: true, per: true, perUsd: .37, perSam: true },
+    { email: 'drug@example.com', note: null, added_at: '2026-11-25T14:56:27Z', signed_in_at: null, ai_usd: null, golos_znaki: null, ekm: true, per: false },
+    { email: 'perevod@example.com', note: 'Только переводчик', added_at: '2026-12-23T08:00:00Z', signed_in_at: null, ai_usd: null, golos_znaki: null, ekm: false, per: true, perUsd: 0 }];
   EK.users = async () => {
     if (DEV) return DEV_USERS.map(u => Object.assign({}, u));
-    const { data, error } = await sb.rpc('admin_users');
+    const [{ data, error }, per] = await Promise.all([sb.rpc('admin_users'), sb.rpc('perevod_admin', { p: {} })]);
     if (error) throw error;
-    return data;
+    /* допуск в «Переводчик» — свой список (perevod_dopusk): он не открывает Экмафиси. per: null — список не загрузился, галочек нет */
+    const m = per.error ? null : new Map(per.data.map(x => [x.email.toLowerCase(), x]));
+    const list = data.map(u => {
+      const e = u.email.toLowerCase(), x = m && m.get(e);
+      if (x) m.delete(e);
+      return Object.assign(u, { ekm: true, per: m && !!x, perUsd: x ? +x.usd : 0, perSam: !!(x && x.admin) });
+    });
+    return list.concat(m ? [...m.values()].map(x => ({ email: x.email, note: x.imya, added_at: x.created_at, signed_in_at: null, ai_usd: null, golos_znaki: null, ekm: false, per: true, perUsd: +x.usd, perSam: x.admin })) : []);
+  };
+  /* «Разрешить в переводчике»: добавить (или поправить имя) либо закрыть */
+  EK.userPer = async (email, note, da) => {
+    if (DEV) { const e = email.trim().toLowerCase(), u = DEV_USERS.find(x => x.email === e); if (u) u.per = da; else DEV_USERS.push({ email: e, note: note || null, added_at: new Date().toISOString(), signed_in_at: null, ai_usd: null, golos_znaki: null, ekm: false, per: da }); return; }
+    const { error } = await sb.rpc('perevod_admin', { p: { chto: da ? 'dobavit' : 'ubrat', email, imya: note } });
+    if (error) throw error;
   };
   EK.userPut = async (email, note) => {
-    if (DEV) { const e = email.trim().toLowerCase(), u = DEV_USERS.find(x => x.email === e); if (u) u.note = note || null; else DEV_USERS.push({ email: e, note: note || null, added_at: new Date().toISOString(), signed_in_at: null, ai_usd: null, golos_znaki: null }); return; }
+    if (DEV) { const e = email.trim().toLowerCase(), u = DEV_USERS.find(x => x.email === e); if (u) u.note = note || null; else DEV_USERS.push({ email: e, note: note || null, added_at: new Date().toISOString(), signed_in_at: null, ai_usd: null, golos_znaki: null, ekm: true, per: false }); return; }
     const { error } = await sb.rpc('admin_user_put', { p_email: email, p_note: note });
     if (error) throw error;
   };

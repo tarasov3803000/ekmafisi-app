@@ -610,24 +610,34 @@ async function renderUsers() {
   try { list = await EK.users(); }
   catch (e) { box.innerHTML = `<p class="small muted">Не загрузилось: ${esc(e.message || e)}</p>`; return; }
   box.innerHTML = list.map((u, i) => {
-    const spent = [u.ai_usd != null && `ИИ $${(+u.ai_usd).toFixed(2).replace('.', ',')}`, u.golos_znaki != null && `озвучка ${u.golos_znaki} зн.`].filter(Boolean).join(' · ');
-    return `<div class="u"><input data-i="${i}" value="${esc(u.note || '')}" placeholder="имя" aria-label="Имя"><span class="em">${esc(u.email)}</span>
-      <span class="st">с ${dmy(u.added_at)} · ${u.signed_in_at ? 'входил ' + dmy(u.signed_in_at) : 'ещё не входил'}${spent ? ' · ' + spent : ''}</span></div>`;
+    const spent = [u.ai_usd != null && `ИИ $${(+u.ai_usd).toFixed(2).replace('.', ',')}`, u.golos_znaki != null && `озвучка ${u.golos_znaki} зн.`, u.perUsd > 0 && `переводчик $${u.perUsd.toFixed(2).replace('.', ',')}`].filter(Boolean).join(' · ');
+    return `<div class="u"><input class="im" data-i="${i}" value="${esc(u.note || '')}" placeholder="имя" aria-label="Имя"><span class="em">${esc(u.email)}</span>
+      <span class="st">с ${dmy(u.added_at)} · ${!u.ekm ? 'без Экмафиси' : u.signed_in_at ? 'входил ' + dmy(u.signed_in_at) : 'ещё не входил'}${spent ? ' · ' + spent : ''}</span>
+      ${u.per == null ? '' : `<label class="gal"><input type="checkbox" data-per="${i}"${u.per ? ' checked' : ''}${u.perSam ? ' disabled' : ''}>Разрешить в переводчике</label>`}</div>`;
   }).join('') || '<p class="small muted">Список пуст.</p>';
-  box.querySelectorAll('input').forEach(inp => inp.onchange = async () => {
+  box.querySelectorAll('input.im').forEach(inp => inp.onchange = async () => {
     const u = list[+inp.dataset.i];
-    try { await EK.userPut(u.email, inp.value); u.note = inp.value.trim() || null; }
+    try { if (u.ekm) await EK.userPut(u.email, inp.value); if (u.per) await EK.userPer(u.email, inp.value, true); u.note = inp.value.trim() || null; }
     catch (e) { inp.value = u.note || ''; alert('Имя не сохранилось: ' + (e.message || e)); }
+  });
+  box.querySelectorAll('[data-per]').forEach(g => g.onchange = async () => {
+    const u = list[+g.dataset.per]; g.disabled = true;
+    try { await EK.userPer(u.email, u.note || '', g.checked); u.per = g.checked; }
+    catch (e) { g.checked = u.per; alert('Не сохранилось: ' + (e.message || e)); }
+    g.disabled = false;
   });
 }
 $('setUsers').ontoggle = () => { if ($('setUsers').open) renderUsers(); };
 $('usAdd').onsubmit = async ev => {
   ev.preventDefault();
   const email = $('usEmail').value.trim(), note = $('usNote').value.trim();
-  $('usMsg').textContent = '';
+  const ekm = $('usEkm').checked, per = $('usPer').checked;
+  $('usMsg').textContent = ekm || per ? '' : 'Отметьте, куда пустить.';
+  if (!ekm && !per) return;
   try {
-    await EK.userPut(email, note);
-    $('usEmail').value = $('usNote').value = '';
+    if (ekm) await EK.userPut(email, note);
+    if (per) await EK.userPer(email, note, true);
+    $('usEmail').value = $('usNote').value = ''; $('usEkm').checked = true; $('usPer').checked = false;
     $('usMsg').textContent = `${email} добавлен — может входить.`;
     renderUsers();
   } catch (e) { $('usMsg').textContent = 'Не вышло: ' + (e.message || e); }

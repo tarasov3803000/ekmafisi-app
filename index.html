@@ -333,6 +333,8 @@ table.kr th span { color: var(--accent); }
 .us input:focus { border-color: var(--line); padding-left: 10px; }
 .us-add { display: grid; gap: var(--s2); margin-top: 8px; }
 .us-add h3 { margin: 0; font-size: var(--t-s); }
+.us .gal, .us-add .gal { display: flex; align-items: center; gap: var(--s2); min-height: 44px; font-size: var(--t-s); }
+.us .gal input, .us-add .gal input { width: 20px; height: 20px; margin: 0; padding: 0; flex: none; accent-color: var(--accent); }
 .us-add .btn { justify-self: start; }
 .links { display: flex; gap: var(--s4); flex-wrap: wrap; font-size: var(--t-s); }
 .links button, .links a { background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
@@ -826,6 +828,8 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
         <h3>Добавить</h3>
         <input id="usEmail" type="email" placeholder="адрес Gmail" autocomplete="off" required>
         <input id="usNote" type="text" placeholder="имя" autocomplete="off">
+        <label class="gal"><input id="usEkm" type="checkbox" checked>Разрешить в Экмафиси</label>
+        <label class="gal"><input id="usPer" type="checkbox">Разрешить в переводчике</label>
         <button class="btn" type="submit">Добавить</button>
         <p class="small muted" id="usMsg"></p>
       </form>
