@@ -198,6 +198,12 @@
     const { error } = await sb.rpc('admin_user_put', { p_email: email, p_note: note });
     if (error) throw error;
   };
+  /* удалить человека совсем: оба допуска, учётная запись и прогресс; права проверяет сервер (admin_user_del), себя не даст */
+  EK.userDel = async email => {
+    if (DEV) { const i = DEV_USERS.findIndex(x => x.email === email.toLowerCase()); if (i >= 0) DEV_USERS.splice(i, 1); return; }
+    const { error } = await sb.rpc('admin_user_del', { p_email: email });
+    if (error) throw error;
+  };
   /* --- «Фразы на блокировке» (27.11.2026): история с телефона — в таблице fraza_istoriya; родная часть Android пишет её по
      ключу устройства (fraza_kluch), который ей передаёт ссылка из PWA (andrUrl). Кэш — на устройстве, под id человека.
      ?dev — пример из набора фраз (build/fraza), чтобы проверить без сервера --- */

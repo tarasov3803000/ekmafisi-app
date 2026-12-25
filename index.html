@@ -327,12 +327,18 @@ table.kr th span { color: var(--accent); }
 .howto > div { display: grid; gap: var(--s2); margin-top: 12px; font-size: var(--t-s); }
 /* Настройки → «Пользователи»: строка — имя (правится), адрес, с какого дня, последний вход, расход */
 .us { display: grid; gap: var(--s1); }
-.us .u { display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.us .u { position: relative; display: grid; gap: 2px; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .us .u:last-child { border-bottom: 0; }
 .us .em { font-size: var(--t-xs); color: var(--muted); overflow-wrap: anywhere; }
 .us .st { font-size: var(--t-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
 .us input, .us-add input { width: 100%; font: var(--t-m) var(--f-ui); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--card); color: var(--ink); }
 .us input { border-color: transparent; padding-left: 0; font-weight: 600; }
+.us .im { width: calc(100% - 48px); }
+.us .del { position: absolute; top: 8px; right: -10px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); }
+.us .dq { display: flex; flex-wrap: wrap; gap: var(--s2); margin-top: var(--s1); }
+.us .dq.hidden { display: none; }
+.us .dq p { flex: 1 0 100%; margin: 0; font-size: var(--t-s); }
+.us .dq .da { color: var(--r); border-color: currentColor; }
 .us input:focus { border-color: var(--line); padding-left: 10px; }
 .us-add { display: grid; gap: var(--s2); margin-top: 8px; }
 .us-add h3 { margin: 0; font-size: var(--t-s); }

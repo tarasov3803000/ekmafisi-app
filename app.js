@@ -619,9 +619,12 @@ async function renderUsers() {
   catch (e) { box.innerHTML = `<p class="small muted">Не загрузилось: ${esc(e.message || e)}</p>`; return; }
   box.innerHTML = list.map((u, i) => {
     const spent = [u.ai_usd != null && `ИИ $${(+u.ai_usd).toFixed(2).replace('.', ',')}`, u.golos_znaki != null && `озвучка ${u.golos_znaki} зн.`, u.perUsd > 0 && `переводчик $${u.perUsd.toFixed(2).replace('.', ',')}`].filter(Boolean).join(' · ');
+    const sam = u.perSam || (EK.email || '').toLowerCase() === u.email.toLowerCase();  /* себя удалить нельзя — корзины нет */
     return `<div class="u"><input class="im" data-i="${i}" value="${esc(u.note || '')}" placeholder="имя" aria-label="Имя"><span class="em">${esc(u.email)}</span>
       <span class="st">с ${dmy(u.added_at)} · ${!u.ekm ? 'без Экмафиси' : u.signed_in_at ? 'входил ' + dmy(u.signed_in_at) : 'ещё не входил'}${spent ? ' · ' + spent : ''}</span>
-      ${u.per == null ? '' : `<label class="gal"><input type="checkbox" data-per="${i}"${u.per ? ' checked' : ''}${u.perSam ? ' disabled' : ''}>Разрешить в переводчике</label>`}</div>`;
+      ${u.per == null ? '' : `<label class="gal"><input type="checkbox" data-per="${i}"${u.per ? ' checked' : ''}${u.perSam ? ' disabled' : ''}>Разрешить в переводчике</label>`}
+      ${sam ? '' : `<button class="del" type="button" data-del="${i}" aria-label="Удалить: ${esc(u.note || u.email)}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+      <div class="dq hidden" role="group" aria-label="Удалить пользователя"><p>${u.signed_in_at ? 'Удалить вместе с прогрессом? Вернуть его будет нельзя.' : 'Удалить из списка?'}</p><button class="btn" type="button" data-net="${i}">Отмена</button><button class="btn da" type="button" data-da="${i}">Удалить</button></div>`}</div>`;
   }).join('') || '<p class="small muted">Список пуст.</p>';
   box.querySelectorAll('input.im').forEach(inp => inp.onchange = async () => {
     const u = list[+inp.dataset.i];
@@ -633,6 +636,20 @@ async function renderUsers() {
     try { await EK.userPer(u.email, u.note || '', g.checked); u.per = g.checked; }
     catch (e) { g.checked = u.per; alert('Не сохранилось: ' + (e.message || e)); }
     g.disabled = false;
+  });
+  /* корзина → вопрос в самой строке → «Удалить»: от случайного нажатия */
+  const vopros = (i, da) => {
+    const b = box.querySelector(`[data-del="${i}"]`), q = b.nextElementSibling;
+    box.querySelectorAll('.dq').forEach(x => x.classList.add('hidden'));
+    q.classList.toggle('hidden', !da);
+    (da ? q.querySelector('[data-net]') : b).focus();
+  };
+  box.querySelectorAll('[data-del]').forEach(b => b.onclick = () => vopros(b.dataset.del, b.nextElementSibling.classList.contains('hidden')));
+  box.querySelectorAll('[data-net]').forEach(b => b.onclick = () => vopros(b.dataset.net, false));
+  box.querySelectorAll('[data-da]').forEach(b => b.onclick = async () => {
+    const u = list[+b.dataset.da]; b.disabled = true;
+    try { await EK.userDel(u.email); await renderUsers(); }
+    catch (e) { b.disabled = false; alert('Не удалилось: ' + (e.message || e)); }
   });
 }
 $('setUsers').ontoggle = () => { if ($('setUsers').open) renderUsers(); };
