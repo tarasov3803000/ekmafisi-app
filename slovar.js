@@ -1379,7 +1379,8 @@ const sozdat = LANG => {
     T[name] = { v, t }; try { localStorage.setItem(tk, JSON.stringify(T)); } catch (e) {}
     if (window.EK && EK.queueSettings && EK.uid) EK.queueSettings(name, v, t);
   }
-  const izbrSet = v => nastrSet(IZ, v);
+  const zvukEstNet = new Set();  /* чего в хранилище нет — второй раз за сеанс не спрашивать */
+  const izbrSet = v => { nastrSet(IZ, v); window.dispatchEvent(new CustomEvent('ekmafisi-primery', { detail: { lang: LANG } })); };  /* слово — в копилку Экмафиси (1.01.2027) */
   /* примеры со звёздочкой (Ваше слово 8.12.2026): ★ у примера статьи — фраза идёт на экран блокировки (вперемежку с набором,
      телефон берёт список функцией fraza_moi) и в «Проверку» Экмафиси (своя доля до половины, первыми — app.js, dueList).
      Список — ekmafisi.<id>.primery (у английского primery-en), строки { f, ru, l — слово, z — значение, a — звук примера, t },
@@ -1974,6 +1975,15 @@ const sozdat = LANG => {
     fail: path => cached(ckey(path), () => EK.remote(path)).catch(() => null),
     /* звук фразы тем же голосом и кэшем, без проигрывания — «Собери» по-английски играет сам, со своей скоростью (28.11.2026) */
     zvuk: text => azureBlob(sayText(text), null),
+    /* только уже озвученное — кэш или хранилище, без заказа новой озвучки («На слух» из копилки, 1.01.2027); l — слово статьи: его запись */
+    zvukEst: async (text, l) => {
+      const t = sayText(text), net = zvukEstNet;
+      if (net.has(t)) return null;
+      for (const g of ZGOLOSA) { const p = await zaprosPut(g, t), b = await cached(ckey(p), () => EK.remote(p)); if (b) return b; }
+      if (l) { const s = await statya(l); if (s && s.a && D.zvuk) { const p = D.zvuk + s.a + '.mp4', b = await cached(ckey(p), () => EK.remote(p)); if (b) return b; } }
+      if (navigator.onLine) net.add(t);
+      return null;
+    },
     /* звук примера словаря по его файлу (фраза блокировки, 12.12.2026): прежний голос — через переозвучку, как в статье */
     zvukP: (text, path) => azureBlob(sayText(text), path),
     /* ключ кэша заранее озвученного файла: у примера Crhysa — свой («На слух» Экмафиси, тот же кэш) */

@@ -312,7 +312,7 @@ const tallyHtml = (c, n) => ['g', 'y', 'r'].map(k => `<span style="width:${c[k] 
    (домик, системное «назад», «‹ Режим») — слева; название текста переезжает с карточки полки в заголовок и обратно.
    Подмена видимости — в обратном вызове перехода (кадром позже): содержимое нового экрана рисуется сразу, пока он скрыт;
    что требует видимого экрана (фокус в поле), — через afterShow. Без поддержки или при «меньше движения» — сразу, как раньше */
-const SCREENS = ['shelf', 'settings', 'stat', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'frazy', 'glagoly', 'glgo', 'itgl', 'itgo', 'sprav'];
+const SCREENS = ['shelf', 'settings', 'stat', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'svoya', 'frazy', 'glagoly', 'glgo', 'itgl', 'itgo', 'sprav'];
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 let vtTo = null, navDir = 'fwd', vtEl = null;  /* vtTo — экран, на который идёт переход; vtEl — нажатая карточка текста */
 const vtQ = [];
@@ -349,12 +349,14 @@ function show(id) {
   } else swapTo(id);
   vtEl = null;
   paintWok();
+  if (kopZhdet && id !== 'check' && id !== 'skor') blokPere();
   if (id === 'shelf') renderShelf();
   if (id === 'home') renderHome();
   if (id === 'settings') renderSettings();
   if (id === 'words') renderWords();
   if (id === 'stat') { ST.lang = G.lang || 'el'; renderStat(); EK.sync(); }  /* свежие занятия с других устройств — сразу */
   if (id === 'fraza') renderFraza();
+  if (id === 'svoya') { $('svMsg').textContent = ''; renderSvoya(); }
   if (id === 'nasluh') nsOpen();
   /* общий предмет перехода — только у двух названий: старое видно в старом снимке, новое — в новом */
   if (morph) morph().forEach(e => { if (e) e.style.viewTransitionName = 'ttl'; });
@@ -477,7 +479,7 @@ function goBack(fallback) {  /* открыто ссылкой прямо сюд�
 }
 function goShelf() { const n = depth(); if (n > 0) backOr(n, ''); else goTo(''); }  /* на полку: все шаги назад до неё — системное «назад» потом не вернёт в занятие */
 function parseHash(h) {
-  if (['settings', 'stat', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'glagoly', 'glgo', 'itgo'].includes(h)) return { v: h };
+  if (['settings', 'stat', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'svoya', 'glagoly', 'glgo', 'itgo'].includes(h)) return { v: h };
   if (/^itgl(\/[1-5])?$/.test(h)) return { v: 'itgl', lv: h[5] ? +h[5] - 1 : null };
   if (h === 'sprav' || h.startsWith('sprav/')) return { v: 'sprav', path: h.split('/').slice(1).filter(Boolean) };  /* #sprav[/глава[/правило]] — «Справочник» */
   if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym|/pis|/skl] — статья, её таблицы или происхождение */
@@ -489,7 +491,7 @@ function parseHash(h) {
 }
 function applyLoc(force) {  /* force — первый вход: экран рисуется, даже если уже виден */
   const t = parseHash(curHash()), sh = history.state && history.state.sheet;
-  if (['shelf', 'settings', 'stat', 'nasluh', 'words', 'fraza'].includes(t.v)) { if (force || !shown(t.v)) show(t.v); }
+  if (['shelf', 'settings', 'stat', 'nasluh', 'words', 'fraza', 'svoya'].includes(t.v)) { if (force || !shown(t.v)) show(t.v); }
   else if (t.v === 'check') { if (force || !shown('check')) checkOpen(); }
   else if (t.v === 'slovar') { if (force || !shown('slovar')) show('slovar'); slvPokaz().show(t.l, t.m); }
   else if (t.v === 'soberi') { if (force || !shown('soberi')) soberiOpen(); }
@@ -562,11 +564,11 @@ function renderShelf() {
     const begun = n || LIB.some(m => m.lang === G.lang && Object.keys(progOf(m).colors).length);
     $('chkSt').textContent = n ? `${fraz(n)} на сегодня` : begun ? 'на сегодня всё' : 'появится после первых фраз';
     $('chkSt').classList.toggle('on', !!n);
-    chk.disabled = !n;
+    chk.disabled = false;  /* и без фраз на сегодня: внутри — «Добавить свою фразу» */
     if (n && tools.firstElementChild !== chk) tools.prepend(chk);
     if (!n && chk.nextElementSibling !== $('slvOpen')) $('slvOpen').before(chk);  /* «Словарь» — всегда последним */
     if (SB_YAZ.includes(G.lang)) { const k = sbStep(G.lang), x = ladder(G.lang).find(y => y.k === k); $('sbSt').textContent = `ступень ${k}${x ? ' · ' + x.t.split(/[:,(]/)[0].trim() : ''}`; }
-    $('nsSt').textContent = (nsSrcOk(G.nsSrc) && (G.nsSrc || 'slovar') === 'slovar' ? 'из словаря' : 'из обучения') + (G.nsHard ? ' · сложные' : '');
+    $('nsSt').textContent = 'фразы из копилки' + (G.nsHard ? ' · сложные' : '');
     const fn = IST.filter(r => (r.lang || 'el') === G.lang).length;
     $('frSt').textContent = fn ? `показано ${fraz(fn)}` : 'история показанных';
   }
@@ -1817,27 +1819,7 @@ const stateOf = m => (M === m ? S : progOf(m));
 const langTexts = (lang = G.lang) => LIB.filter(m => m.lang === lang);
 /* тексты и фразы с блокировки языка — для счётчика слов: освоенная фраза с блокировки отдаёт слова так же, как фраза текста */
 const langAll = (lang = G.lang) => [...langTexts(lang), ...BLOK.filter(b => b.lang === lang)];
-/* фразы, которым подошёл срок: сначала давние */
-function dueList(lang = G.lang) {
-  const today = dayOf(Date.now()).getTime(), out = [];
-  langTexts(lang).forEach(m => { const C = cardsOf(stateOf(m)); m.phrases.forEach((p, i) => { const c = C[p.id]; if (c && c.due && c.due <= today) out.push({ id: m.id, i, due: c.due }); }); });
-  out.sort((a, b) => a.due - b.due);
-  /* фразы с блокировки — 10 % очереди (Ваше слово 27.11.2026), вперемежку: сначала подошедшие по сроку, потом новые
-     по порядку тренировки (🔊, потом вразброс). Со ★ (из шторки и из словаря) — первыми (Ваше слово 8.12.2026) и
-     независимо от фраз текстов (Ваше слово 21.12.2026: «что человек отмечает в словаре звёздочками — тоже подбрасывать в
-     проверку»; прежде ★ шли не больше числа подошедших фраз текстов, а без них — не шли вовсе): подошедшие по сроку — все,
-     новые — до ZV_DEN в день (больше, если фраз текстов больше: прежняя «половина»), считая начатые сегодня */
-  const b = blokOf(lang), n = out.length;
-  if (!b) return out;
-  const C = cardsOf(stateOf(b)), q = blokOchered(b), zq = q.filter(i => b.phrases[i].star);
-  const nov = i => !C[b.phrases[i].id], segodnya = b.phrases.filter(p => p.star && C[p.id] && C[p.id].first >= today).length;
-  const zv = [...zq.filter(i => !nov(i)), ...zq.filter(nov).slice(0, Math.max(0, Math.max(ZV_DEN, n) - segodnya))].map(i => ({ id: b.id, i, due: 0 }));
-  if (!n) return zv;
-  const add = q.filter(i => !b.phrases[i].star).slice(0, Math.ceil(n * BLOK_DOLYA)).map(i => ({ id: b.id, i, due: 0 }));
-  const step = n / (add.length || 1);
-  add.forEach((x, j) => out.splice(Math.round(step * (j + 1)) + j, 0, x));
-  return [...zv, ...out];
-}
+/* очередь «Проверки» (dueList) — из копилки: app/kopilka.js */
 /* --- счётчик «освоено» (docs/zamysel.md, «Статистика — решено 28 ноября 2026», пересмотр): фраза отдаёт слова сразу —
    шапочкой «выучено» или зелёной сверкой письма (Обратный перевод; Проверка — та же сверка); с 12.12.2026 не выпадает
    (красная сверка и «не знаю» — только для повторения; прежде снимали слова). Жёлтая не трогает. «Собери» — шаг, пройденный зелёным без опоры (soberi-bez), отдаёт леммы шага
@@ -1885,7 +1867,8 @@ function wordStats(lang = G.lang, t = Infinity) {
   };
   langAll(lang).forEach(m => {
     const s = stateOf(m), R = osvOf(s);
-    m.phrases.forEach(p => { take(p.lem || p.words.map(w => w.l), R[p.id], m); if (R[p.id]) ph.push({ s, p: p.id, tl: R[p.id] }); });
+    m.phrases.forEach(p => { if (p.vid && p.vid !== 'zv' && p.vid !== 'ist' && !R[p.id]) return;  /* слова и «Собери» в копилке — «встречалось» только после своей проверки */
+      take(p.lem || p.words.map(w => w.l), R[p.id], m); if (R[p.id]) ph.push({ s, p: p.id, tl: R[p.id] }); });
   });
   if (SB_YAZ.includes(lang)) {  /* отметки «Собери» своего языка; старые, без языка, — греческие */
     /* каждая зелёная отметка «без опоры» отдаёт свои слова (12.12.2026): прежде шаг брал слова одной своей отметки, а шаг с тем же
@@ -1922,7 +1905,7 @@ const fnv = t => { let h = 2166136261; for (const c of t) { h ^= c.codePointAt(0
 function blokOchered(b, check) {
   const today = dayOf(Date.now()).getTime(), s = stateOf(b), C = cardsOf(s), due = [], nw = [];
   b.phrases.forEach((p, i) => {
-    if (skipped(s, p.id)) return;
+    if (skipped(s, p.id) || (p.vid !== 'zv' && p.vid !== 'ist')) return;  /* в «Повторение» — только ★ и фразы с блокировки, как раньше */
     const c = C[p.id];
     if (!c) nw.push(i); else if (c.due && c.due <= today) due.push({ i, due: c.due });
   });
@@ -1947,7 +1930,12 @@ function blokBack() {
 }
 /* звук фразы с блокировки: пример словаря — свой файл (el/zvuk-prim/<голос>/<sha8>.mp4), фраза текста — отрезок файла текста */
 async function blokSrc(p) {
-  const z = p.zv; if (!z) return null;
+  const z = p.zv;
+  if (!z) {  /* своего файла нет («Собери», слово, «Переводчик», своя фраза) — голос «Собери»: озвученное по нажатию, с кэшем */
+    const lang = (M && M.lang) || 'el', k = 'zt:' + lang + ':' + p.t;
+    if (!blobs[k]) { const b = !window.Slovar ? null : await (lang === 'it' ? Slovar.yazyk('it').zvukP(p.t, itZvuk(p.t) || null) : Slovar.yazyk(lang).zvuk(p.t)).catch(() => null); if (!b) return null; blobs[k] = URL.createObjectURL(b); }
+    return { url: blobs[k], at: 0, dl: null };
+  }
   if (z.m) {
     const m = LIB.find(x => x.id === z.m); if (!m) return null;
     if (!blobs[m.id]) blobs[m.id] = URL.createObjectURL(await (await EK.content(m.audio.file)).blob());
@@ -1988,7 +1976,7 @@ async function blokF2L(lang) {
 /* свои примеры из словаря (★ у примера статьи, Ваше слово 8.12.2026; app/slovar.js, настройки primery / primery-en) — к истории
    с телефона: фраза уже там (отпечаток — как у телефона, Istoriya.id: SHA-1 «язык|фраза», 16 знаков) — та же строка со ★;
    нет — новой строкой «из словаря», тоже со ★. Снятая ★ из словаря строку истории не трогает (★ шторки — своя) */
-const PRIM = { el: 'primery', en: 'primery-en' };
+/* PRIM — app/kopilka.js */
 const sha16 = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-1', new TextEncoder().encode(t)))].map(x => x.toString(16).padStart(2, '0')).join('').slice(0, 16);
 let ISTV = [];  /* история с телефона и свои примеры вместе: блоки и экран «Фразы · N» */
 async function istVse(rows) {
@@ -2002,22 +1990,35 @@ async function istVse(rows) {
   }
   return out;
 }
+let kopSeq = 0;  /* пересборки не перемешиваются: пишет последняя */
+let kopVer = 0;  /* растёт с каждой пересборкой копилки */
 async function blokBuild(rows) {
+  const tok = ++kopSeq;
   rows = ISTV = await istVse(rows);
+  rows = await kopStroki(rows);  /* слова со ★ и «Собери» — app/kopilka.js */
   const src = new Map();  /* текст фразы → фраза и её текст (на полке) */
   LIB.forEach(m => m.phrases.forEach(p => src.set((m.lang || 'el') + '|' + TX(p), { m, p })));
   for (const b of BLOK) {
     const rs = rows.filter(r => (r.lang || 'el') === b.lang);
-    const ord = r => r.zvezda ? 0 : r.zvukov > 0 ? 1 : 2;
+    const ord = r => r.zvezda ? 0 : r.ist === 'kop' ? 3 : r.zvukov > 0 ? 1 : 2;
     rs.sort((x, y) => ord(x) - ord(y) || (ord(x) < 2 ? String(y.poslednij).localeCompare(String(x.poslednij)) : fnv(x.id) - fnv(y.id)));
     const f2l = rs.length ? await blokF2L(b.lang) : new Map();
+    if (tok !== kopSeq) return;
     b.lexicon = {};
     b.phrases = rs.map(r => {
-      const p = { id: 'b' + r.id, t: r.f, ru: r.ru, at: 0, start: 0, end: 0, star: !!r.zvezda, podp: r.podpis || '' };
+      const p = { id: 'b' + r.id, t: r.f, ru: r.ru, at: 0, start: 0, end: 0, star: !!r.zvezda, podp: r.podpis || '', vid: r.vid, ord: r.vid === 'zv' ? undefined : r.ord, sb: r.sb, sbp: r.sbp, alt: r.alt, slovo: r.lem };
       const o = src.get(b.lang + '|' + r.f);
       if (o) {  /* фраза текста: разметка и звук — того текста */
         p.words = o.p.words; p.zv = { m: o.m.id, at: o.p.at, dl: o.p.end - o.p.start }; p.golos = o.m.audio.layer === 'golos';
         o.p.words.forEach(w => { if (w.l && o.m.lexicon[w.l]) b.lexicon[w.l] = o.m.lexicon[w.l]; });
+      } else if (r.ist === 'kop') {  /* шаг «Собери» — со своей разметкой; слово со ★ — одной леммой */
+        const it = r.sb && r.sb.it, w = it && (it.words || []).length ? it.words : null;
+        p.words = w ? w.map(x => ({ t: x.t, l: x.l })) : (r.f.match(/[\p{L}’']+/gu) || []).map(t => ({ t, l: f2l.get(nsNorm(t)) || t.toLowerCase() }));
+        if (r.lem) { const q = p.words[p.words.length - 1]; if (q) q.l = r.lem; }
+        p.lem = it ? (it.blocks || []) : [r.lem];
+        Object.entries(r.gloss || {}).forEach(([l, ru]) => { if (it && (it.blocks || []).includes(l) && !b.lexicon[l]) b.lexicon[l] = { ru }; });
+        if (r.lem && !b.lexicon[r.lem]) b.lexicon[r.lem] = { ru: r.ru };
+        p.zv = null; p.golos = true;
       } else {  /* пример словаря: слова — формами, леммы — что знает частотный список, и слово статьи */
         const head = (r.podpis || '').split(' — ')[0].replace(/^(?:ο|η|το|οι|τα|ο\/η)\s+/, '').trim();
         p.words = (r.f.match(/[\p{L}’']+/gu) || []).map(t => ({ t, l: f2l.get(nsNorm(t)) || t.toLowerCase() }));
@@ -2029,15 +2030,21 @@ async function blokBuild(rows) {
     });
     if (M === b) P = b.phrases;
   }
+  kopVer++;
 }
 async function blokLoad() {
   IST = EK.frazaIstKesh(); await blokBuild(IST);
-  try { IST = await EK.frazaIst(); await blokBuild(IST); } catch (e) { console.warn('фразы с блокировки', e); }
+  if (shown('check') && !ck.k && !ck.res && !($('cIn') && $('cIn').value)) checkOpen();  /* открыто прямо на «Проверке» — очередь собрана до копилки */
+  try { IST = await EK.frazaIst(); if (shown('check') || shown('skor')) kopZhdet = true; else await blokBuild(IST); } catch (e) { console.warn('фразы с блокировки', e); }
   if (shown('shelf')) renderShelf(); if (shown('fraza')) renderFraza(); paintWok();
 }
 /* ★ у примера в словаре поставили или сняли (здесь или на другом устройстве) — пересобрать блоки фраз с блокировки */
-const blokPere = () => blokBuild(IST).then(() => { if (shown('shelf')) renderShelf(); if (shown('fraza')) renderFraza(); paintWok(); });
+/* пересобрать копилку; идёт «Проверка» или «Повторение» — после них: под открытой карточкой список не меняется */
+let kopZhdet = false;
+const blokPere = () => shown('check') || shown('skor') ? (kopZhdet = true, Promise.resolve()) : (kopZhdet = false, blokBuild(IST)).then(() => { if (shown('shelf')) renderShelf(); if (shown('fraza')) renderFraza(); paintWok(); });
 window.addEventListener('ekmafisi-primery', blokPere);
+let kopT = 0;
+const kopSkoro = () => { clearTimeout(kopT); kopT = setTimeout(blokPere, 1500); };  /* шаги «Собери» идут подряд — пересборка одна */
 
 /* --- экран «Фразы · N» (плитка «Фразы на блокировке» вне Android-приложения; там — родной экран с ★ и 🔊) --- */
 /* значки — рисунками, не эмодзи (Ваше слово 30.11.2026): ★ — контур звезды, залитый жёлтым; 🔊 — динамик словаря (Slovar.SPK) */
@@ -2054,7 +2061,7 @@ function renderFraza() {
   $('frList').innerHTML = rows.length ? rows.map(r => {
     const c = C['b' + r.id], sost = osvNow(O['b' + r.id]) ? ' · освоена' : c ? ' · в тренировке' : '';
     return `<div class="fr-row"><div class="el">${r.zvezda ? ZV_SVG + ' ' : ''}${esc(r.f)}</div><div class="ru">${esc(r.ru)}</div>
-      <div class="small muted"><span class="fl-in">${FLAG[r.lang] || ''}</span>${dt(r.poslednij)}${r.pokazov > 1 ? ` · показана ${r.pokazov} ${plural(r.pokazov, 'раз', 'раза', 'раз')}` : ''}${r.zvukov ? ` · <span class="nw">${Slovar.SPK} ${r.zvukov}</span>` : ''}${r.moj && !r.pokazov ? ' · из словаря, ещё не показана' : ''}${sost}</div></div>`;
+      <div class="small muted"><span class="fl-in">${FLAG[r.lang] || ''}</span>${dt(r.poslednij)}${r.pokazov > 1 ? ` · показана ${r.pokazov} ${plural(r.pokazov, 'раз', 'раза', 'раз')}` : ''}${r.zvukov ? ` · <span class="nw">${Slovar.SPK} ${r.zvukov}</span>` : ''}${r.moj && !r.pokazov ? r.podpis ? ' · из словаря, ещё не показана' : ' · добавлена Вами' : ''}${sost}</div></div>`;
   }).join('') : `<p class="muted">Пока пусто. Фразы приходят с телефона: Android-приложение Экмафиси, «Фраза на экране блокировки» — после первого открытия плитки «Фразы на блокировке» на телефоне.</p>`;
   if (!novye) requestAnimationFrame(() => window.scrollTo(0, document.body.scrollHeight));  /* старые сверху — открыть у свежих */
 }
@@ -2067,11 +2074,13 @@ function checkOpen() { para().forEach(l => nsChastoty(l).catch(() => {}));  /* �
   show('check'); ck = { q: dueList(), k: 0, tries: 0, res: null, was: [], max: 0 }; checkRender(); }
 function checkRender() {
   const done = ck.k >= ck.q.length;
-  $('cDone').classList.toggle('hidden', !done);
+  $('cDone').classList.toggle('hidden', !done); $('cNov2').classList.toggle('hidden', !done);
   document.querySelector('#check .card').classList.toggle('hidden', done);
   $('cCnt').textContent = done ? '' : `${ck.k + 1} / ${ck.q.length}`;
   if (done) return;
   const it = ck.q[ck.k]; setText(it.id, true);
+  if (!P[it.i] || P[it.i].id !== it.pid) it.i = P.findIndex(p => p.id === it.pid);  /* список пересобран — фраза по имени, не по месту */
+  if (it.i < 0) { ck.q.splice(ck.k, 1); ck.was.splice(ck.k, 1); return checkRender(); }
   const p = P[it.i];
   /* подписи «Переведите фразу на …» и название текста убраны (10.12.2026, Ваше слово: место и внимание) */
   $('cRu').textContent = p.ru;
@@ -2104,9 +2113,11 @@ function taFitTo(t, o) { t.dataset.o = o; const v = t.value; t.previousElementSi
 document.addEventListener('input', e => { const t = e.target; if (t.matches('.ta textarea[data-o]')) taFitTo(t, t.dataset.o); });
 /* принятые «Моё верно» в «Проверке» — по фразе ({ 'текст:фраза': [варианты] }), на всех устройствах (настройка mine): сверка берёт и их */
 const MINEKEY = 'ekmafisi.mine';
-const ckMine = (m, p) => ((read(MINEKEY) || {})[m.id + ':' + p.id]) || [];
+const ckMine = (m, p) => { const A = read(MINEKEY) || {}, q = ck.q[ck.k]; return [...new Set([m.id + ':' + p.id, ...((q && q.als) || [])].flatMap(k => A[k] || []))]; };  /* als — та же фраза из других источников */
 function ckDiff(a, p) {  /* сверка с эталоном и с принятыми своими вариантами — лучший результат */
   let best = diffN(a, TX(p), M.lang);
+  if (p.sb) { const s = sbBest(a, p.sb.it, p.sb.id, M.lang).d; if ('gyr'.indexOf(s.g) < 'gyr'.indexOf(best.g)) best = s; }  /* фраза «Собери» — с её вариантами */
+  (p.alt || []).forEach(v => { const d = diffN(a, v, M.lang); if (d.g === 'g' && best.g !== 'g') best = { ...diff(TX(p), TX(p), M.lang), u: d.u }; });  /* слово без артикля — верно, а показать с артиклем */
   ckMine(M, p).forEach(v => { const d = diff(a, v, M.lang); if ('gyr'.indexOf(d.g) < 'gyr'.indexOf(best.g)) best = d; });
   return best;
 }
@@ -2129,7 +2140,7 @@ $('cMine').onclick = async () => {
   const it = ck.q[ck.k], p = P[it.i], res = ck.res, m = M;
   $('cMine').disabled = true; $('cMine').textContent = 'Проверяю…';
   let r;
-  try { r = await judge(m.lang || 'el', p.ru, res.a, [TX(p), ...ckMine(m, p)]); }
+  try { r = await judge(m.lang || 'el', p.ru, res.a, [TX(p), ...(p.alt || []), ...(p.sb ? p.sb.it.el.slice(1) : []), ...ckMine(m, p)]); }
   catch (e) { $('cMine').disabled = false; $('cMine').textContent = 'Моё верно'; $('cJudge').classList.remove('hidden'); $('cJudge').textContent = judgeErr(); return; }
   if (ck.res !== res || M !== m) return;  /* ушли к другой фразе, пока ждали */
   if (r.ok) {
@@ -2769,14 +2780,14 @@ function sbClit(v, W) {
 /* сверка с ближайшим: эталоны, их перестановки и признанные «Моё тоже верно?»; меньше оценка, потом меньше ошибок, при равенстве — эталон.
    Английский: 's после существительного — и is, и has (Dad's going to = Dad is going to; my dog's eaten = has eaten); сверка
    раскладывает 's как притяжательное, поэтому ответ пробуется и с is / has — совпало так, верно и написанное */
-function sbBest(a, it, cid) {
+function sbBest(a, it, cid, lang = go.lang) {
   const mine = ((SB.mine || {})[cid] || {})[it.n] || [];
-  const base = [...it.el, ...mine, ...sbOrders(it, go.lang)];
-  const cand = [...new Set([...base, ...(go.lang === 'el' ? base.flatMap(v => sbClit(v, it.words)) : [])])];
-  const as = go.lang === 'en' && /\w['’]s\b/.test(a) ? [a, a.replace(/(\w)['’]s\b/g, '$1 is'), a.replace(/(\w)['’]s\b/g, '$1 has')] : [a];
+  const base = [...it.el, ...mine, ...sbOrders(it, lang)];
+  const cand = [...new Set([...base, ...(lang === 'el' ? base.flatMap(v => sbClit(v, it.words)) : [])])];
+  const as = lang === 'en' && /\w['’]s\b/.test(a) ? [a, a.replace(/(\w)['’]s\b/g, '$1 is'), a.replace(/(\w)['’]s\b/g, '$1 has')] : [a];
   let best = null;
-  as.forEach((x, k) => cand.forEach(v => { const d = diff(x, v, go.lang), sc = 'gyr'.indexOf(d.g) * 1000 + d.err + k * .1; if (!best || sc < best.sc) best = { d, v, sc, k }; }));
-  if (best.k && best.d.g === 'g') best.d = diff(a, a, go.lang);  /* показать своё как есть */
+  as.forEach((x, k) => cand.forEach(v => { const d = diff(x, v, lang), sc = 'gyr'.indexOf(d.g) * 1000 + d.err + k * .1; if (!best || sc < best.sc) best = { d, v, sc, k }; }));
+  if (best.k && best.d.g === 'g') best.d = diff(a, a, lang);  /* показать своё как есть */
   best.alt = !it.el.includes(best.v);
   return best;
 }
@@ -2809,7 +2820,7 @@ function sbMark(k, c, a) {
      пройденную цепочку сервер больше не отдаёт, новый блок там ещё не загружен, и слова пропадали из счётчика */
   EK.queueLog({ id, at, kind: 'mark', lang: go.lang, text_id: 'soberi', phrase_id: pid, mode, color: c, lemma: lem.join('|') || null });
   /* новые слова (gloss), подсмотренные в «Новых словах», в освоенные не идут */
-  const L = read(SBLKEY) || []; L.push({ id, l: go.lang, p: pid, c, m: mode, t: at.slice(0, 16), lem }); write(SBLKEY, L);
+  const L = read(SBLKEY) || []; L.push({ id, l: go.lang, p: pid, c, m: mode, t: at.slice(0, 16), lem }); write(SBLKEY, L); kopSkoro();
   paintWok();
 }
 $('gAgain').onclick = () => {
@@ -3320,12 +3331,10 @@ function enFill(el) {
 }
 
 /* --- «На слух» (Ваше задание 26.11.2026): фраза на языке → 1 с → по-русски → 1 с → снова на языке → пауза (G.nsPause, 10–120 с) → следующая.
-   На экране — фраза и перевод крупно, звучащая строка подсвечена. Откуда фразы — выбор, запоминается (G.nsSrc):
-   «из словаря» — примеры статей со звуком Azure, тот же отбор, что у фразы на блокировке (tools/fraza_nabor.py:
-   без служебных слов, от 5 слов, от частых) — el/slovar2-primery.json, звук el/zvuk-prim/<голос>/<z>.mp4; только греческий;
-   «из обучения» — фразы начатых текстов полки (есть журнал; не начато ни одного — все тексты полки), звук — отрезок
-   файла текста. Русский — Azure ru-RU-DmitryNeural, озвучен заранее (tools/azure_golos.py russkij → el/slovar2-ru.json,
-   el/zvuk-prim/ru-dmitry/); не озвучен — голос телефона ru-RU; нет и его — пауза по длине перевода.
+   На экране — фраза и перевод крупно, звучащая строка подсвечена. Фразы — из копилки, выбора источника нет (1.01.2027,
+   app/kopilka.js, kopNaSluh): звук — отрезок файла текста, пример словаря или уже озвученное по запросу; нет — голос телефона.
+   Новой озвучки режим не заказывает. Русский — Azure ru-RU-DmitryNeural, озвучен заранее (tools/azure_golos.py russkij →
+   el/slovar2-ru.json, el/zvuk-prim/ru-dmitry/); не озвучен — голос телефона ru-RU; нет и его — пауза по длине перевода.
    Порядок — вперемешку; экран не гаснет, пока звучит (Wake Lock). Прогресс и цвета не трогает.
    «Только сложные» (G.nsHard, Ваша просьба 26.11): во фразе не меньше трёх слов вне первой тысячи частотного списка
    языка (<язык>/chastoty.json, все формы; ударения не в счёт). Доля: словарь ≈ 21 %, греческие тексты ≈ 40 %, английские ≈ 27 %. */
@@ -3340,7 +3349,7 @@ async function nsChastoty(lang) {
   return nsChast[lang];
 }
 const nsRedkih = (t, S) => (t.match(/\p{L}+/gu) || []).filter(w => !S.has(nsNorm(w))).length;
-const NS = { list: null, src: null, k: 0, tok: 0, on: false, a: new Audio(), wake: null, prim: null, ru: undefined, urls: new Map() };
+const NS = { list: null, src: null, k: 0, tok: 0, on: false, a: new Audio(), wake: null, ru: undefined, urls: new Map() };
 NS.a.preload = 'auto';
 /* паузы: после фразы 1 с, после перевода 1 с, после повтора — настройкой 10–120 с, шаг 10 (G.nsPause; Ваше слово 26.11.2026:
    «если повторяешь по несколько раз — нужно много времени») */
@@ -3349,34 +3358,17 @@ const NS_RATES = [1, 0.9, 0.8];  /* скорость речи на языке (G
 const nsRate = () => NS_RATES.includes(+G.nsRate) ? +G.nsRate : 1;
 const nsSleep = (ms, tok) => new Promise((ok, no) => setTimeout(() => tok === NS.tok ? ok() : no('stop'), ms));
 const nsShuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-/* «из словаря» — у языков со своим словарём (английский — 28.11.2026); файла примеров ещё нет (звук не озвучен) — NS.primNet */
-const nsSrcOk = s => s === 'slovar' ? SLV_YAZ.includes(G.lang || 'el') && !(NS.primNet || {})[G.lang || 'el'] : true;
 const nsZvKey = p => new URL('slovar/' + p, location.origin + '/').href;  /* кэш звука словаря — общий с экраном «Словарь» (slovar.js) */
 async function nsRuIndex() {  /* указатель русской озвучки; нет файла или сети — undefined → null, голос телефона */
   if (NS.ru === undefined) NS.ru = await EK.content('el/slovar2-ru.json', navigator.onLine).then(r => r.ok ? r.json() : null).catch(() => null);
   return NS.ru;
 }
-async function nsList(src) {
+async function nsList() {  /* копилка целиком или только сложные фразы */
   nsRuIndex();
   const lang = G.lang || 'el';
-  if (src === 'slovar') {
-    NS.prim = NS.prim || {}; NS.primNet = NS.primNet || {};
-    if (!NS.prim[lang]) {
-      const r = await EK.content(lang + '/slovar2-primery.json', navigator.onLine).catch(() => null);
-      if (r && r.ok) NS.prim[lang] = await r.json();
-      else { NS.primNet[lang] = true; return nsList('teksty'); }  /* примеров со звуком у языка пока нет — фразы обучения */
-    }
-    const P = NS.prim[lang];
-    return nsShuffle(P.p.map(x => ({ f: x.f, ru: x.ru, podp: x.l, lem: x.l.split(' — ')[0].replace(/^(?:ο|η|το|οι|τα|ο\/η)\s+/, ''), z: `${lang}/zvuk-prim/${P.g}/${x.z}.mp4` })));
-  }
-  const all = LIB.filter(onShelf), started = all.filter(m => progOf(m).log.length);
-  return nsShuffle((started.length ? started : all).flatMap(m => m.phrases.map(p => ({ f: TX(p), ru: p.ru, podp: TTL(m), m, p }))));
-}
-async function nsListHard(src) {  /* весь список или только сложные фразы */
-  const l = await nsList(src);
-  if (!G.nsHard) return l;
-  try { const S = await nsChastoty(G.lang || 'el'); return l.filter(x => nsRedkih(x.f, S) >= NS_REDKIH); }
-  catch (e) { console.warn('на слух: частоты', e); return l; }  /* без частотного списка — все */
+  let S = null;
+  if (G.nsHard) try { S = await nsChastoty(lang); } catch (e) { console.warn('на слух: частоты', e); }  /* без частотного списка — все */
+  return kopNaSluh(lang, S);
 }
 async function nsBlob(x) {  /* звук фразы: файл примера словаря или файл текста целиком (отрезок — в nsSay) */
   if (x.m) {
@@ -3394,8 +3386,24 @@ async function nsBlob(x) {  /* звук фразы: файл примера сл
   if (NS.urls.size > 12) { const [z0, u0] = NS.urls.entries().next().value; NS.urls.delete(z0); URL.revokeObjectURL(u0); }  /* держим последние — память телефона */
   return url;
 }
+async function nsBez(x, tok) {  /* фраза без своего файла: озвученное раньше (кэш, хранилище) или голос телефона; нет ни того ни другого — дальше */
+  const lang = G.lang || 'el', k = lang + '|' + x.f;
+  let url = NS.urls.get(k);
+  if (!url) { const S = Slovar.yazyk(lang), z = lang === 'it' && itZvuk(x.f), b = await (z ? S.fail(z) : S.zvukEst(x.f, x.slovo)).catch(() => null);
+    if (b) NS.urls.set(k, url = URL.createObjectURL(b)); }
+  if (tok !== NS.tok) throw 'stop';
+  if (url) return nsSay({ url }, tok);
+  if (!voiceOf(lang)) throw 'nema';
+  return nsPhone(x.f, lang, nsRate(), tok);
+}
 function nsSay(x, tok) {  /* фраза на языке: целый файл примера или отрезок файла текста [at, at + длительность] */
-  return nsBlob(x).then(url => new Promise((ok, no) => {
+  if (x.bez) return nsBez(x, tok);
+  if (!x.url && !x.ru0) return nsSay({ ...x, ru0: 1 }, tok).catch(e => {  /* запись не скачалась (нет сети) — голос телефона, нет и его — следующая фраза */
+    if (e === 'stop' || tok !== NS.tok) throw 'stop';
+    console.warn('на слух: звук', e); if (!voiceOf(G.lang || 'el')) throw 'nema';
+    return nsPhone(x.f, G.lang || 'el', nsRate(), tok);
+  });
+  return (x.url ? Promise.resolve(x.url) : nsBlob(x)).then(url => new Promise((ok, no) => {
     if (tok !== NS.tok) return no('stop');
     const a = NS.a, rate = x.rate || nsRate();
     if (a.src !== url) a.src = url;
@@ -3419,7 +3427,7 @@ async function nsRu(text, tok) {
   const ri = await nsRuIndex(), z = ri && ri.i[text.split(/\s+/).join(' ').trim()];
   if (tok !== NS.tok) throw 'stop';
   if (z) {
-    try { return await nsSay({ z: `el/zvuk-prim/${z.includes('/') ? z : ri.g + '/' + z}.mp4`, rate: 1 }, tok); }  /* «папка/sha8» — свой голос поверх Dmitry (ru-brian, tools/eleven_rolik.py) */
+    try { return await nsSay({ z: `el/zvuk-prim/${z.includes('/') ? z : ri.g + '/' + z}.mp4`, rate: 1, ru0: 1 }, tok); }  /* «папка/sha8» — свой голос поверх Dmitry (ru-brian, tools/eleven_rolik.py) */
     catch (e) { if (e === 'stop') throw e; console.warn('на слух: русский', e); }  /* не скачался — голосом телефона */
   }
   return nsRuPhone(text, tok);
@@ -3494,7 +3502,13 @@ async function nsLoop() {
   try {
     while (tok === NS.tok) {
       const x = NS.list[NS.k]; nsPaint();
-      nsMark('f'); await nsSay(x, tok); nsMark(''); await nsSleep(1000, tok);
+      nsMark('f');
+      try { await nsSay(x, tok); NS.nemyh = 0; }
+      catch (e) {  /* ни записи, ни голоса — следующая; так у всех подряд — сказать */
+        if (e !== 'nema' || (NS.nemyh = (NS.nemyh || 0) + 1) >= NS.list.length) throw e;
+        nsMark(''); NS.k = (NS.k + 1) % NS.list.length; continue;
+      }
+      nsMark(''); await nsSleep(1000, tok);
       nsMark('ru'); await nsRu(x.ru, tok); nsMark(''); await nsSleep(1000, tok);
       nsMark('f'); await nsSay(x, tok); nsMark(''); await nsSleep(nsPause() * 1000, tok);
       NS.k = (NS.k + 1) % NS.list.length;
@@ -3511,18 +3525,17 @@ function nsStop() {
   if (window.speechSynthesis) speechSynthesis.cancel();
   nsWake(false); nsMark(''); if (shown('nasluh')) nsPaint();
 }
-async function nsSetSrc(src) {
-  nsStop(); NS.src = src; NS.k = 0; NS.list = null; nsPaint();
+async function nsNabor() {
+  const tok = NS.nab = (NS.nab || 0) + 1;
+  nsStop(); NS.k = 0; NS.list = null; nsPaint();
   $('nsMsg').textContent = 'Загружаю…';
-  try { NS.list = await nsListHard(src); }
-  catch (e) { console.warn('на слух:', e); $('nsMsg').textContent = navigator.onLine ? 'Фразы не загрузились.' : 'Нет сети: фразы словаря ещё не загружались.'; return; }
-  if (NS.src !== src) return;
-  $('nsMsg').textContent = NS.list.length ? '' : 'Фраз нет.';
+  try { const l = await nsList(); if (tok !== NS.nab) return; NS.list = l; NS.ver = kopVer; }
+  catch (e) { console.warn('на слух:', e); $('nsMsg').textContent = navigator.onLine ? 'Фразы не загрузились.' : 'Нет сети: фразы ещё не загружались.'; return; }
+  $('nsMsg').textContent = NS.list.length ? '' : G.nsHard ? 'Сложных фраз пока нет.' : 'Фраз пока нет.';
   nsPaint();
 }
 function nsOpen() {
-  const want = nsSrcOk(G.nsSrc) ? G.nsSrc || 'slovar' : 'teksty', src = nsSrcOk(want) ? want : 'teksty';
-  if (NS.src !== src || !NS.list || NS.lang !== G.lang) { NS.lang = G.lang; nsSetSrc(src); } else nsPaint();
+  if (!NS.list || NS.lang !== G.lang || NS.ver !== kopVer) { NS.lang = G.lang; nsNabor(); } else nsPaint();  /* kopVer — в копилке новое */
 }
 $('nsOpen').onclick = () => { push('nasluh'); show('nasluh'); };
 $('nsPlay').onclick = () => { if (NS.on) nsStop(); else if (NS.list && NS.list.length) nsLoop(); };
@@ -3532,16 +3545,13 @@ function nsGo(d) {  /* следующая (+1) или предыдущая (−1
 }
 $('nsNext').onclick = () => nsGo(1);
 
-/* нижняя строка (Ваше слово 26.11.2026): скорость · откуда фразы · сложность · пауза — значок со значением; нажатие — окошко
+/* нижняя строка (Ваше слово 26.11.2026): скорость · сложность · пауза — значок со значением; нажатие — окошко
    выбора над строкой, нажатие мимо — закрыть */
 const NB = {
   rate: { t: 'Скорость речи на языке', v: () => nsRate().toFixed(1).replace('.', ',') + '×',
     o: () => NS_RATES.map(r => [r, r.toFixed(1).replace('.', ',')]), cur: () => nsRate(), set: v => { G.nsRate = v; } },
-  src: { t: 'Фразы', v: () => NS.src === 'slovar' ? 'словарь' : 'тексты',
-    o: () => [['slovar', 'из словаря'], ['teksty', 'из обучения']], cur: () => NS.src, off: v => !nsSrcOk(v),
-    set: v => { if (v === NS.src) return; G.nsSrc = v; nsSetSrc(v); } },
   hard: { t: 'Только сложные', v: () => 'сложные',
-    o: () => [[false, 'обычные'], [true, 'только сложные']], cur: () => !!G.nsHard, set: v => { if (v === !!G.nsHard) return; G.nsHard = v; nsSetSrc(NS.src); } },
+    o: () => [[false, 'обычные'], [true, 'только сложные']], cur: () => !!G.nsHard, set: v => { if (v === !!G.nsHard) return; G.nsHard = v; nsNabor(); } },
   pause: { t: 'Пауза после повтора', v: () => nsPause() + ' с' }
 };
 function nsBar() {
@@ -3679,7 +3689,7 @@ EK.onRemote = ({ progress, log, settings }) => {
     if (r.written) s.written[r.phrase_id] = r.written; else delete s.written[r.phrase_id];
   });
   const elog = read(EKEY) || [], eseen = new Set(elog.map(x => x.id).filter(Boolean));
-  let eadd = false;
+  let eadd = false, prim = false;  /* prim — источники копилки изменились: пересобрать */
   const vlog = read(VKEY) || [], vseen = new Set(vlog.map(x => x.id)), slog = read(SBLKEY) || [], sseen = new Set(slog.map(x => x.id));
   let vadd = false, sadd = false;
   log.forEach(r => {
@@ -3706,9 +3716,8 @@ EK.onRemote = ({ progress, log, settings }) => {
   });
   if (eadd) { elog.sort((a, b) => a.t.localeCompare(b.t)); write(EKEY, elog); }
   if (vadd) { vlog.sort((a, b) => a.t.localeCompare(b.t)); write(VKEY, vlog); tdBase = null; }
-  if (sadd) { slog.sort((a, b) => a.t.localeCompare(b.t)); write(SBLKEY, slog); sbLemLoad(); }
+  if (sadd) { slog.sort((a, b) => a.t.localeCompare(b.t)); write(SBLKEY, slog); sbLemLoad(); prim = true; }
   const T = read(TKEY) || {};
-  let prim = false;
   Object.keys(settings).forEach(k => {
     const r = settings[k]; if (!r) return;
     /* «пройдено» других устройств — всегда как на сервере (12.12.2026): ключ, пришедший старой оболочке, был помечен полученным,
@@ -3722,9 +3731,9 @@ EK.onRemote = ({ progress, log, settings }) => {
     else if (k === 'soberi') { SB = Object.assign(SB, r.v || {}); write(SBKEY, SB); }
     else if (k === 'glagoly') { GL = Object.assign(GL, r.v || {}); write(GLKEY, GL); }
     else if (k === 'glagoly-it') { IG = Object.assign(igGet(), r.v || {}); write(IGKEY, IG); }
-    else if (k === 'izbr') write('ekmafisi.izbr', r.v || []);  /* → ekmafisi.<id>.izbr, избранные слова словаря (app/slovar.js) */
-    else if (k === 'izbr-en') write('ekmafisi.izbr-en', r.v || []);  /* английский словарь — свой список (27.11.2026) */
-    else if (k === 'primery' || k === 'primery-en') { write('ekmafisi.' + k, r.v || []); prim = true; }  /* ★ у примеров словаря (8.12.2026) */
+    else if (k === 'izbr') { write('ekmafisi.izbr', r.v || []); prim = true; }  /* → ekmafisi.<id>.izbr, избранные слова словаря (app/slovar.js) */
+    else if (k === 'izbr-en' || k === 'izbr-it') { write('ekmafisi.' + k, r.v || []); prim = true; }  /* английский словарь — свой список (27.11.2026) */
+    else if (Object.values(PRIM).includes(k)) { write('ekmafisi.' + k, r.v || []); prim = true; }  /* ★ у примеров словаря (8.12.2026) */
     else if (k.startsWith('pos.') && byId[k.slice(4)]) Object.assign(progFor(k.slice(4)), r.v || {});
     else delete T[k];  /* ключ этой оболочке незнаком — не помечать полученным: новая оболочка применит его сама (12.12.2026) */
   });
@@ -3805,7 +3814,9 @@ lastD = depth();
 applyLoc(true);
 EK.sync();
 if (EK.realtime) EK.realtime();  /* изменения с других устройств — сразу (12.12.2026) */
-blokLoad();  /* фразы с блокировки: из кэша сразу, с сервера — следом */
+blokLoad();  /* копилка: из кэша сразу, с сервера — следом */
+kopEkran();
+kopCepochki().then(d => { if (d) blokPere(); }).catch(e => console.warn('копилка: цепочки', e));
 /* слова отметок «Собери» с других устройств — из шагов цепочек: без загруженных цепочек языка они не шли в счётчик
    (29.11.2026: телефон — 203 слова английского, Мак, где занимался ребёнок, — 216) */
 /* 12.12.2026: и когда цепочки загружены, но шага в них нет (новый блок выложен после запуска; Мак открыт с утра) — перечитать
@@ -3822,7 +3833,7 @@ function sbLemLoad() {
   /* цепочки языка грузятся всегда, когда есть его отметки (без них не отсеять gloss); перечитать — когда шага нет */
   SB_YAZ.filter(l => L.some(x => (x.l || 'el') === l) && (!SBSTART[l] || (L.some(x => (x.l || 'el') === l && !x.lem) && Date.now() - (sbLemAt[l] || 0) > 600000))).forEach(l => {
     sbLemAt[l] = Date.now();
-    sbLoad(l, !!SBSTART[l]).then(() => { fill(); paintWok(); if (shown('stat')) renderStat(); if (shown('settings')) renderSettings(); });
+    sbLoad(l, !!SBSTART[l]).then(() => { fill(); kopSkoro(); paintWok(); if (shown('stat')) renderStat(); if (shown('settings')) renderSettings(); });
   });
 }
 sbLemLoad();

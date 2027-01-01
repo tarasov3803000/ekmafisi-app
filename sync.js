@@ -131,6 +131,12 @@
     if (error) throw error;
     return data;
   };
+  EK.chainsPo = async ids => {  /* цепочки по номеру — пройденные на другом устройстве (копилка); убранные — мимо */
+    if (DEV || EK.guest) return [];
+    const { data, error } = await sb.from('soberi_chains').select('id,lang,step,level,chain').in('id', ids).neq('state', 'removed').limit(200);
+    if (error) throw error;
+    return data;
+  };
   EK.chainState = (id, state) => DEV ? Promise.resolve() : sb.from('soberi_chains').update({ state }).eq('id', id).then(({ error }) => { if (error) throw error; });
   /* озвучка по запросу (функция golos): { url } — подписанная ссылка на mp3; без сети, в ?dev и при отказе — ошибка */
   /* dop — { staroe: true }: у телефона свой файл прежним голосом — только переозвучка Crhysa, иначе ответ { net } (12.12.2026) */

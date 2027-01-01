@@ -129,7 +129,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 @media (prefers-reduced-motion: reduce) { .ns-card, .ns-f { transition: none; } #nsDict { animation: none; } }
 /* нижняя строка: четыре значка со значением; нажатие — окошко выбора над строкой */
 .nsbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; background: var(--paper); border-top: 1px solid var(--line); padding: 0 8px env(safe-area-inset-bottom); }
-.nsbar > div { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(4, 1fr); height: 60px; }
+.nsbar > div { max-width: 560px; margin: 0 auto; display: grid; grid-template-columns: repeat(3, 1fr); height: 60px; }
 .nsbar .nb { border: 0; background: none; color: var(--muted); display: grid; justify-items: center; align-content: center; gap: 2px; padding: 4px 2px; border-radius: var(--r-m); min-width: 0; }
 .nsbar .nb b { font-weight: 600; font-size: calc(12px + var(--up) / 2); color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .nsbar .nb[aria-expanded="true"] { background: var(--accent-soft); }
@@ -158,6 +158,9 @@ table.kr th span { color: var(--accent); }
 .fr-row:first-child { border-top: 0; }
 .fr-row .el { font-size: var(--t-l); }
 .fr-row .ru { font-size: var(--t-l); color: var(--muted); }
+.sv-form { display: grid; gap: var(--s3); }
+.sv-form p:empty { display: none; }
+.sv-row { grid-template-columns: 1fr auto; align-items: center; gap: var(--s3); }
 .fr-row .nw { white-space: nowrap; }
 .fr-row .nw > svg { display: inline-block; width: 14px; height: 14px; vertical-align: -2px; }
 .zv { width: 1em; height: 1em; vertical-align: -.12em; fill: var(--y); stroke: var(--y); stroke-width: 2; stroke-linejoin: round; }  /* ★ — рисунком, не знаком */
@@ -912,7 +915,6 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <div id="nsDict" class="hidden"></div>
   <nav class="nsbar" aria-label="Настройки «На слух»"><div>
     <button class="nb" data-nb="rate" aria-expanded="false" aria-label="Скорость речи"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 14 4-5"/><circle cx="12" cy="14" r="1.2" fill="currentColor"/></svg><b></b></button>
-    <button class="nb" data-nb="src" aria-expanded="false" aria-label="Откуда фразы"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z"/><path d="M4 20.5A2.5 2.5 0 0 0 6.5 23H20v-5"/></svg><b></b></button>
     <button class="nb" data-nb="hard" aria-pressed="false" aria-label="Только сложные фразы"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 20 6-10 4 6 3-4 5 8z"/></svg><b></b></button>
     <button class="nb" data-nb="pause" aria-expanded="false" aria-label="Пауза после повтора"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h12M6 22h12M7 2v3l5 7-5 7v3M17 2v3l-5 7 5 7v3"/></svg><b></b></button>
   </div></nav>
@@ -999,7 +1001,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 </main>
 
 <main id="check" class="hidden">
-  <div class="bar"><button class="back" data-back="" aria-label="Назад на полку"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Проверка</button><span class="cnt" id="cCnt"></span></div>
+  <div class="bar"><button class="back" data-back="" aria-label="Назад на полку"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Проверка</button><span class="cnt" id="cCnt"></span><button class="link" id="cNov">Своя фраза</button></div>
   <section class="card">
     <div class="line"><span class="ru" id="cRu"></span><div class="slot" id="cSlot"></div><div class="gloss hidden" id="cGloss"></div></div>
     <button class="btn primary wide" id="cCheck">Сверить</button>
@@ -1008,6 +1010,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <p class="small muted hidden" id="cJudge"></p>
   </section>
   <p class="muted hidden" id="cDone">Проверять больше нечего — до завтра.</p>
+  <button class="btn hidden" id="cNov2">Добавить свою фразу</button>
   <nav class="dock c3 mini hidden" id="cPlayRow" aria-label="Звук"><div>
     <button class="ic slower" aria-label="Медленнее"></button>
     <button class="ic play" id="cPlay" aria-label="Слушать"></button>
@@ -1020,6 +1023,18 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <div class="bar"><button class="back" data-back="" aria-label="Назад на полку"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="frN">Фразы</span></button><button class="link fr-sort" id="frSort"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></svg></button></div>
   <p class="sub" id="frSub"></p>
   <section class="card fr-list" id="frList"></section>
+</main>
+
+<!-- «Своя фраза» — вписать в копилку руками (1.01.2027, app/kopilka.js) -->
+<main id="svoya" class="hidden">
+  <div class="bar"><button class="back" data-back="check" aria-label="Назад"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Своя фраза</button></div>
+  <section class="card sv-form">
+    <textarea id="svF" rows="2" maxlength="300" autocapitalize="sentences" autocomplete="off" spellcheck="false" aria-label="Фраза"></textarea>
+    <textarea id="svRu" rows="2" maxlength="300" lang="ru" placeholder="Перевод на русский" aria-label="Перевод на русский"></textarea>
+    <button class="btn primary wide" id="svAdd">Добавить в копилку</button>
+    <p class="small muted" id="svMsg" role="status"></p>
+  </section>
+  <section class="card fr-list hidden" id="svList"></section>
 </main>
 
 <main id="words" class="hidden">
@@ -1160,6 +1175,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <script src="it-sprav.js"></script>
 <script src="it-glagoly.js"></script>
 <script src="it-ekran.js"></script>
+<script src="kopilka.js"></script>
 <script src="sync.js"></script>
 <button id="upd" class="upd hidden">Новая версия — обновить</button>
 <script>
