@@ -655,6 +655,10 @@ main:has(> .dock.mini:not(.hidden)) { padding-bottom: calc(76px + env(safe-area-
 .gate-in { display: grid; gap: var(--s4); justify-items: center; text-align: center; padding: var(--s6) 0 var(--s4); }
 .gate-in h2 { margin-top: var(--s5); }
 .langs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); width: 100%; max-width: 420px; }
+.langs .lang:nth-child(odd):last-child { grid-column: 1 / -1; }
+.para > span:first-child { white-space: nowrap; }
+.para-v { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); }
+.para-v select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-m); min-height: 44px; padding: 0 var(--s3); }
 .lang { display: grid; justify-items: center; gap: var(--s3); padding: var(--s5) var(--s4); }
 .lang b { font-size: var(--t-l); }
 .lang:active { transform: scale(.97); background-color: var(--press); transition-duration: .06s; }
@@ -771,7 +775,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 
 <main id="login" class="gate hidden">
   <span class="mark" aria-hidden="true">ε</span><h1 class="name">Экмафиси</h1>
-  <p class="promise">Греческий и английский — по живым роликам и фильмам</p>
+  <p class="promise">Греческий, английский и итальянский — по живым роликам и фильмам</p>
   <button class="btn primary" id="loginBtn" disabled>Войти через Google</button>
   <p class="err" id="loginErr"></p>
 </main>
@@ -786,9 +790,9 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <!-- первый запуск: знак, название, обещание, выбор языка (решение В, 29.11.2026) -->
   <section id="langPick" class="gate-in hidden">
     <span class="mark" aria-hidden="true">ε</span><h1 class="name">Экмафиси</h1>
-    <p class="promise">Греческий и английский — по живым роликам и фильмам</p>
+    <p class="promise">Греческий, английский и итальянский — по живым роликам и фильмам</p>
     <h2>Что учите</h2>
-    <div class="langs"><button class="card lang" data-lang="el"><span class="fl" data-flag="el"></span><b>Греческий</b></button><button class="card lang" data-lang="en"><span class="fl" data-flag="en"></span><b>Английский</b></button></div>
+    <div class="langs"><button class="card lang" data-lang="el"><span class="fl" data-flag="el"></span><b>Греческий</b></button><button class="card lang" data-lang="en"><span class="fl" data-flag="en"></span><b>Английский</b></button><button class="card lang" data-lang="it"><span class="fl" data-flag="it"></span><b>Итальянский</b></button></div>
     <p class="small muted">Сменить можно в настройках.</p>
   </section>
   <!-- слева (на широком) или сверху: ведущая карточка «Продолжить» — текст, с которым работали последним (нажатие — сам текст),
@@ -818,6 +822,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <section class="card set">
     <a class="srow go" id="setStat" href="#stat"><span>Статистика</span><span class="st-sum"><span class="muted" id="setStatSum"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
     <div class="srow"><span>Язык изучения</span><button class="sflag" id="setLang"></button></div>
+    <div class="srow para"><span>Мои языки</span><span class="para-v"><select id="setPara0" aria-label="Первый язык"></select><select id="setPara1" aria-label="Второй язык"></select></span></div>
     <div class="srow" id="setLevelCard"><span>Уровень</span><div class="seg" id="setLevel" role="group" aria-label="Уровни на полке"></div></div>
     <div class="srow"><span>Размер шрифта</span><span class="rng"><button class="val" id="setBigV" aria-expanded="false" aria-label="Размер шрифта"></button><span class="pop hidden"><input type="range" id="setBig" min="0" max="5" step="1" aria-label="Размер шрифта"></span></span></div>
     <div class="srow"><span>Обратный перевод — фраз за раз</span><span class="rng"><button class="val" id="setBtNV" aria-expanded="false" aria-label="Обратный перевод — фраз за раз"></button><span class="pop hidden"><input type="range" id="setBtN" min="1" max="3" step="1" aria-label="Обратный перевод — фраз за раз"></span></span></div>

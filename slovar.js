@@ -42,7 +42,8 @@ const VSE = {};  /* язык → его словарь (одна копия на
 const sozdat = LANG => {
   const EL = LANG === 'el', SFX = EL ? '' : '.' + LANG;
   const YAZ = { el: { rod: 'греческого', im: 'Греческое', po: 'по-гречески, латиницей и по-русски', golos: 'athina' },
-    en: { rod: 'английского', im: 'Английское', po: 'по-английски и по-русски', golos: 'leda' } }[LANG] || { rod: LANG, im: LANG, po: LANG, golos: '' };
+    en: { rod: 'английского', im: 'Английское', po: 'по-английски и по-русски', golos: 'leda' },
+    it: { rod: 'итальянского', im: 'Итальянское', po: 'по-итальянски и по-русски', golos: '' } }[LANG] || { rod: LANG, im: LANG, po: LANG, golos: '' };
   const CACHE = EL ? 'ekmafisi-slovar-v1' : `ekmafisi-slovar-${LANG}-v1`, ZCACHE = 'ekmafisi-slovar-zvuk-v1', PTR = LANG + '/slovar2.json', RECENT = 'ekmafisi.slovar.nedavno' + SFX;
   const VKL = 'slovar-vkladka' + SFX;  /* открытая вкладка пустого поиска: n — недавние, i — избранные */
   const RECENT2 = 'ekmafisi.slovar.nedavno2' + SFX;  /* недавние со строкой списка { l, s, b } — видны, пока словарь открывается */
@@ -62,7 +63,8 @@ const sozdat = LANG => {
   /* сокращения: I'm → i am, don't → do not, there's → there is (притяжательное 's — тоже «is»: John's → john, be — годится) */
   const SOKR = [[/\bcan't\b/g, 'can not'], [/\bwon't\b/g, 'will not'], [/\bshan't\b/g, 'shall not'], [/\bain't\b/g, 'am not'], [/n't\b/g, ' not'],
     [/'m\b/g, ' am'], [/'re\b/g, ' are'], [/'ve\b/g, ' have'], [/'ll\b/g, ' will'], [/'d\b/g, ' would'], [/\blet's\b/g, 'let us'], [/'s\b/g, ' is'], [/s'(?=\s|$)/g, 's']];
-  const raskryt = k => SOKR.reduce((s, [a, b]) => s.replace(a, b), k).replace(/\s+/g, ' ').trim();
+  /* итальянский (1.01.2027): апостроф отрезает артикль или предлог — l'amica, un'idea, c'è, dell'acqua; ищется каждое слово, первым — то, что после апострофа */
+  const raskryt = k => LANG === 'it' ? k.replace(/(\S+)'(\S+)/g, '$2 $1').replace(/'/g, '').replace(/\s+/g, ' ').trim() : SOKR.reduce((s, [a, b]) => s.replace(a, b), k).replace(/\s+/g, ' ').trim();
   /* запрос: знаки по краям долой (диктовка ставит точку), в том числе греческие ; и · */
   const chist = q => q.replace(/^[\s.,;:!?«»"'()…·\u037e\u0387\u2019\u2018\u201c\u201d-]+|[\s.,;:!?«»"'()…·\u037e\u0387\u2019\u2018\u201c\u201d-]+$/g, '');
   /* составные формы: θα πάμε, να πάω, έχω πάει — ищется смысловая часть */
@@ -246,7 +248,7 @@ const sozdat = LANG => {
      не качается — только когда открыли статью словаря, карточку английского слова или его происхождение.
      eNet — у языка статей о происхождении нет (указатель 404): до перезагрузки страницы не спрашиваем снова, статьи нет (null),
      строки «Происхождение ›» нет */
-  let E = null, eLoading = null, eChecking = null, eChecked = 0, eListen = false, eNet = false;
+  let E = null, eLoading = null, eChecking = null, eChecked = 0, eListen = false, eNet = LANG === 'it';  /* итальянских статей о происхождении нет — файл не спрашиваем */
   function eRazobrat(buf, p) {
     const u8 = new Uint8Array(buf), ix = new Map(), bx = new Map();
     for (let a = 0, i = 0; i < u8.length; i++) if (u8[i] === 10) {
@@ -511,7 +513,7 @@ const sozdat = LANG => {
   const etyRows = (l, s, e) => { if (!EL) return etimRow(l, e); if (!(window.Pravopis && s)) return '';
     const pl = Pravopis.places(bezArt(s.s), l, pisPos(s), e && e.o);
     return pl.length ? `<div class="pv pv-art">${Pravopis.listHtml(pl)}</div>` : ''; };
-  const WIKI = '<p class="slv-wiki">Викисловарь</p>';  /* подпись источника — CC BY-SA её требует (Ваше слово 12.12.2026: одним словом) */
+  const WIKI = `<p class="slv-wiki">${LANG === 'it' ? 'частота — wordfreq' : 'Викисловарь'}</p>`;  /* подпись источника — CC BY-SA её требует (Ваше слово 12.12.2026: одним словом) */
   const etimRow = (l, e) => e && e.g ?`<button class="ety-row" data-ety="${esc(l)}"${EL ? '' : ` data-lang="${LANG}"`}><span class="k">Происхождение ›</span><span class="g">${esc(e.g)}</span></button>` : '';
 
   /* --- поиск: двоичный по ключам-байтам UTF-8 (порядок байтов = порядок, в котором их сложил tools/slovar_telefon.py) --- */
@@ -745,7 +747,8 @@ const sozdat = LANG => {
   async function azureBlob(text, path) {
     const v = await vid(path);
     if (path && v !== 'staryj') { const b = await cached(v === 'novyj' ? novyjKey(path) : ckey(path), () => EK.remote(path)); if (b) return b; }
-    if (window.EK && EK.golos && window.crypto && crypto.subtle) {
+    /* итальянский: только заранее озвученное Azure, иначе голос телефона — ElevenLabs и Google на него не тратятся */
+    if (ZGOLOSA.length && window.EK && EK.golos && window.crypto && crypto.subtle) {
       /* уже скачанное — в кэше под голосом, которым озвучено: ищем по всем голосам языка; у греческого прежний голос
          (не Crhysa) из кэша играем, только если переозвучить не вышло */
       const c = await caches.open(ZCACHE), t = sayText(text);
@@ -1316,7 +1319,7 @@ const sozdat = LANG => {
      (аориста нет, только мн., несклон., отлож., безл., падеж после предлога); образцы употребления («προλαβαίνω να + гл. —
      успеть сделать», «μετά από + вин.», «λέω κάτι σε κάποιον») — первыми в «Выражения»; прочая грамматика (формы, варианты,
      род, «перех.», «не путать с») — блоком «Заметки» внизу. Данные не трогаются: делится при отрисовке */
-  const PIS = EL ? 'Ͱ-Ͽἀ-῿' : 'A-Za-z';  /* буквы изучаемого языка в заметке */
+  const PIS = EL ? 'Ͱ-Ͽἀ-῿' : LANG === 'it' ? 'A-Za-zÀ-ÿ' : 'A-Za-z';  /* буквы изучаемого языка в заметке */
   const NGR = new RegExp(`[${PIS}]`), NGR0 = new RegExp(`^[${PIS}]`);
   const NVERH = /^(?:неправ\.?:?\s*)?(?:аориста нет|нет аориста|без аориста|только\s|несклон|не склон|нескл|неизм|не изм|отлож|безл\.?$|безл\.?,\s*только)/i;
   const NGRAMM = /^(?:вариант|тж\.|также|мн\.|ед\.|род\.|вин\.|им\.|ж\.|м\.|ср\.|сравн|превосх|уменьш|увелич|страд|аор|прош|буд|повел|прич|сущ|нареч|жен|муж|книжн|разг|синоним|антоним|=)/;
@@ -1417,7 +1420,7 @@ const sozdat = LANG => {
   const shirina = w => [...w].reduce((s, c) => s + (/[mwMW]/.test(c) ? .98 : /[iljtfr'’ .-]/.test(c) ? .42 : /[A-Z]/.test(c) ? .76 : .62), 0).toFixed(2);
   const GRW = /[\u0370-\u03ff\u1f00-\u1fff]+/g;
   /* английское слово — с апострофом внутри (don't, I'm); «&amp;» и прочие замены esc — не слова */
-  const ENW = /&[a-z]+;|[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+  const ENW = LANG === 'it' ? /&[a-z]+;|[A-Za-zÀ-ÿ]+/g : /&[a-z]+;|[A-Za-z]+(?:['’][A-Za-z]+)*/g;
   const slova = t => EL ? esc(t).replace(GRW, w => `<span class="slv-w">${w}</span>`) : esc(t).replace(ENW, w => w[0] === '&' ? w : `<span class="slv-w">${w}</span>`);
   /* слово → лемма его статьи: точное совпадение по заголовку и всем формам, как в search(). Несколько — заголовок буква
      в букву с ударением («Ο» → ο, «θα» → θα), иначе самая частая (номера идут по частоте): «μου» → εγώ, не редкое μού */

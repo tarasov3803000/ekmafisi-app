@@ -6,19 +6,32 @@ const MODE_NAME = { skor: 'Повторение', bt: 'Обратный пере
 /* язык материала: текст фразы — поле t (прежние греческие материалы — el), порядок форм глагола и надписи — по языку */
 const LANGS = {
   el: { name: 'греческий', chip: 'ΕΛ', say: 'по-гречески', to: 'на греческий', forms: ['present', 'imperfect', 'aorist', 'future'] },
-  en: { name: 'английский', chip: 'EN', say: 'по-английски', to: 'на английский', forms: ['base', 'past', 'participle'] }
+  en: { name: 'английский', chip: 'EN', say: 'по-английски', to: 'на английский', forms: ['base', 'past', 'participle'] },
+  /* итальянский (1.01.2027): ключи форм те же, что у английского, в них — инфинитив · настоящее (io) · причастие: andare · vado · andato */
+  it: { name: 'итальянский', chip: 'IT', say: 'по-итальянски', to: 'на итальянский', forms: ['base', 'past', 'participle'] }
 };
 const LG = m => LANGS[m.lang] || LANGS.el;
 /* флаг языка — на полке и в настройках «Язык изучения»; нажатие — другой язык */
 /* флаги — рисунками (решение В, 29.11.2026): эмодзи в Windows — буквами «GR», и рисуются системой по-разному */
 const FLAG = {
   el: '<svg viewBox="0 0 27 18" aria-hidden="true"><rect width="27" height="18" fill="#fff"/><path d="M0 0h27v2H0zM0 4h27v2H0zM0 8h27v2H0zM0 12h27v2H0zM0 16h27v2H0z" fill="#0d5eaf"/><rect width="10" height="10" fill="#0d5eaf"/><path d="M4 0h2v10H4zM0 4h10v2H0z" fill="#fff"/></svg>',
-  en: '<svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="12"/><path d="M30 0v40M0 20h60" stroke="#c8102e" stroke-width="7"/></svg>'
+  en: '<svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="12"/><path d="M30 0v40M0 20h60" stroke="#c8102e" stroke-width="7"/></svg>',
+  it: '<svg viewBox="0 0 27 18" aria-hidden="true"><rect width="27" height="18" fill="#fff"/><path d="M0 0h9v18H0z" fill="#008c45"/><path d="M18 0h9v18h-9z" fill="#cd212a"/></svg>'
 };
 const GLOBE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
 document.querySelectorAll('[data-flag]').forEach(e => e.innerHTML = FLAG[e.dataset.flag]);
-const nextLang = () => { const k = Object.keys(LANGS); return k[(k.indexOf(G.lang) + 1) % k.length]; };
-const SLV_YAZ = ['el', 'en'];  /* языки со своим словарём (app/slovar.js: Slovar — греческий, Slovar.yazyk('en') — английский, 27.11.2026) */
+/* пара языков ученика (1.01.2027, Ваше слово: «чтобы он вместо греческого выбрал себе итальянский… а не перещёлкивал три языка»):
+   флаг на полке и в настройках ходит только по ней. Своя на каждом устройстве, как и сам язык (не в G_SYNC); по умолчанию — греческий и английский */
+const para = () => Array.isArray(G.para) && G.para.length === 2 && G.para[0] !== G.para[1] && G.para.every(l => LANGS[l]) ? G.para : ['el', 'en'];
+const nextLang = () => { const [a, b] = para(); return G.lang === a ? b : a; };
+/* i — место в паре; язык уже стоит на другом месте — пара меняется местами. Учили заменённый — теперь тот, что на его месте */
+function setPara(i, l) {
+  const bylo = para(), p = [...bylo];
+  if (p[1 - i] === l) p[1 - i] = p[i];
+  p[i] = l; G.para = p;
+  if (G.lang && !p.includes(G.lang)) { const k = bylo.indexOf(G.lang); G.lang = p[k < 0 ? 0 : k]; }
+}
+const SLV_YAZ = ['el', 'en', 'it'];  /* языки со своим словарём (app/slovar.js: Slovar — греческий, Slovar.yazyk('en') — английский, 27.11.2026) */
 const TX = p => p.t ?? p.el;
 const TTL = m => m.title_t ?? m.title_el;
 const AUTHOR = m => m.source.author_ru || m.source.author;
@@ -503,6 +516,9 @@ const CHEV_R = '<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path
 function renderShelf() {
   /* язык не выбран — сначала выбор; выбран — на полке только его тексты */
   $('langPick').classList.toggle('hidden', !!G.lang);
+  /* гостю итальянский не предлагается: блок и словарь его — только своим (хранилище открывает без входа el и en, 1.01.2027) */
+  $('langPick').querySelector('[data-lang=it]').classList.toggle('hidden', EK.guest);
+  $('langPick').querySelector('.promise').textContent = (EK.guest ? 'Греческий и английский' : 'Греческий, английский и итальянский') + ' — по живым роликам и фильмам';
   $('shelfList').classList.toggle('hidden', !G.lang);
   $('shelfSide').classList.toggle('hidden', !G.lang);
   /* текст, с которым работали последним, — на полке один раз (Ваше слово 23.12.2026): на широком экране — первой карточкой «Текстов»
@@ -553,7 +569,7 @@ function renderShelf() {
   }
   /* «Фразы на блокировке» — история показанных на экране блокировки (27.11.2026 — и на компьютере): в Android-приложении —
      родной экран (★, 🔊), иначе — экран «Фразы · N» из истории на сервере */
-  $('frazaOpen').classList.toggle('hidden', !G.lang || EK.guest);
+  $('frazaOpen').classList.toggle('hidden', !['el', 'en'].includes(G.lang) || EK.guest);  /* итальянских фраз на блокировке нет */
   $('frazaOpen').href = isAndr() ? andrUrl('fraza/istoriya') : '#fraza';
   paintLangFlag();
   /* «Собрать фразу» (режим «Собери») — у греческого и английского (28.11.2026); «Словарь» — у греческого и английского (27.11.2026) */
@@ -605,7 +621,7 @@ function paintWok() {
   b.setAttribute('aria-label', `Освоено ${n} ${plural(n, 'слово', 'слова', 'слов')}` + (d ? `, сегодня +${d}` : ''));
 }
 $('wOk').onclick = () => { if (!shown('words')) { push('words'); show('words'); } };
-document.querySelectorAll('#langPick [data-lang]').forEach(b => b.onclick = () => { G.lang = b.dataset.lang; saveG(); renderShelf(); });
+document.querySelectorAll('#langPick [data-lang]').forEach(b => b.onclick = () => { G.lang = b.dataset.lang; if (!para().includes(G.lang)) setPara(0, G.lang); saveG(); renderShelf(); });
 /* --- настройки: всё, что не учёба — язык, тема, учётная запись, итог --- */
 $('setOpen').onclick = () => { push('settings'); show('settings'); };
 $('langFlag').onclick = () => { G.lang = nextLang(); saveG(); paintLangFlag(); if (shown('settings')) renderSettings(); };
@@ -694,6 +710,10 @@ function renderSettings() {
   /* число статей словаря — последней строкой «О программе» (Ваше слово 23.12.2026) */
   $('setSlv').textContent = window.Slovar && Slovar.opisanie && Slovar.opisanie() ? Slovar.opisanie() + ' словаря' : '';
   paintFlag();
+  [0, 1].forEach(i => { const x = $('setPara' + i);
+    x.innerHTML = Object.entries(LANGS).filter(([l]) => l !== 'it' || !EK.guest || para().includes(l)).map(([l, L]) => `<option value="${l}"${l === para()[i] ? ' selected' : ''}>${esc(cap(L.name))}</option>`).join('');
+    x.onchange = () => { setPara(i, x.value); saveG(); paintLangFlag(); renderSettings(); };
+  });
   $('setBtN').value = G.btN || 3; $('setBtNV').textContent = G.btN || 3;
   closePops();
   paintBig();
@@ -867,7 +887,7 @@ function glossHtml(w, p, k) {
      «Происхождение ›» — статья о происхождении; справа — свой 🔊. У английского словаря нет — слово ведёт к «Значениям» */
   const head = isEl ? [artOf(L.pos), w.l].filter(Boolean).join(' ') : w.l;
   const to = isEl ? `data-slv="${esc(w.l)}"` : D && D.dict.senses.length ? `data-senses="${esc(w.l)}"` : '';
-  h += `<div class="gl-head"><${to ? 'button' : 'span'} class="gl-w el" lang="${isEl ? 'el' : 'en'}" ${to}>${esc(head)}</${to ? 'button' : 'span'}>`
+  h += `<div class="gl-head"><${to ? 'button' : 'span'} class="gl-w el" lang="${esc(M.lang || 'el')}" ${to}>${esc(head)}</${to ? 'button' : 'span'}>`
     + `<button class="gl-say" data-say="${esc(head)}" aria-label="Произнести">${Slovar.SPK}</button>${Slovar.kopBtn(w.l, 'gl-say')}</div>`;  /* копировать слово (8.12.2026) */
   h += `<div>${esc(cap(L.ru || (D && D.dict.senses[0] && D.dict.senses[0].ru) || ''))}</div>`;
   const g = noteOf(w, L);
@@ -1553,7 +1573,7 @@ const clp = w => gl(w).map(gb).join('').replace(/(.)\1{2,}/gu, '$1');
 const stretched = (u, o) => clp(u) === clp(o) && gl(u).map(gb).join('') !== gl(o).map(gb).join('');
 /* слово чужого письма (10.12.2026, Ваше слово: «прощать ошибки в других языках», «στο waiting room»): в греческом — латиница,
    в английском — греческие и русские буквы. Такое слово эталона не проверяется: верно, как бы ни было написано, и даже пропущенное */
-const foreign = (w, lang) => lang === 'en' ? /[\u0370-\u03ff\u1f00-\u1fff\u0400-\u04ff]/.test(w) : /[A-Za-z]/.test(w) && !/[\u0370-\u03ff\u1f00-\u1fff]/.test(w);
+const foreign = (w, lang) => lang === 'en' || lang === 'it' ? /[\u0370-\u03ff\u1f00-\u1fff\u0400-\u04ff]/.test(w) : /[A-Za-z]/.test(w) && !/[\u0370-\u03ff\u1f00-\u1fff]/.test(w);
 /* два законных ударения (10.12.2026, Ваше слово: «καύσιμου и καυσίμου — два варианта»): такое слово — верно и без жёлтой пометки.
    Пары — по одной, сверенные: καύσιμο как существительное — καυσίμου (норма), как прилагательное καύσιμος — καύσιμου, в речи — оба */
 const ACC_VAR = [['καύσιμου', 'καυσίμου'], ['καύσιμων', 'καυσίμων']];
@@ -1703,6 +1723,13 @@ function diff(user, orig, lang) {
 /* числа: «2» в эталоне — и «two» / «δύο» в ответе, и наоборот (29.11.2026, Ваше слово: «пишу цифры словами — пишет ошибку»).
    Сверка идёт и с вариантами эталона, где число записано иначе; берётся лучший. У греческого 1, 3, 4, 13, 14 — по родам */
 const NUMW = {
+  it: (() => {
+    const W = 'zero uno due tre quattro cinque sei sette otto nove dieci undici dodici tredici quattordici quindici sedici diciassette diciotto diciannove'.split(' ');
+    const T = { 2: 'venti', 3: 'trenta', 4: 'quaranta', 5: 'cinquanta', 6: 'sessanta', 7: 'settanta', 8: 'ottanta', 9: 'novanta' }, o = {};
+    for (let n = 0; n <= 100; n++) { const t = T[n / 10 | 0], e = n % 10;
+      o[n] = n < 20 ? [W[n]] : n === 100 ? ['cento'] : !e ? [t] : [(e === 1 || e === 8 ? t.slice(0, -1) : t) + (e === 3 ? 'tré' : W[e])]; }
+    return o;
+  })(),
   en: (() => {
     const W = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
     const T = { 2: 'twenty', 3: 'thirty', 4: 'forty', 5: 'fifty', 6: 'sixty', 7: 'seventy', 8: 'eighty', 9: 'ninety' }, o = {};
@@ -1716,7 +1743,7 @@ const NUMW = {
     80: ['ογδόντα'], 90: ['ενενήντα'], 100: ['εκατό'] }
 };
 function numVariants(o, lang) {
-  const N = NUMW[lang === 'en' ? 'en' : 'el'], w2n = {};
+  const N = NUMW[lang] || NUMW.el, w2n = {};
   Object.entries(N).forEach(([n, ws]) => ws.forEach(w => { if (!w.includes(' ')) w2n[w.normalize('NFC').toLowerCase()] = n; }));
   const out = new Set([o]);
   /* цифры → слова: каждое число — каждой формой (не больше 12 вариантов) */
@@ -2033,7 +2060,7 @@ $('frSort').onclick = () => { try { localStorage.setItem(FRS, localStorage.getIt
 /* --- «Проверка · N»: русский → поле → «Сверить»; оценка и кнопки — как в «Обратном переводе» --- */
 let ck = { q: [], k: 0, tries: 0, res: null };
 $('chkOpen').onclick = () => { push('check'); checkOpen(); };
-function checkOpen() { ['el', 'en'].forEach(l => nsChastoty(l).catch(() => {}));  /* частотный список — сверке, узнать имя в начале предложения */
+function checkOpen() { para().forEach(l => nsChastoty(l).catch(() => {}));  /* частотный список — сверке, узнать имя в начале предложения */
   show('check'); ck = { q: dueList(), k: 0, tries: 0, res: null, was: [], max: 0 }; checkRender(); }
 function checkRender() {
   const done = ck.k >= ck.q.length;
@@ -2057,7 +2084,8 @@ function checkRender() {
   $('cPlayRow').classList.toggle('hidden', !res);
   $('cS3').classList.toggle('hidden', !res);
   if (res) $('cOn').classList.toggle('hidden', res.g === 'r');
-  $('cMine').classList.toggle('hidden', !(res && res.a && res.g !== 'g' && !res.judged));
+  /* итальянский: выложенная функция soberi его ещё не знает и судила бы как греческий — кнопка появится с её выкладкой (убрать условие) */
+  $('cMine').classList.toggle('hidden', !(res && res.a && res.g !== 'g' && !res.judged) || M.lang === 'it');
   $('cMine').disabled = false; $('cMine').textContent = 'Моё верно';
   paintOwner(); paintSpeed();
   if (res) seeLast(['cS3', 'cMine', 'cJudge']);
@@ -2139,7 +2167,7 @@ $('cSlot').addEventListener('click', e => {
 /* у каждого языка — свой словарь (Slovar.yazyk, 27.11.2026) в своём ящике внутри #slvBox: виден словарь языка полки,
    поиск и открытая статья другого языка остаются на месте до возвращения к нему. Адрес #slovar/<лемма> — у языка полки */
 const SLV = {};
-const slvLang = () => G.lang === 'en' ? 'en' : 'el';
+const slvLang = () => SLV_YAZ.includes(G.lang) ? G.lang : 'el';
 const slv = (lang = slvLang()) => SLV[lang] || (SLV[lang] = (() => {
   const box = document.createElement('div'); box.dataset.lang = lang; $('slvBox').appendChild(box);
   const api = Slovar.yazyk(lang).mount(box, {
@@ -2252,8 +2280,8 @@ const mpdOf = (lang, pd) => (read(MKEY) || {})[lang] || MPD.reduce((a, x) => Mat
 const langActive = lang => minutyDni(lang).size > 0;
 function renderStat() {
   const lang = ST.lang, w = wordStats(lang), D = minutyDni(lang), pd = prognozDannye(lang, w, D);
-  /* флаги — только если занимались на обоих языках; нажатие переключает вкладку целиком */
-  const both = Object.keys(LANGS).filter(l => l === lang || langActive(l));
+  /* флаги — языки пары, и только если занимались на обоих; нажатие переключает вкладку целиком */
+  const both = Object.keys(LANGS).filter(l => l === lang || (para().includes(l) && langActive(l)));
   $('stFlags').innerHTML = both.length > 1 ? both.map(l => `<button class="sflag" data-st="${l}" aria-pressed="${l === lang}" aria-label="${esc(LANGS[l].name)}">${FLAG[l]}</button>`).join('') : '';
   $('stFlags').querySelectorAll('[data-st]').forEach(b => b.onclick = () => { ST.lang = b.dataset.st; renderStat(); });
   /* 1. ступень и прогноз; минуты в день — по умолчанию ближайшее к среднему за 28 дней */
@@ -3250,7 +3278,7 @@ new MutationObserver(() => {
    (Slovar.yazyk('en').statya), если есть: значения (когда в lexicon текста перевода нет, data-ru="0"), транскрипция, три формы
    неправильного глагола (когда их нет в lexicon, data-f3="0") и «Значения» — вся статья. Статьи или словаря нет — пусто:
    карточка как была, из lexicon. Словарь открывается при первом слове (≈ 1–3 МБ на 5 000 статей), дальше из кэша */
-const enSlHtml = (l, L) => `<div class="ensl" data-ensl="${esc(l)}" data-ru="${L && L.ru ? 1 : 0}" data-f3="${L && L.forms ? 1 : 0}"></div>`;
+const enSlHtml = (l, L, lang = (M && M.lang) || G.lang || 'en') => `<div class="ensl" data-ensl="${esc(l)}" data-yaz="${esc(lang)}" data-ru="${L && L.ru ? 1 : 0}" data-f3="${L && L.forms ? 1 : 0}"></div>`;
 /* «Происхождение ›» английского слова (23.12.2026): <div data-enet="лемма"> — строка с выжимкой, как у греческого; файл статей
    (≈ 1,1 МБ) качается при первой такой карточке, не при запуске. Статьи нет, нет сети — пусто */
 const enEtHtml = l => { const S = Slovar.yazyk('en'), e = S.etimSync(l); return e ? S.etimRow(l, e) : e === null ? '' : `<div class="ensl" data-enet="${esc(l)}"></div>`; };
@@ -3261,16 +3289,17 @@ function enEtFill(el) {
 }
 function enFill(el) {
   el.dataset.ensld = '1';
-  Slovar.yazyk('en').statya(el.dataset.ensl).then(s => {
+  const yaz = el.dataset.yaz || 'en';
+  Slovar.yazyk(yaz).statya(el.dataset.ensl).then(s => {
     if (!s || !el.isConnected) return;
     const h = [];
     if (el.dataset.ru === '0' && s.z.length) h.push(`<div>${esc(cap(s.z.slice(0, 3).map(z => z.ru).join('; ')))}</div>`);
-    if (s.i) h.push(`<div class="small muted" lang="en">${esc(s.i)}</div>`);
-    if (s.f3 && el.dataset.f3 === '0') h.push(`<div class="el">${esc(s.f3.join(' · '))}${fsayHtml(s.f3.join(' · '), 'en')}</div>`);
+    if (s.i) h.push(`<div class="small muted" lang="${esc(yaz)}">${esc(s.i)}</div>`);
+    if (s.f3 && el.dataset.f3 === '0') h.push(`<div class="el">${esc(s.f3.join(' · '))}${fsayHtml(s.f3.join(' · '), yaz)}</div>`);
     /* слово в заголовке карточки — вся статья словаря окном поверх, как у греческого (28.11.2026); в окне «Слово»
        заголовка-кнопки нет — ссылкой «Значения» */
     const hw = el.parentElement.querySelector('.gl-w');
-    if (hw) hw.outerHTML = `<button class="gl-w el" lang="en" data-slv="${esc(s.l)}" data-lang="en">${hw.innerHTML}</button>`;
+    if (hw) hw.outerHTML = `<button class="gl-w el" lang="${esc(yaz)}" data-slv="${esc(s.l)}" data-lang="${esc(yaz)}">${hw.innerHTML}</button>`;
     else if (!el.parentElement.querySelector(`[data-senses="${CSS.escape(el.dataset.ensl)}"]`)) h.push(`<div class="gl-links"><button class="link" data-senses="${esc(s.l)}">Значения</button></div>`);
     el.innerHTML = h.join('');
   }, () => {});
@@ -3396,17 +3425,17 @@ function nsPhone(text, lang, rate, tok) {  /* голосом телефона; o
 }
 /* фраза — словами: у фраз текстов слово знает свою лемму (words), у фраз словаря — только форму: статья ищется по форме,
    как в поиске «Словаря». Словарь — греческий; у английского слова не нажимаются */
-const NS_GRW = /[\u0370-\u03ff\u1f00-\u1fff]+/g, NS_ENW = /[A-Za-z]+(?:['’][A-Za-z]+)*/g;
+const NS_GRW = /[\u0370-\u03ff\u1f00-\u1fff]+/g, NS_ENW = /[A-Za-z]+(?:['’][A-Za-z]+)*/g, NS_ITW = /[A-Za-zÀ-ÿ]+/g;  /* итальянский: артикль с апострофом — своё слово (l'amica) */
 function nsFHtml(x) {
   const lang = G.lang || 'el';
   if (!SLV_YAZ.includes(lang)) return esc(x.f);
   if (lang !== 'el') {  /* английский (28.11.2026): слово фразы текста — его лемма из words; фразы словаря — форма, статья по поиску */
-    const RW = NS_ENW, sp = (t, l) => `<span class="nsw" data-l="${esc(l)}" lang="en">${esc(t)}</span>`;
+    const RW = lang === 'it' ? NS_ITW : NS_ENW, sp = (t, l) => `<span class="nsw" data-l="${esc(l)}" lang="${esc(lang)}">${esc(t)}</span>`;
     if (!x.p) return esc(x.f).replace(RW, w => sp(w, w));
     let h = '', at = 0;
     x.p.words.forEach(w => {
       const pos = x.f.indexOf(w.t, at); if (pos < 0) return;
-      h += esc(x.f.slice(at, pos)) + (w.l && /[A-Za-z]/.test(w.t) ? sp(w.t, w.l) : esc(w.t));
+      h += esc(x.f.slice(at, pos)) + (w.l && /[A-Za-zÀ-ÿ]/.test(w.t) ? sp(w.t, w.l) : esc(w.t));
       at = pos + w.t.length;
     });
     return h + esc(x.f.slice(at));
