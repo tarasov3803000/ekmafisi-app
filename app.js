@@ -314,7 +314,7 @@ const tallyHtml = (c, n) => ['g', 'y', 'r'].map(k => `<span style="width:${c[k] 
    (домик, системное «назад», «‹ Режим») — слева; название текста переезжает с карточки полки в заголовок и обратно.
    Подмена видимости — в обратном вызове перехода (кадром позже): содержимое нового экрана рисуется сразу, пока он скрыт;
    что требует видимого экрана (фокус в поле), — через afterShow. Без поддержки или при «меньше движения» — сразу, как раньше */
-const SCREENS = ['shelf', 'settings', 'stat', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'svoya', 'frazy', 'glagoly', 'glgo', 'itgl', 'itgo', 'elgl', 'elgo', 'sprav', 'instr'];
+const SCREENS = ['shelf', 'tutor', 'settings', 'stat', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'svoya', 'frazy', 'glagoly', 'glgo', 'itgl', 'itgo', 'elgl', 'elgo', 'sprav', 'instr'];
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 let vtTo = null, navDir = 'fwd', vtEl = null;  /* vtTo — экран, на который идёт переход; vtEl — нажатая карточка текста */
 const vtQ = [];
@@ -360,6 +360,7 @@ function show(id) {
   if (id === 'fraza') renderFraza();
   if (id === 'svoya') { $('svMsg').textContent = ''; renderSvoya(); }
   if (id === 'nasluh') nsOpen();
+  if (window.Tyutor) Tyutor.naEkran(id);
   /* общий предмет перехода — только у двух названий: старое видно в старом снимке, новое — в новом */
   if (morph) morph().forEach(e => { if (e) e.style.viewTransitionName = 'ttl'; });
   vrTick();  /* сменился режим — кусок времени в журнал сразу */
@@ -390,6 +391,7 @@ function projti(l, n = 1) {
   let o = A[DEV]; if (!o || o.d !== t0) o = A[DEV] = { d: t0 };
   o[l] = (o[l] || 0) + n; write(PKEY, A); setSynced('projdeno.' + DEV, o);
   phNew(); paintDen();
+  if (window.Tyutor) Tyutor.shag();
 }
 /* минуты за сегодня по языку: журнал времени (кусками) + ещё не записанный кусок; сумма журнала — в запасе до новой записи */
 let tdBase = null;
@@ -482,7 +484,7 @@ function goBack(fallback) {  /* открыто ссылкой прямо сюд�
 }
 function goShelf() { const n = depth(); if (n > 0) backOr(n, ''); else goTo(''); }  /* на полку: все шаги назад до неё — системное «назад» потом не вернёт в занятие */
 function parseHash(h) {
-  if (['settings', 'stat', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'svoya', 'glagoly', 'glgo', 'itgo', 'elgo'].includes(h)) return { v: h };
+  if (['settings', 'stat', 'tutor', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'svoya', 'glagoly', 'glgo', 'itgo', 'elgo'].includes(h)) return { v: h };
   if (/^itgl(\/[1-5])?$/.test(h)) return { v: 'itgl', lv: h[5] ? +h[5] - 1 : null };
   if (/^elgl(\/([1-9]|10))?$/.test(h)) return { v: 'elgl', lv: h[5] ? +h.slice(5) - 1 : null };
   if (h === 'instr' || h.startsWith('instr/')) return { v: 'instr', gl: h.slice(6) };  /* #instr[/глава] — «Инструкция» */
@@ -496,7 +498,7 @@ function parseHash(h) {
 }
 function applyLoc(force) {  /* force — первый вход: экран рисуется, даже если уже виден */
   const t = parseHash(curHash()), sh = history.state && history.state.sheet;
-  if (['shelf', 'settings', 'stat', 'nasluh', 'words', 'fraza', 'svoya'].includes(t.v)) { if (force || !shown(t.v)) show(t.v); }
+  if (['shelf', 'settings', 'stat', 'tutor', 'nasluh', 'words', 'fraza', 'svoya'].includes(t.v)) { if (force || !shown(t.v)) show(t.v); }
   else if (t.v === 'check') { if (force || !shown('check')) checkOpen(); }
   else if (t.v === 'slovar') { if (force || !shown('slovar')) show('slovar'); slvPokaz().show(t.l, t.m); }
   else if (t.v === 'soberi') { if (force || !shown('soberi')) soberiOpen(); }
@@ -601,6 +603,7 @@ function renderShelf() {
   $('guestNote').classList.toggle('hidden', !gn);
   if (gn) $('guestNote').textContent = (LIB.some(onShelf) ? 'Остальные тексты' : 'Тексты') + ' — по чужим роликам и фильмам, они открыты только своим. Войти — в настройках.';
   paintWok();
+  if (window.Tyutor) Tyutor.polka();
 }
 function paintLangFlag() {
   $('langFlag').classList.toggle('hidden', !shown('settings') || !vtoroy());  /* второго языка нет — переключать нечего */
@@ -3767,6 +3770,7 @@ EK.onRemote = ({ progress, log, settings }) => {
     else if (k === 'flags') write(FKEY, r.v || {});
     else if (k === 'mine') write(MINEKEY, r.v || {});  /* принятые «Моё верно» «Проверки» (10.12.2026) */
     else if (k === 'soberi') { SB = Object.assign(SB, r.v || {}); write(SBKEY, SB); }
+    else if (k === 'tutor') { if (window.Tyutor) Tyutor.prinyat(r.v); }
     else if (k === 'glagoly') { GL = Object.assign(GL, r.v || {}); write(GLKEY, GL); }
     else if (k === 'glagoly-it') { IG = Object.assign(igGet(), r.v || {}); write(IGKEY, IG); }
     else if (k === 'glagoly-el') { EG = Object.assign(egGet(), r.v || {}); write(EGKEY, EG); glPaintTile(); if (shown('settings')) egSet(); }
@@ -3785,6 +3789,7 @@ EK.onRemote = ({ progress, log, settings }) => {
   else if (shown('home')) renderHome();
   else if (shown('frazy')) renderFrazy();
   else if (shown('stat')) renderStat();
+  if (window.Tyutor) Tyutor.prishlo();
 };
 
 /* --- кто вошёл и состояние отправки --- */
@@ -3851,6 +3856,7 @@ if (!history.state || history.state.d === undefined) {
 }
 lastD = depth();
 applyLoc(true);
+if (window.Tyutor) Tyutor.start();
 EK.sync();
 if (EK.realtime) EK.realtime();  /* изменения с других устройств — сразу (12.12.2026) */
 blokLoad();  /* копилка: из кэша сразу, с сервера — следом */

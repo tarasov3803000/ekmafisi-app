@@ -814,6 +814,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <body>
 
 <header class="tbar hidden" id="top"><div>
+  <button class="icon hidden" id="tuBtn" aria-label="Ментор: что делать сегодня"></button>
   <button class="icon" id="goHome" aria-label="На полку"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9v11h5v-6h4v6h5V9"/></svg></button>
   <span class="sp"></span>
   <button class="wok hidden" id="wOk" aria-label="Освоено слов"></button>
@@ -858,6 +859,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <!-- слева (на широком) или сверху: ведущая карточка «Продолжить» — текст, с которым работали последним (нажатие — сам текст),
        плитки со значком и строкой состояния, словарь; справа или ниже — «Тексты» (решение Б, 29.11.2026) -->
   <div class="side" id="shelfSide">
+    <section id="tuLine" class="hidden" aria-label="Ментор"></section>
     <!-- «Инструкция» — пока её ни разу не открыли на этом устройстве; потом — в настройках -->
     <button class="card tile ins-k hidden" id="insCard"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/></svg></span><span><b>Инструкция</b><small>с чего начать и как заниматься</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <div id="lastText" class="hidden"></div>
@@ -889,6 +891,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <div class="srow"><span>Размер шрифта</span><span class="rng"><button class="val" id="setBigV" aria-expanded="false" aria-label="Размер шрифта"></button><span class="pop hidden"><input type="range" id="setBig" min="0" max="5" step="1" aria-label="Размер шрифта"></span></span></div>
     <div class="srow"><span>Обратный перевод — фраз за раз</span><span class="rng"><button class="val" id="setBtNV" aria-expanded="false" aria-label="Обратный перевод — фраз за раз"></button><span class="pop hidden"><input type="range" id="setBtN" min="1" max="3" step="1" aria-label="Обратный перевод — фраз за раз"></span></span></div>
     <button class="srow go hidden" id="setNepEl" role="switch" aria-checked="false"><span>Неправильные глаголы<small>отдельная тренировка греческого</small></span><span class="sw" aria-hidden="true"><i></i></span></button>
+    <a class="srow go" id="setTutor" role="switch" aria-checked="true" href="#settings"><span>Ментор</span><span class="sw" aria-hidden="true"><i></i></span></a>
     <a class="srow go hidden" id="setPov" role="switch" aria-checked="false" href="#settings"><span>Не поворачивать экран</span><span class="sw" aria-hidden="true"><i></i></span></a>
     <a class="srow go hidden" id="setFraza" href="intent://fraza#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end"><span>Фраза на экране блокировки</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
   </section>
@@ -930,6 +933,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 </main>
 
 <!-- «Статистика» (28.11.2026, docs/zamysel.md «Статистика — решено 28 ноября 2026»): по языку; флаги — если занимались на двух -->
+<main id="tutor" class="hidden"><div id="tuBody"></div></main>
 <main id="stat" class="hidden">
   <div class="bar"><span class="ttl">Статистика</span><span class="st-flags" id="stFlags"></span></div>
   <section class="card st-lvl" id="stLvl"></section>
@@ -1243,6 +1247,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <script src="el-ekran.js"></script>
 <script src="kopilka.js"></script>
 <script src="instrukciya.js"></script>
+<script src="tyutor.js"></script>
 <script src="sync.js"></script>
 <button id="upd" class="upd hidden">Новая версия — обновить</button>
 <script>
