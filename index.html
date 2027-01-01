@@ -390,6 +390,14 @@ table.kr th span { color: var(--accent); }
 .gloss { background: var(--paper); border-radius: var(--r-m); padding: 12px; display: grid; gap: var(--s1); font-size: var(--t-s); }
 .gloss .el { font-size: var(--t-l); }
 .gloss, .gloss > * { min-width: 0; overflow-wrap: anywhere; }  /* ни одна строка карточки не шире экрана */
+/* таблицы итальянских глаголов (1.01.2027) */
+.ig-v h3 { display: flex; align-items: baseline; gap: var(--s2); margin: 0 0 var(--s2); font-size: var(--t-s); font-weight: 400; color: var(--muted); }
+.ig-v h3 b { font: 600 var(--t-xl) var(--f-el); color: var(--ink); } .ig-v h3 span { flex: 1; }
+.ig-v.ok h3 b::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--g); margin-left: 6px; vertical-align: middle; }
+.ig-t { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--s3); font-family: var(--f-el); font-size: var(--t-l); }
+.ig-t i { font: 400 var(--t-s) var(--f-ui, inherit); color: var(--muted); display: inline-block; min-width: 3.6em; }
+.ig-p, .ig-f { margin: var(--s2) 0 0; font-family: var(--f-el); font-size: var(--t-l); } .ig-p { font-weight: 600; }
+.ig-f small { display: block; font: 400 var(--t-s) var(--f-ui, inherit); color: var(--muted); }
 .gl-head { display: flex; align-items: center; gap: var(--s1); }
 .gl-w { border: 0; background: none; padding: 0; font: 600 var(--t-xl) var(--f-el); color: var(--accent); text-align: left; cursor: pointer; }
 span.gl-w { color: var(--ink); cursor: auto; }
@@ -1102,6 +1110,26 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   </section>
 </main>
 
+<!-- «Неправильные глаголы» итальянского (1.01.2027, app/it-ekran.js, docs/glagoly.md «Итальянские») -->
+<main id="itgl" class="hidden">
+  <div class="bar"><button class="back" id="igBack" aria-label="Назад"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="igTtl">Неправильные глаголы</span></button></div>
+  <div class="gl-pane" id="igBody"></div>
+</main>
+<main id="itgo" class="hidden">
+  <div class="bar"><button class="back" data-back="itgl" aria-label="Назад к уровням"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="igRTtl">Уровень</span></button><span class="cnt" id="igCnt"></span></div>
+  <section class="card" id="igBox">
+    <p class="ru-line gl-ru" id="igRu"></p>
+    <p class="gl-en" id="igIt" lang="it"></p>
+    <div class="gl-res hidden" id="igRes"></div>
+    <button class="btn primary wide" id="igCheck">Сверить</button>
+    <button class="btn primary wide hidden" id="igOn">Дальше</button>
+  </section>
+  <section class="card hidden" id="igEnd">
+    <p class="hint" id="igEndTxt"></p>
+    <div class="row"><button class="btn" id="igExit" style="flex:1">Закончить</button><button class="btn" id="igRe" style="flex:1">Ещё раз</button><button class="btn primary" id="igNext" style="flex:1">Следующий</button></div>
+  </section>
+</main>
+
 <div class="gloss wpop hidden" id="wPop"></div>
 <section id="etym" class="sheet hidden" role="dialog" aria-label="Происхождение слова">
   <div>
@@ -1130,6 +1158,8 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <script src="en-sprav.js"></script>
 <script src="it-zvuk.js"></script>
 <script src="it-sprav.js"></script>
+<script src="it-glagoly.js"></script>
+<script src="it-ekran.js"></script>
 <script src="sync.js"></script>
 <button id="upd" class="upd hidden">Новая версия — обновить</button>
 <script>
