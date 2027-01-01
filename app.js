@@ -20,17 +20,19 @@ const FLAG = {
 };
 const GLOBE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
 document.querySelectorAll('[data-flag]').forEach(e => e.innerHTML = FLAG[e.dataset.flag]);
-/* пара языков ученика (1.01.2027, Ваше слово: «чтобы он вместо греческого выбрал себе итальянский… а не перещёлкивал три языка»):
-   флаг на полке и в настройках ходит только по ней. Своя на каждом устройстве, как и сам язык (не в G_SYNC); по умолчанию — греческий и английский */
-const para = () => Array.isArray(G.para) && G.para.length === 2 && G.para[0] !== G.para[1] && G.para.every(l => LANGS[l]) ? G.para : ['el', 'en'];
-const nextLang = () => { const [a, b] = para(); return G.lang === a ? b : a; };
-/* i — место в паре; язык уже стоит на другом месте — пара меняется местами. Учили заменённый — теперь тот, что на его месте */
-function setPara(i, l) {
-  const bylo = para(), p = [...bylo];
-  if (p[1 - i] === l) p[1 - i] = p[i];
-  p[i] = l; G.para = p;
-  if (G.lang && !p.includes(G.lang)) { const k = bylo.indexOf(G.lang); G.lang = p[k < 0 ? 0 : k]; }
+/* один изучаемый язык (1.01.2027, Ваше слово: «мы учим только один. Мы выбираем один. 2 языка мы будем выбирать в переводчике»).
+   Второй — по желанию: G.vtor — его код, '' — «нет»; только с ним виден флаг, он и переключает. На каждом устройстве свой, как и сам язык (не в G_SYNC).
+   G.vtor ещё нет (не выбирали) — второй есть у того, кто на нём уже занимался: из прежней пары (G.para) или греческий с английским */
+function vtoroy() {
+  if (!G.lang) return null;
+  if (G.vtor !== undefined) return LANGS[G.vtor] && G.vtor !== G.lang ? G.vtor : null;
+  const p = Array.isArray(G.para) && G.para.includes(G.lang) ? G.para : ['el', 'en'];
+  return p.find(l => LANGS[l] && l !== G.lang && langActive(l)) || null;
 }
+const moiYaz = () => [G.lang, vtoroy()].filter(Boolean);
+function smenitYaz() { const v = vtoroy(); if (v) { G.vtor = G.lang; G.lang = v; } }
+/* выбран другой язык: был вторым — меняются местами, иначе второй остаётся, каким был; прежний язык сам вторым не становится */
+function setYaz(l) { const v = vtoroy(); if (l === v) return smenitYaz(); G.vtor = v || ''; G.lang = l; }
 const SLV_YAZ = ['el', 'en', 'it'];  /* языки со своим словарём (app/slovar.js: Slovar — греческий, Slovar.yazyk('en') — английский, 27.11.2026) */
 const TX = p => p.t ?? p.el;
 const TTL = m => m.title_t ?? m.title_el;
@@ -601,6 +603,7 @@ function renderShelf() {
   paintWok();
 }
 function paintLangFlag() {
+  $('langFlag').classList.toggle('hidden', !shown('settings') || !vtoroy());  /* второго языка нет — переключать нечего */
   $('langFlag').innerHTML = FLAG[G.lang] || GLOBE;
   $('langFlag').setAttribute('aria-label', 'Язык: ' + (G.lang ? LANGS[G.lang].name : 'не выбран') + '. Сменить');
 }
@@ -633,10 +636,10 @@ function paintWok() {
   b.setAttribute('aria-label', `Освоено ${n} ${plural(n, 'слово', 'слова', 'слов')}` + (d ? `, сегодня +${d}` : ''));
 }
 $('wOk').onclick = () => { if (!shown('words')) { push('words'); show('words'); } };
-document.querySelectorAll('#langPick [data-lang]').forEach(b => b.onclick = () => { G.lang = b.dataset.lang; if (!para().includes(G.lang)) setPara(0, G.lang); saveG(); renderShelf(); });
+document.querySelectorAll('#langPick [data-lang]').forEach(b => b.onclick = () => { G.lang = b.dataset.lang; saveG(); renderShelf(); });
 /* --- настройки: всё, что не учёба — язык, тема, учётная запись, итог --- */
 $('setOpen').onclick = () => { push('settings'); show('settings'); };
-$('langFlag').onclick = () => { G.lang = nextLang(); saveG(); paintLangFlag(); if (shown('settings')) renderSettings(); };
+$('langFlag').onclick = () => { smenitYaz(); saveG(); paintLangFlag(); if (shown('settings')) renderSettings(); };
 /* Настройки → «Пользователи» (только Антону, EK.admin): список подгружается, когда карточку раскрыли */
 const dmy = t => t ? new Date(t).toLocaleDateString('ru-RU') : '';
 async function renderUsers() {
@@ -722,10 +725,13 @@ function renderSettings() {
   /* число статей словаря — последней строкой «О программе» (Ваше слово 23.12.2026) */
   $('setSlv').textContent = window.Slovar && Slovar.opisanie && Slovar.opisanie() ? Slovar.opisanie() + ' словаря' : '';
   paintFlag();
-  [0, 1].forEach(i => { const x = $('setPara' + i);
-    x.innerHTML = Object.entries(LANGS).filter(([l]) => l !== 'it' || !EK.guest || para().includes(l)).map(([l, L]) => `<option value="${l}"${l === para()[i] ? ' selected' : ''}>${esc(cap(L.name))}</option>`).join('');
-    x.onchange = () => { setPara(i, x.value); saveG(); paintLangFlag(); renderSettings(); };
-  });
+  /* итальянский — только своим (EK.guest), но уже выбранный виден */
+  const v2 = vtoroy(), yaz = (sel, bez) => Object.entries(LANGS).filter(([l]) => l !== bez && (l !== 'it' || !EK.guest || l === sel)).map(([l, L]) => `<option value="${l}"${l === sel ? ' selected' : ''}>${esc(cap(L.name))}</option>`).join('');
+  $('setYaz').innerHTML = (G.lang ? '' : '<option value="">не выбран</option>') + yaz(G.lang);
+  $('setYaz').onchange = () => { setYaz($('setYaz').value); saveG(); paintLangFlag(); renderSettings(); };
+  $('setVtorRow').classList.toggle('hidden', !G.lang);
+  $('setVtor').innerHTML = '<option value="">Нет</option>' + yaz(v2, G.lang);
+  $('setVtor').onchange = () => { G.vtor = $('setVtor').value; saveG(); paintLangFlag(); renderSettings(); };
   $('setBtN').value = G.btN || 3; $('setBtNV').textContent = G.btN || 3;
   egSet();
   closePops();
@@ -744,12 +750,13 @@ function renderSettings() {
 }
 $('setBtN').oninput = () => { G.btN = +$('setBtN').value; $('setBtNV').textContent = G.btN; };
 $('setBtN').onchange = () => { G.btN = +$('setBtN').value; saveG(); };
-/* «Язык изучения» — флагом справа, тем же, что на полке; нажатие — другой язык (Ваше слово 28.11.2026) */
+/* флаг в строке «Язык изучения» — только со вторым языком; нажатие — другой язык (Ваши слова 28.11.2026 и 1.01.2027) */
 function paintFlag() {
+  const v = vtoroy(); $('setLang').classList.toggle('hidden', !v); if (!v) return;
   $('setLang').innerHTML = FLAG[G.lang] || GLOBE;
-  $('setLang').setAttribute('aria-label', `Язык изучения: ${G.lang ? LANGS[G.lang].name : 'не выбран'}. Нажмите — ${LANGS[nextLang()].name}`);
+  $('setLang').setAttribute('aria-label', `Язык изучения: ${G.lang ? LANGS[G.lang].name : 'не выбран'}. Нажмите — ${LANGS[v].name}`);
 }
-$('setLang').onclick = () => { G.lang = nextLang(); saveG(); renderSettings(); };
+$('setLang').onclick = () => { smenitYaz(); saveG(); paintLangFlag(); renderSettings(); };
 /* приписка под «Обновить программу»: версия приложения и последняя ли она — по прошлой сверке родной части (адрес запуска, с 1.8) */
 const apk = () => { try { return JSON.parse(localStorage.getItem('ekmafisi.apk')); } catch (e) { return null; } };
 function verTxt() {
@@ -2078,7 +2085,7 @@ $('frSort').onclick = () => { try { localStorage.setItem(FRS, localStorage.getIt
 /* --- «Проверка · N»: русский → поле → «Сверить»; оценка и кнопки — как в «Обратном переводе» --- */
 let ck = { q: [], k: 0, tries: 0, res: null };
 $('chkOpen').onclick = () => { push('check'); checkOpen(); };
-function checkOpen() { para().forEach(l => nsChastoty(l).catch(() => {}));  /* частотный список — сверке, узнать имя в начале предложения */
+function checkOpen() { moiYaz().forEach(l => nsChastoty(l).catch(() => {}));  /* частотный список — сверке, узнать имя в начале предложения */
   show('check'); ck = { q: dueList(), k: 0, tries: 0, res: null, was: [], max: 0 }; checkRender(); }
 function checkRender() {
   const done = ck.k >= ck.q.length;
@@ -2301,8 +2308,8 @@ const mpdOf = (lang, pd) => (read(MKEY) || {})[lang] || MPD.reduce((a, x) => Mat
 const langActive = lang => minutyDni(lang).size > 0;
 function renderStat() {
   const lang = ST.lang, w = wordStats(lang), D = minutyDni(lang), pd = prognozDannye(lang, w, D);
-  /* флаги — языки пары, и только если занимались на обоих; нажатие переключает вкладку целиком */
-  const both = Object.keys(LANGS).filter(l => l === lang || (para().includes(l) && langActive(l)));
+  /* флаги — если есть второй язык и занимались на обоих; нажатие переключает вкладку целиком */
+  const both = Object.keys(LANGS).filter(l => l === lang || (moiYaz().includes(l) && langActive(l)));
   $('stFlags').innerHTML = both.length > 1 ? both.map(l => `<button class="sflag" data-st="${l}" aria-pressed="${l === lang}" aria-label="${esc(LANGS[l].name)}">${FLAG[l]}</button>`).join('') : '';
   $('stFlags').querySelectorAll('[data-st]').forEach(b => b.onclick = () => { ST.lang = b.dataset.st; renderStat(); });
   /* 1. ступень и прогноз; минуты в день — по умолчанию ближайшее к среднему за 28 дней */
