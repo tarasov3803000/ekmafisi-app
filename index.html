@@ -331,7 +331,7 @@ table.kr th span { color: var(--accent); }
 .us .u:last-child { border-bottom: 0; }
 .us .em { font-size: var(--t-xs); color: var(--muted); overflow-wrap: anywhere; }
 .us .st { font-size: var(--t-xs); color: var(--muted); font-variant-numeric: tabular-nums; }
-.us input, .us-add input { width: 100%; font: var(--t-m) var(--f-ui); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--card); color: var(--ink); }
+.us input, .us-add input, #vhodPole { width: 100%; font: var(--t-m) var(--f-ui); padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-m); background: var(--card); color: var(--ink); }
 .us input { border-color: transparent; padding-left: 0; font-weight: 600; }
 .us .im { width: calc(100% - 48px); }
 .us .del { position: absolute; top: 8px; right: -10px; width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; background: none; color: var(--muted); }
@@ -786,6 +786,15 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <div class="row" style="justify-content:center"><button class="btn" id="gateRetry">Ещё раз</button><button class="btn hidden" id="gateOut">Выйти</button></div>
 </main>
 
+<!-- ?vhod в Safari или Chrome: перенести вход в значок на айфоне (sync.js, vhodEkran) -->
+<main id="vhod" class="gate hidden">
+  <span class="mark" aria-hidden="true">ε</span><h1 class="name">Экмафиси</h1>
+  <p id="vhodMsg" aria-live="polite"></p>
+  <button class="btn primary" id="vhodBtn" disabled>Скопировать вход</button>
+  <button class="btn hidden" id="vhodOut">Другой аккаунт</button>
+  <p class="err" id="vhodErr" aria-live="polite"></p>
+</main>
+
 <main id="shelf" class="hidden">
   <!-- первый запуск: знак, название, обещание, выбор языка (решение В, 29.11.2026) -->
   <section id="langPick" class="gate-in hidden">
@@ -832,7 +841,10 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <section class="card set-acct" aria-label="Учётная запись">
     <h2>Учётная запись</h2>
     <p id="acctWho"></p><p class="small muted" id="acctSync"></p>
-    <button class="btn" id="signOut">Выйти</button><p class="err" id="signInErr"></p>
+    <button class="btn" id="signOut">Выйти</button>
+    <button class="btn hidden" id="vhodIn">Вставить вход из браузера</button>
+    <input class="hidden" id="vhodPole" type="text" placeholder="Вставьте сюда" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Ключ входа">
+    <p class="err" id="signInErr"></p>
     <!-- только Антону (EK.admin); в одной плашке с учётной записью (Ваше слово 23.12.2026) -->
     <details class="howto us-blok hidden" id="setUsers">
       <summary><span>Пользователи</span><svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>

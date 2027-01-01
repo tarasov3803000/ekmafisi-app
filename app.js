@@ -3734,6 +3734,20 @@ $('signOut').onclick = () => {
   $('signOut').disabled = true;
   EK.signIn().catch(e => { $('signOut').disabled = false; $('signInErr').textContent = 'Не вышло: ' + e.message; });
 };
+/* значок на айфоне не видит вход из Safari: вставить одноразовый ключ со страницы ?vhod (sync.js, 01.01.2027). Буфер не дали
+   или в нём не то — поле для вставки руками */
+if (EK.vhodIos && EK.guest && !EK.email) {
+  const nado = async t => {
+    $('vhodIn').disabled = true; $('signInErr').textContent = '';
+    try { await EK.vhodKlyuch(t); } catch (e) { $('vhodIn').disabled = false; $('vhodPole').classList.remove('hidden'); $('signInErr').textContent = 'Не вышло: ' + e.message; }
+  };
+  $('vhodIn').classList.remove('hidden');
+  $('vhodIn').onclick = async () => {
+    let t; try { t = await navigator.clipboard.readText(); } catch (e) { $('vhodPole').classList.remove('hidden'); $('vhodPole').focus(); return; }
+    nado(t);
+  };
+  $('vhodPole').oninput = () => { if (/^\s*ekmafisi-vhod:[\w-]{20,}\s*$/.test($('vhodPole').value)) nado($('vhodPole').value); };
+}
 EK.onStatus(EK.status || (navigator.onLine ? '' : 'offline'));
 
 /* --- верхняя строка: на всех экранах; прокрутка вниз — уезжает, вверх — возвращается --- */

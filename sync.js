@@ -288,6 +288,48 @@
     try { await EK.signIn(); } catch (e) { $('loginBtn').disabled = false; $('loginErr').textContent = 'Не вышло: ' + e.message; }
   };
 
+  /* --- вход в значок айфона без пароля (01.01.2027, docs/vhod-ajfon.md): у приложения с экрана «Домой» своё хранилище, вход из
+     Safari оно не видит. Страница ?vhod в браузере: вход Google, где аккаунт уже есть, → одноразовый ключ (функция vhod) →
+     «Скопировать»; в значке — «Вставить вход из браузера» (EK.vhodKlyuch). Прежний вход Google не меняется --- */
+  const VHOD = 'ekmafisi.vhod', KLYUCH = 'ekmafisi-vhod:';
+  const vhodNado = hasCode => !ONLY_LEX && !DEV && !!$('vhod') && !navigator.standalone && (new URLSearchParams(location.search).has('vhod') || (sessionStorage.getItem(VHOD) === '1' && hasCode));
+  EK.vhodIos = !ONLY_LEX && navigator.standalone === true;  /* значок на айфоне */
+  EK.vhodKlyuch = async text => {
+    const m = String(text || '').trim().match(/^ekmafisi-vhod:([\w-]{20,200})$/);
+    if (!m) throw new Error('это не ключ входа, скопируйте его в браузере ещё раз');
+    const { error } = await sb.auth.verifyOtp({ token_hash: m[1], type: 'email' });
+    if (error) throw new Error(error.code === 'otp_expired' || /expired|invalid/i.test(error.message) ? 'ключ уже использован или устарел, возьмите новый' : error.message);
+    location.replace(location.pathname);
+  };
+  async function vhodEkran(session) {
+    ['login', 'gate'].forEach(x => $(x).classList.add('hidden')); $('vhod').classList.remove('hidden');
+    sessionStorage.removeItem(VHOD); history.replaceState(history.state, '', location.pathname + '?vhod');
+    const msg = (t, e) => { $('vhodMsg').textContent = t; $('vhodErr').textContent = e || ''; };
+    const btn = (t, f) => { $('vhodBtn').textContent = t; $('vhodBtn').disabled = !f; $('vhodBtn').onclick = f; };
+    $('vhodOut').classList.toggle('hidden', !session);
+    $('vhodOut').onclick = async () => { localStorage.removeItem(UKEY); await sb.auth.signOut({ scope: 'local' }).catch(() => {}); location.reload(); };
+    if (!session) {
+      msg('Войдите здесь, и вход можно будет перенести в приложение на экране «Домой».');
+      return btn('Войти через Google', async () => {
+        $('vhodBtn').disabled = true; sessionStorage.setItem(VHOD, '1');  /* Google вернёт на адрес без ?vhod */
+        try { await EK.signIn(); } catch (e) { $('vhodBtn').disabled = false; $('vhodErr').textContent = 'Не вышло: ' + e.message; }
+      });
+    }
+    msg(`Вы вошли: ${session.user.email}. Готовлю ключ…`); btn('Скопировать вход', null);
+    /* ключ — заранее: Safari даёт писать в буфер только сразу по нажатию */
+    const { data, error } = await sb.functions.invoke('vhod', { body: {} });
+    if (error || !data || !data.klyuch) {
+      const net = error && error.context && error.context.status === 403;
+      msg(`Вы вошли: ${session.user.email}.`, net ? 'Этого адреса нет в списке своих.' : 'Ключ не получен. Попробуйте ещё раз.');
+      return btn('Ещё раз', () => location.reload());
+    }
+    msg(`Вы вошли: ${session.user.email}. Скопируйте вход и вставьте его в приложении: «Настройки», «Вставить вход из браузера».`);
+    btn('Скопировать вход', async () => {
+      try { await navigator.clipboard.writeText(KLYUCH + data.klyuch); msg('Скопировано. Откройте приложение с экрана «Домой»: «Настройки», «Вставить вход из браузера». Ключ действует один раз и не дольше часа.'); }
+      catch (e) { $('vhodErr').textContent = 'Не скопировалось. Нажмите ещё раз.'; }
+    });
+  }
+
   /* гость: email — вошёл, но адреса нет в списке (null — не входил); прогресс — под общим id «gost» на этом устройстве */
   function guest(email) {
     EK.guest = true;
@@ -316,6 +358,7 @@
     const res = await Promise.race([sb.auth.getSession(), timeout]);
     if (hasCode) history.replaceState(history.state, '', location.pathname + location.hash);  /* ?code= после входа — из адреса вон */
     const session = res.data && res.data.session;
+    if (vhodNado(hasCode)) return vhodEkran(session);
     if (!session) {
       if (known && (res.timeout || !navigator.onLine)) return start(known);
       return guest(null);
