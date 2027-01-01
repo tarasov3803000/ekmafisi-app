@@ -751,6 +751,39 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 @keyframes dock-in { from { transform: translateY(100%); } }
 @keyframes dock-out { to { transform: translateY(100%); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition-duration: .01s !important; animation-duration: .01s !important; } }
+/* «Инструкция» (1.01.2027, app/instrukciya.js): главы — плитками «Справочника», глава — текст с картинками экранов */
+.ins-k { grid-template-columns: auto 1fr auto; align-items: center; min-height: 0; padding: var(--s3) var(--s4); text-align: left; width: 100%; }
+.ins-k .chev { color: var(--muted); }
+.in-t { display: flow-root; min-width: 0; max-width: 680px; line-height: 1.6; }
+.in-t > * { margin: 0 0 var(--s3); }
+.in-t h3 { margin: var(--s5) 0 var(--s2); font: 700 var(--t-l)/1.3 var(--f-ui); text-transform: none; letter-spacing: 0; color: var(--ink); }
+.in-t h3:first-child { margin-top: 0; }
+.in-t ul, .in-t ol { padding-left: 22px; display: grid; gap: var(--s2); }
+.in-t .link { padding: 0; min-height: 0; font: inherit; font-weight: 600; text-align: left; }
+.in-t .in-go { display: block; min-height: 44px; }
+.in-k { margin: var(--s3) auto var(--s4) !important; width: min(240px, 70%); }
+.in-k img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 18px; background: var(--card); }
+.in-k figcaption { margin-top: var(--s2); font-size: var(--t-xs); line-height: 1.4; color: var(--muted); text-align: center; }
+.in-kn { display: grid; gap: var(--s2); }
+.in-kn p { display: grid; grid-template-columns: 32px 1fr; gap: var(--s3); align-items: center; }
+.in-kn p > span:first-child { width: 32px; height: 32px; border-radius: var(--r-m); background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.in-kn .i { width: 20px; height: 20px; }
+.in-vn { color: var(--muted); font-size: var(--t-s); border-left: 3px solid var(--line); padding-left: var(--s3); }
+.in-adr { overflow-wrap: anywhere; }
+.in-tb { overflow-x: auto; } .in-tb table { border-collapse: collapse; width: 100%; font-size: var(--t-s); line-height: 1.35; }
+#inBody .sp-ch { min-height: 0; }
+.in-tb table { table-layout: fixed; } .in-tb thead th:first-child { width: 46%; }
+.in-tb th, .in-tb td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); font-weight: 400; }
+.in-tb thead th { color: var(--muted); font-size: var(--t-xs); }
+.in-v { border-bottom: 1px solid var(--line); margin: 0 !important; }
+.in-v summary { min-height: 52px; padding: 12px 0; font-weight: 600; cursor: pointer; }
+.in-v p { margin: 0 0 var(--s4); }
+.in-rolik { position: relative; display: block; width: 100%; max-width: 680px; aspect-ratio: 16 / 9; padding: 0; border: 0; border-radius: var(--r-l); overflow: hidden; background: #000; cursor: pointer; }
+.in-rolik img, .in-rolik iframe { width: 100%; height: 100%; object-fit: cover; border: 0; display: block; }
+.in-rolik > span { position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; margin: -34px 0 0 -34px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; }
+.in-rolik > span .i { width: 30px; height: 30px; fill: currentColor; }
+.in-dal { max-width: 680px; margin-top: var(--s4); }
+@media (min-width: 720px) { .in-k { float: right; clear: right; width: 220px; margin: 0 0 var(--s4) var(--s5) !important; } }
 /* «PDF» главы Справочника (21.12.2026, spravPdf в app.js): печатается только глава, светло, без кнопок */
 .sp-tools { display: flex; justify-content: flex-end; margin-bottom: calc(-1 * var(--s2)); }
 .sp-pdf { display: inline-flex; align-items: center; gap: 6px; border: 1px solid var(--line); background: none; color: var(--muted); border-radius: var(--r-full); padding: 5px 12px 5px 9px; font: 600 var(--t-xs)/1.2 var(--f-ui); cursor: pointer; }
@@ -818,6 +851,8 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <!-- слева (на широком) или сверху: ведущая карточка «Продолжить» — текст, с которым работали последним (нажатие — сам текст),
        плитки со значком и строкой состояния, словарь; справа или ниже — «Тексты» (решение Б, 29.11.2026) -->
   <div class="side" id="shelfSide">
+    <!-- «Инструкция» — пока её ни разу не открыли на этом устройстве; потом — в настройках -->
+    <button class="card tile ins-k hidden" id="insCard"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/></svg></span><span><b>Инструкция</b><small>с чего начать и как заниматься</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
     <div id="lastText" class="hidden"></div>
     <div class="tools hidden" id="shelfTools">
       <button class="card tile" id="chkOpen"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10"/><path d="m3.5 6 1.2 1.2L7 5M3.5 12l1.2 1.2L7 11M3.5 18l1.2 1.2L7 17"/></svg></span><span><b>Проверка</b><small id="chkSt"></small></span></button>
@@ -849,6 +884,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <a class="srow go hidden" id="setPov" role="switch" aria-checked="false" href="#settings"><span>Не поворачивать экран</span><span class="sw" aria-hidden="true"><i></i></span></a>
     <a class="srow go hidden" id="setFraza" href="intent://fraza#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end"><span>Фраза на экране блокировки</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
   </section>
+  <button class="card tile ins-k" id="setIns"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/></svg></span><span><b>Инструкция</b><small>как заниматься, словарь, «Переводчик»</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
   <section class="card set-acct" aria-label="Учётная запись">
     <h2>Учётная запись</h2>
     <p id="acctWho"></p><p class="small muted" id="acctSync"></p>
@@ -879,15 +915,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <summary><span>О программе</span><span class="st-sum"><span class="muted" id="setNov"></span><svg class="chev" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></summary>
     <div>
       <div class="obn hidden" id="setObnRow"><a class="btn wide" id="setObn" href="intent://fraza/obnovlenie?srazu=1#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end">Обновить программу</a><p class="small muted" id="setVer"></p></div>
-      <p>Каждый текст учится тремя способами — любым, в каком хочется порядке:</p>
-      <ul>
-        <li><b>Повторение</b> — слушайте фразу и повторяйте вслух, пока она не начнёт говориться сама.</li>
-        <li><b>Обратный перевод</b> — по русскому напишите фразу на языке и сверьте с оригиналом.</li>
-        <li><b>Весь текст</b> — прочитайте и послушайте целиком, выучите наизусть.</li>
-      </ul>
-      <p><b>На слух</b> (на полке) — фраза, перевод и снова фраза, потом пауза; руки свободны. Свайп — следующая или предыдущая фраза; слово: нажать — словарь, подержать — происхождение.</p>
-      <p>Цвет фразы ставите сами: шапочка — «уже знаю», в обратном переводе — «трудно» и «не знаю».</p>
-      <p>Новый текст — только когда сами его откроете. Слово: нажать — перевод, подержать — происхождение. Карточки листаются свайпом влево и вправо.</p>
+      <p>Как заниматься — в <button class="link" id="setInsT">«Инструкции»</button>.</p>
       <p class="muted set-foot" id="setSlv"></p>
     </div>
   </details>
@@ -1094,6 +1122,12 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <div class="sp" id="spBody"></div>
 </main>
 
+<!-- «Инструкция» (1.01.2027, app/instrukciya.js): #instr — главы, #instr/<глава> — текст -->
+<main id="instr" class="hidden">
+  <div class="bar"><button class="back" id="inBack" aria-label="Назад"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="inTtl">Инструкция</span></button></div>
+  <div class="sp" id="inBody"></div>
+</main>
+
 <!-- «Неправильные глаголы» английского (9.12.2026, docs/glagoly.md): тренировка второй и третьей формы по уровням и список -->
 <main id="glagoly" class="hidden">
   <div class="bar"><button class="back" data-back="" aria-label="Назад на полку"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>Неправильные глаголы</button></div>
@@ -1176,6 +1210,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <script src="it-glagoly.js"></script>
 <script src="it-ekran.js"></script>
 <script src="kopilka.js"></script>
+<script src="instrukciya.js"></script>
 <script src="sync.js"></script>
 <button id="upd" class="upd hidden">Новая версия — обновить</button>
 <script>

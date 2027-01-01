@@ -312,7 +312,7 @@ const tallyHtml = (c, n) => ['g', 'y', 'r'].map(k => `<span style="width:${c[k] 
    (домик, системное «назад», «‹ Режим») — слева; название текста переезжает с карточки полки в заголовок и обратно.
    Подмена видимости — в обратном вызове перехода (кадром позже): содержимое нового экрана рисуется сразу, пока он скрыт;
    что требует видимого экрана (фокус в поле), — через afterShow. Без поддержки или при «меньше движения» — сразу, как раньше */
-const SCREENS = ['shelf', 'settings', 'stat', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'svoya', 'frazy', 'glagoly', 'glgo', 'itgl', 'itgo', 'sprav'];
+const SCREENS = ['shelf', 'settings', 'stat', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'svoya', 'frazy', 'glagoly', 'glgo', 'itgl', 'itgo', 'sprav', 'instr'];
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 let vtTo = null, navDir = 'fwd', vtEl = null;  /* vtTo — экран, на который идёт переход; vtEl — нажатая карточка текста */
 const vtQ = [];
@@ -481,6 +481,7 @@ function goShelf() { const n = depth(); if (n > 0) backOr(n, ''); else goTo('');
 function parseHash(h) {
   if (['settings', 'stat', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'svoya', 'glagoly', 'glgo', 'itgo'].includes(h)) return { v: h };
   if (/^itgl(\/[1-5])?$/.test(h)) return { v: 'itgl', lv: h[5] ? +h[5] - 1 : null };
+  if (h === 'instr' || h.startsWith('instr/')) return { v: 'instr', gl: h.slice(6) };  /* #instr[/глава] — «Инструкция» */
   if (h === 'sprav' || h.startsWith('sprav/')) return { v: 'sprav', path: h.split('/').slice(1).filter(Boolean) };  /* #sprav[/глава[/правило]] — «Справочник» */
   if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym|/pis|/skl] — статья, её таблицы или происхождение */
     const r = h.length > 7 ? decodeURIComponent(h.slice(7)) : null, m = r && r.match(/\/(tab|etym|hist|pis|skl)$/);
@@ -497,6 +498,7 @@ function applyLoc(force) {  /* force — первый вход: экран ри�
   else if (t.v === 'soberi') { if (force || !shown('soberi')) soberiOpen(); }
   else if (t.v === 'sbgo') { if (force || !shown('sbgo')) sbGo(sbStep()); }
   else if (t.v === 'sprav') { if (force || !shown('sprav')) show('sprav'); spravRender(t.path); }
+  else if (t.v === 'instr') { if (force || !shown('instr')) show('instr'); instrRender(t.gl); }
   else if (t.v === 'glagoly') { if (force || !shown('glagoly')) glOpen(); }
   else if (t.v === 'itgl') igOpen(t.lv);
   else if (t.v === 'itgo') { if (force || !shown('itgo')) igStart(igGet().lv); }
@@ -576,6 +578,7 @@ function renderShelf() {
      родной экран (★, 🔊), иначе — экран «Фразы · N» из истории на сервере */
   $('frazaOpen').classList.toggle('hidden', !['el', 'en'].includes(G.lang) || EK.guest);  /* итальянских фраз на блокировке нет */
   $('frazaOpen').href = isAndr() ? andrUrl('fraza/istoriya') : '#fraza';
+  $('insCard').classList.toggle('hidden', !G.lang || insVidel());
   paintLangFlag();
   /* «Собрать фразу» (режим «Собери») — у греческого и английского (28.11.2026); «Словарь» — у греческого и английского (27.11.2026) */
   const sbOn = SB_YAZ.includes(G.lang) && !EK.guest;  /* гость: «Собери» нет (ИИ — только своим), «Словарь» есть */
@@ -3061,6 +3064,28 @@ function spravPdf() {
 $('spBody').addEventListener('click', e => { if (e.target.closest('#spPdf')) spravPdf(); });
 $('spBack').onclick = () => SP_PATH.length ? goBack('sprav' + (SP_PATH.length > 1 ? '/' + SP_PATH[0] : '')) : goShelf();
 $('spCard').onclick = () => spravGo([]);
+
+/* --- «Инструкция» (1.01.2027, docs/instrukciya.md; текст — app/instrukciya.js). На полке — карточкой, пока не открывали
+   на этом устройстве; всегда — в настройках. Картинки — на изучаемом языке --- */
+const INSK = 'ekmafisi-instrukciya';
+const insVidel = () => { try { return localStorage.getItem(INSK) === '1'; } catch (e) { return true; } };
+let inGl = '';
+function instrGo(k) { push('instr' + (k ? '/' + k : '')); applyLoc(); }
+function instrRender(k) {
+  try { localStorage.setItem(INSK, '1'); } catch (e) {}
+  const r = Instrukciya.html(k, G.lang || 'el'); inGl = Instrukciya.glavy.includes(k) ? k : '';
+  $('inTtl').textContent = r.ttl; $('inBody').innerHTML = r.h; window.scrollTo(0, 0);
+}
+$('inBody').addEventListener('click', e => {
+  const g = e.target.closest('[data-gl]'), a = e.target.closest('[data-adr]'), r = e.target.closest('[data-rolik]');
+  if (g) instrGo(g.dataset.gl);
+  else if (a) { push(a.dataset.adr); applyLoc(); }
+  else if (r) r.outerHTML = `<div class="in-rolik"><iframe src="https://www.youtube-nocookie.com/embed/${r.dataset.rolik}?autoplay=1&rel=0" title="Как заниматься с Экмафиси" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div>`;
+});
+/* картинка не загрузилась (нет сети) — без пустой рамки */
+$('inBody').addEventListener('error', e => { const f = e.target.closest && e.target.closest('.in-k'); if (f) f.remove(); }, true);
+$('inBack').onclick = () => goBack(inGl ? 'instr' : 'settings');
+$('insCard').onclick = $('setIns').onclick = $('setInsT').onclick = () => instrGo('');
 
 /* --- «Неправильные глаголы» английского (9.12.2026, docs/glagoly.md; данные — tools/glagoly_en.py → en/slovar2-glagoly.json).
    Список (193, американская норма): по алфавиту, вразброс, по образцу; 🔊 — три формы голосом ElevenLabs (основные; read — reed, red, red).

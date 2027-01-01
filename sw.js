@@ -1,8 +1,8 @@
 /* Экмафиси — service worker. Оболочка (страница, код, значки, шрифты) — в кэш при установке, отдаётся из кэша.
    Тексты, словарь и звук сюда не попадают: их кладёт в свой кэш сама страница (sync.js) после входа. */
-const VERSION = 'd47e5f1f29';  /* tools/app.py site ставит сюда отпечаток файлов оболочки */
+const VERSION = '80d0752aea';  /* tools/app.py site ставит сюда отпечаток файлов оболочки */
 const SHELL = 'ekmafisi-shell-' + VERSION;
-const FILES = ['./', 'index.html', 'tokeny.css', 'app.js', 'kopilka.js', 'sync.js', 'slovar.js', 'pravopis.js', 'sklon.js', 'pamyatki.js', 'poryadok.js', 'nu.js', 'glagol.js', 'dvo.js', 'sprav.js', 'korotko.js', 'gr-imya.js', 'gr-sint.js', 'en-sprav.js', 'it-zvuk.js', 'it-sprav.js', 'it-glagoly.js', 'it-ekran.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest',
+const FILES = ['./', 'index.html', 'tokeny.css', 'app.js', 'kopilka.js', 'sync.js', 'slovar.js', 'pravopis.js', 'sklon.js', 'pamyatki.js', 'poryadok.js', 'nu.js', 'glagol.js', 'dvo.js', 'sprav.js', 'korotko.js', 'gr-imya.js', 'gr-sint.js', 'en-sprav.js', 'it-zvuk.js', 'it-sprav.js', 'it-glagoly.js', 'it-ekran.js', 'instrukciya.js', 'config.js', 'vendor/supabase.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 const FONTS = /^https:\/\/fonts\.(googleapis|gstatic)\.com\//;
 
@@ -20,7 +20,9 @@ self.addEventListener('fetch', e => {
   if (u.origin === location.origin) {
     /* переход по адресу (с ?code= после входа, с #экраном) — всегда одна страница */
     if (r.mode === 'navigate') { e.respondWith(caches.match('index.html', { ignoreSearch: true }).then(x => x || fetch(r))); return; }
-    e.respondWith(caches.match(r, { ignoreSearch: true }).then(x => x || fetch(r)));
+    /* картинки «Инструкции» — в кэш при первом показе, а не при установке: их почти мегабайт */
+    const kart = u.pathname.includes('/instr/');
+    e.respondWith(caches.match(r, { ignoreSearch: true }).then(x => x || fetch(r).then(resp => { if (kart && resp.ok) { const k = resp.clone(); caches.open(SHELL).then(c => c.put(r, k)); } return resp; })));
     return;
   }
   if (FONTS.test(r.url)) {  /* шрифты: первый раз из сети, дальше из кэша */
