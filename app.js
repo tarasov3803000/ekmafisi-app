@@ -2084,8 +2084,7 @@ function checkRender() {
   $('cPlayRow').classList.toggle('hidden', !res);
   $('cS3').classList.toggle('hidden', !res);
   if (res) $('cOn').classList.toggle('hidden', res.g === 'r');
-  /* итальянский: выложенная функция soberi его ещё не знает и судила бы как греческий — кнопка появится с её выкладкой (убрать условие) */
-  $('cMine').classList.toggle('hidden', !(res && res.a && res.g !== 'g' && !res.judged) || M.lang === 'it');
+  $('cMine').classList.toggle('hidden', !(res && res.a && res.g !== 'g' && !res.judged));
   $('cMine').disabled = false; $('cMine').textContent = 'Моё верно';
   paintOwner(); paintSpeed();
   if (res) seeLast(['cS3', 'cMine', 'cJudge']);
