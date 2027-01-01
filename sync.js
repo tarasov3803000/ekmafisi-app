@@ -293,11 +293,36 @@
      «Скопировать»; в значке — «Вставить вход из браузера» (EK.vhodKlyuch). Прежний вход Google не меняется --- */
   const VHOD = 'ekmafisi.vhod', KLYUCH = 'ekmafisi-vhod:';
   const vhodNado = hasCode => !ONLY_LEX && !DEV && !!$('vhod') && !navigator.standalone && (new URLSearchParams(location.search).has('vhod') || (sessionStorage.getItem(VHOD) === '1' && hasCode));
-  EK.vhodIos = !ONLY_LEX && navigator.standalone === true;  /* значок на айфоне */
+  EK.vhodIos = navigator.standalone === true;  /* значок на айфоне */
+  /* один вход на все приложения (01.01.2027): в одном браузере сессия общая (один адрес github.io), а у каждого значка на айфоне
+     хранилище своё. Два пути: «Скопировать вход» в значке Экмафиси → вставить в другом; и метка: при «На экран „Домой“» iOS
+     (с 17.2) копирует в новый значок только cookie, поэтому вошедший в браузере держит там свежий одноразовый ключ на час */
+  const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+  const KUKA = 'ekmafisi_vhod', kuka = (v, t) => { document.cookie = `${KUKA}=${v}; path=/; max-age=${t}; secure; samesite=strict`; };
+  const vhodDat = async () => {
+    const { data, error } = await sb.functions.invoke('vhod', { body: {} });
+    if (error || !data || !data.klyuch) throw error || new Error('ключ не получен');
+    return data.klyuch;
+  };
+  const poKlyuchu = k => sb.auth.verifyOtp({ token_hash: k, type: 'email' });
+  let kukaT = 0;
+  function kukaPolozhit() {
+    if (DEV || !IOS || EK.vhodIos || !EK.email || EK.guest || document.visibilityState !== 'visible' || !navigator.onLine || Date.now() - kukaT < 50 * 60e3) return;
+    kukaT = Date.now(); vhodDat().then(k => kuka(k, 3600)).catch(() => {});
+  }
+  document.addEventListener('visibilitychange', kukaPolozhit);
+  async function kukaVzyat() {  /* значок открыт впервые: ключ приехал из браузера */
+    const m = EK.vhodIos && navigator.onLine && document.cookie.match(/(?:^|; )ekmafisi_vhod=([\w-]{20,200})/);
+    if (!m) return null;
+    kuka('', 0);
+    const { data } = await srok(poKlyuchu(m[1]), 8000).catch(() => ({}));
+    return (data && data.session) || null;
+  }
+  EK.vhodTekst = async () => KLYUCH + await vhodDat();
   EK.vhodKlyuch = async text => {
     const m = String(text || '').trim().match(/^ekmafisi-vhod:([\w-]{20,200})$/);
     if (!m) throw new Error('это не ключ входа, скопируйте его в браузере ещё раз');
-    const { error } = await sb.auth.verifyOtp({ token_hash: m[1], type: 'email' });
+    const { error } = await poKlyuchu(m[1]);
     if (error) throw new Error(error.code === 'otp_expired' || /expired|invalid/i.test(error.message) ? 'ключ уже использован или устарел, возьмите новый' : error.message);
     location.replace(location.pathname);
   };
@@ -317,15 +342,15 @@
     }
     msg(`Вы вошли: ${session.user.email}. Готовлю ключ…`); btn('Скопировать вход', null);
     /* ключ — заранее: Safari даёт писать в буфер только сразу по нажатию */
-    const { data, error } = await sb.functions.invoke('vhod', { body: {} });
-    if (error || !data || !data.klyuch) {
+    let klyuch, error; try { klyuch = await vhodDat(); } catch (e) { error = e; }
+    if (!klyuch) {
       const net = error && error.context && error.context.status === 403;
       msg(`Вы вошли: ${session.user.email}.`, net ? 'Этого адреса нет в списке своих.' : 'Ключ не получен. Попробуйте ещё раз.');
       return btn('Ещё раз', () => location.reload());
     }
     msg(`Вы вошли: ${session.user.email}. Скопируйте вход и вставьте его в приложении: «Настройки», «Вставить вход из браузера».`);
     btn('Скопировать вход', async () => {
-      try { await navigator.clipboard.writeText(KLYUCH + data.klyuch); msg('Скопировано. Откройте приложение с экрана «Домой»: «Настройки», «Вставить вход из браузера». Ключ действует один раз и не дольше часа.'); }
+      try { await navigator.clipboard.writeText(KLYUCH + klyuch); msg('Скопировано. Откройте приложение с экрана «Домой»: «Настройки», «Вставить вход из браузера». Ключ действует один раз и не дольше часа.'); }
       catch (e) { $('vhodErr').textContent = 'Не скопировалось. Нажмите ещё раз.'; }
     });
   }
@@ -336,7 +361,7 @@
     return start({ id: 'gost', email: email || null });
   }
   async function start(u) {
-    EK.uid = u.id; EK.email = u.email;
+    EK.uid = u.id; EK.email = u.email; kukaPolozhit();
     if (ONLY_LEX) return runApp();
     checkAdmin().catch(() => {});
     const zhdu = setTimeout(() => gate('Связь медленная, загружаю…', false), 2500);  /* не пустой экран */
@@ -357,7 +382,7 @@
     const timeout = new Promise(r => setTimeout(() => r({ data: { session: null }, timeout: true }), 8000));
     const res = await Promise.race([sb.auth.getSession(), timeout]);
     if (hasCode) history.replaceState(history.state, '', location.pathname + location.hash);  /* ?code= после входа — из адреса вон */
-    const session = res.data && res.data.session;
+    const session = (res.data && res.data.session) || (res.timeout ? null : await kukaVzyat());
     if (vhodNado(hasCode)) return vhodEkran(session);
     if (!session) {
       if (known && (res.timeout || !navigator.onLine)) return start(known);

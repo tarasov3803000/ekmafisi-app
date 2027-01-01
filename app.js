@@ -3748,6 +3748,22 @@ if (EK.vhodIos && EK.guest && !EK.email) {
   };
   $('vhodPole').oninput = () => { if (/^\s*ekmafisi-vhod:[\w-]{20,}\s*$/.test($('vhodPole').value)) nado($('vhodPole').value); };
 }
+/* вошёл в значке на айфоне: у других значков хранилище своё — скопировать им одноразовый ключ (sync.js, 01.01.2027) */
+if (EK.vhodIos && EK.email && !EK.guest) {
+  const b = $('vhodDat'), gotovo = () => { b.textContent = 'Скопировано, вставьте в другом приложении'; zapas = null; };
+  let zapas = null;
+  b.classList.remove('hidden');
+  b.onclick = async () => {
+    $('signInErr').textContent = '';
+    const p = zapas ? Promise.resolve(zapas) : EK.vhodTekst();
+    try {  /* Safari даёт писать в буфер только в самом нажатии: отдаём обещание, а не готовый текст */
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': p.then(t => new Blob([t], { type: 'text/plain' })) })]); gotovo();
+    } catch (e) {
+      try { zapas = await p; b.textContent = 'Нажмите ещё раз, чтобы скопировать'; }
+      catch (e2) { $('signInErr').textContent = 'Не вышло. Проверьте связь и нажмите ещё раз.'; }
+    }
+  };
+}
 EK.onStatus(EK.status || (navigator.onLine ? '' : 'offline'));
 
 /* --- верхняя строка: на всех экранах; прокрутка вниз — уезжает, вверх — возвращается --- */
