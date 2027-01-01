@@ -211,6 +211,41 @@ const Korotko = {
     '*than* — чем; *as … as* — такой же, как; *the more … the better*.',
     'Порядок: мнение, размер, возраст, цвет, происхождение, материал: a beautiful big old red Greek wooden table (2–3 слова).',
   ],
+  /* итальянский A1 (1.01.2027, app/it-sprav.js) */
+  'it-art': [
+    'Мужской: *il* lago — *i* laghi; *lo* zaino — *gli* zaini (s + согласный, z); *l’*amico — *gli* amici.',
+    'Женский: *la* casa — *le* case; *l’*isola — *le* isole.',
+    'Один, какой-то: *un* lago, *uno* zaino, *una* casa, *un’*isola.',
+  ],
+  'it-num': [
+    'Мужской *-o → -i*: passo — passi. Женский *-a → -e*: cosa — cose. Любой *-e → -i*: chiave — chiavi.',
+    'Не меняются: la città — le città, il caffè — i caffè, il bar — i bar.',
+  ],
+  'it-agg': [
+    'Прилагательное согласуется: caro, cara, cari, care; на -e — только две формы: importante, importanti.',
+    'Мой — с артиклем: *la mia* macchina. Родня в единственном числе — без него: *mia* madre.',
+  ],
+  'it-prep': [
+    'a, da, di, in, su сливаются с артиклем: *al, dal, del, nel, sul*.',
+    'Город — *a* Roma, страна — *in* Italia, к человеку — *da* Marco. «Где» и «куда» — одинаково.',
+  ],
+  'it-pres': [
+    'parlo, parli, parla, parliamo, parlate, parlano; io и tu обычно не говорят.',
+    'Наизусть: *sono, ho, vado, faccio, posso, voglio, devo, sto*.',
+    'Возвратные: *mi* chiamo, *ti* chiami, *si* chiama.',
+  ],
+  'it-pp': [
+    'avere + причастие: *ho comprato*, *ho visto*. Движение и возвратные — essere: *sono andato*.',
+    'С essere причастие меняется: lui è andat*o*, lei è andat*a*.',
+  ],
+  'it-imp': [
+    'Звук v — фон в прошлом: *volevo*, *abitavo*; ещё *era* — «было».',
+    'r и ударение в конце — будущее: *farò*, *andrò*. Вежливо: *vorrei*.',
+  ],
+  'it-fr': [
+    '*C’è* — есть одно, *ci sono* — есть несколько. *Mi piace* — одно, *mi piacciono* — несколько.',
+    '*Non* — перед глаголом: non so, non c’è niente. Вопрос — голосом, порядок слов тот же.',
+  ],
 };
 if (typeof window !== 'undefined') window.Korotko = Korotko;
 if (typeof module !== 'undefined') module.exports = Korotko;

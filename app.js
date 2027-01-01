@@ -577,8 +577,8 @@ function renderShelf() {
   $('slvOpen').classList.toggle('hidden', !SLV_YAZ.includes(G.lang));
   $('sbCard').classList.toggle('hidden', !sbOn);
   glPaintTile();  /* «Неправильные глаголы» — у английского (9.12.2026) */
-  $('spCard').classList.toggle('hidden', !['el', 'en'].includes(G.lang || 'el'));  /* «Справочник» — у греческого (10.12.2026) и английского (21.12.2026) */
-  $('spCard').querySelector('small').textContent = G.lang === 'en' ? 'грамматика: времена, глагол, предложение, имя' : 'грамматика: письмо, имя, глагол, предложение';
+  $('spCard').classList.toggle('hidden', !['el', 'en', 'it'].includes(G.lang || 'el'));  /* «Справочник» — у греческого (10.12.2026) английского (21.12.2026), итальянского (1.01.2027) */
+  $('spCard').querySelector('small').textContent = G.lang === 'en' ? 'грамматика: времена, глагол, предложение, имя' : G.lang === 'it' ? 'грамматика: имя, глагол, предложение' : 'грамматика: письмо, имя, глагол, предложение';
   /* последняя плитка без пары (у английского их семь) — во всю ширину */
   const pl = [...$('shelfTools').children].filter(x => !x.classList.contains('hidden'));
   pl.forEach((x, i) => x.classList.toggle('odna', i === pl.length - 1 && i % 2 === 0));
@@ -1143,7 +1143,7 @@ document.addEventListener('click', e => {
   if (z) {
     e.stopPropagation();
     const yz = z.closest('#sprav') ? (z.dataset.lang || 'el') : (M && M.lang) || 'el';  /* в Справочнике — язык главы (21.12.2026) */
-    if (SLV_YAZ.includes(yz)) Slovar.yazyk(yz).skazat(z.dataset.say, z);  /* свой голос по запросу (кэш), нет — голос телефона */
+    if (SLV_YAZ.includes(yz)) Slovar.yazyk(yz).skazat(z.dataset.say, z, yz === 'it' ? itZvuk(z.dataset.say) : undefined);  /* свой голос по запросу (кэш), нет — голос телефона */
     else { const vc = voiceOf(yz); if (vc) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(z.dataset.say); u.voice = vc; u.lang = vc.lang; speechSynthesis.speak(u); } }
     return;
   }
@@ -2949,10 +2949,13 @@ function sklYours(id) {
   }
   return (SK_IDX[id] || []).slice(0, 12);
 }
+/* итальянские фразы справочника, глаголов и «Собери», озвученные заранее (Azure Isabella; tools/azure_it.py → app/it-zvuk.js) */
+const itZvuk = t => { const z = (window.ItZvuk || {})[String(t).replace(/’/g, "'").replace(/\s+/g, ' ').trim()]; return z ? `it/zvuk-prim/isabella/${z}.mp4` : undefined; };
 /* главы — группами (21.12.2026): письмо, имя, глагол, предложение; порядок внутри — от частого к редкому. Английские — с префиксом en- */
 const SP_GROUPS = [['Письмо', ['orf', 'nu', 'pri', 'suf']], ['Имя', ['art', 'use', 'skl', 'adj', 'cmp', 'prn', 'num', 'prl']], ['Глагол', ['spr', 'sub', 'imp', 'ger', 'pas', 'perf', 'cnd', 'nep']], ['Предложение', ['por', 'dvo', 'bez', 'rel']]];
 const SP_GROUPS_EN = [['Времена', ['en-pres', 'en-past', 'en-flow', 'en-fut']], ['Глагол', ['en-mod', 'en-cnd', 'en-pas', 'en-rep', 'en-inf']], ['Предложение', ['en-q', 'en-rel']], ['Имя', ['en-art', 'en-cnt', 'en-prep', 'en-cmp']]];
-const SP_MODS = ['Sklon', 'Poryadok', 'KonNu', 'Glagol', 'Dvo', 'GrImya', 'GrSint', 'EnSprav'];
+const SP_GROUPS_IT = [['Имя', ['it-art', 'it-num', 'it-agg', 'it-prep']], ['Глагол', ['it-pres', 'it-pp', 'it-imp']], ['Предложение', ['it-fr']]];
+const SP_MODS = ['Sklon', 'Poryadok', 'KonNu', 'Glagol', 'Dvo', 'GrImya', 'GrSint', 'EnSprav', 'ItSprav'];
 const spAll = () => Pravopis.CHAPTERS.concat(...SP_MODS.map(k => window[k] ? window[k].CHAPTERS : []));
 /* HTML главы по её коду (без «Коротко» и «Из Ваших фраз») */
 function spChapterHtml(ch, id) {
@@ -2961,7 +2964,7 @@ function spChapterHtml(ch, id) {
   if (ch === 'nu') return KonNu.chapterHtml();
   if (ch === 'dvo') return Dvo.chapterHtml();
   if (ch === 'art' || ch === 'skl' || ch === 'adj') return id ? Sklon.typeHtml(id, sklYours(id)) : Sklon.chapterHtml(ch);
-  const m = ['Glagol', 'GrImya', 'GrSint', 'EnSprav'].find(k => W[k] && W[k].CHAPTERS.some(x => x[0] === ch));
+  const m = ['Glagol', 'GrImya', 'GrSint', 'EnSprav', 'ItSprav'].find(k => W[k] && W[k].CHAPTERS.some(x => x[0] === ch));
   if (m) return W[m].chapterHtml(ch);
   return id ? (ch === 'pri' || ch === 'suf' ? Pravopis.prefixHtml(id) : Pravopis.ruleHtml(id, spravYours(id))) : Pravopis.chapterHtml(ch);
 }
@@ -2995,27 +2998,27 @@ function spravRender(path) {
   if (SP_BACK) SP_BACK();
   SP_PATH = path || [];
   if (SP_PATH[0] === 'skl' && /^a-/.test(SP_PATH[1] || '')) SP_PATH = ['adj', SP_PATH[1]];  /* прилагательные — своя глава (прежние ссылки skl/a-…) */
-  const [ch, id] = SP_PATH, W = window, C = spAll(), isEn = ch ? /^en-/.test(ch) : (G.lang === 'en'), c = ch === 'shp' || ch === 'en-shp' ? ['shp', 'Шпаргалка'] : C.find(x => x[0] === ch);
+  const [ch, id] = SP_PATH, W = window, C = spAll(), L = ch ? (ch.match(/^(en|it)-/) || [0, 'el'])[1] : ['en', 'it'].includes(G.lang) ? G.lang : 'el', isEl = L === 'el', GRP = { en: SP_GROUPS_EN, it: SP_GROUPS_IT }[L] || SP_GROUPS, c = /^((en|it)-)?shp$/.test(ch || '') ? ['shp', 'Шпаргалка'] : C.find(x => x[0] === ch);
   let ttl = 'Справочник', h;
   const tile = ([k, t, sub, d]) => `<button class="card tile sp-ch" data-ch="${k}"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg></span><span><b>${t}</b><small>${Pravopis.esc(sub)}</small></span></button>`;
-  const groups = (isEn ? SP_GROUPS_EN : SP_GROUPS).map(([g, ks]) => [g, ks.filter(k => C.some(x => x[0] === k))]).filter(x => x[1].length);
-  const shpT = isEn ? 'en-shp' : 'shp';
+  const groups = GRP.map(([g, ks]) => [g, ks.filter(k => C.some(x => x[0] === k))]).filter(x => x[1].length);
+  const shpT = isEl ? 'shp' : L + '-shp';
   if (!ch || !c) {
-    const used = new Set(), shp = [shpT, 'Шпаргалка', isEn ? 'всё «Коротко» и сводные таблицы — на нескольких листах' : 'все «Коротко» и сводные таблицы глав — на нескольких листах', 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6'];
-    h = `<p class="sp-lead">${isEn ? 'Английская грамматика по главам' : 'Греческая грамматика по главам'}. Раздел открывается по желанию; каждую главу можно сохранить в PDF.</p>`
+    const used = new Set(), shp = [shpT, 'Шпаргалка', !isEl ? 'всё «Коротко» и сводные таблицы — на нескольких листах' : 'все «Коротко» и сводные таблицы глав — на нескольких листах', 'M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6'];
+    h = `<p class="sp-lead">${{ en: 'Английская грамматика по главам', it: 'Итальянская грамматика, уровень A1' }[L] || 'Греческая грамматика по главам'}. Раздел открывается по желанию; каждую главу можно сохранить в PDF.</p>`
       + `<div class="sp-tiles">${tile(shp)}</div>`
       + groups.map(([g, ks]) => { const T = ks.map(k => C.find(x => x[0] === k)).filter(Boolean); T.forEach(x => used.add(x[0])); return T.length ? `<div class="sp-g">${g}</div><div class="sp-tiles">${T.map(tile).join('')}</div>` : ''; }).join('')
-      + `<div class="sp-tiles">${C.filter(x => !used.has(x[0]) && /^en-/.test(x[0]) === isEn).map(tile).join('')}</div>`;
+      + `<div class="sp-tiles">${C.filter(x => !used.has(x[0]) && ((x[0].match(/^(en|it)-/) || [0, 'el'])[1]) === L).map(tile).join('')}</div>`;
   }
-  else if (ch === 'shp' || ch === 'en-shp') {
+  else if (ch === shpT) {
     ttl = 'Шпаргалка';
-    const L = ch === 'en-shp' ? 'en' : 'el', gs = (L === 'en' ? SP_GROUPS_EN : SP_GROUPS).map(([g, ks]) => [g, ks.filter(k => C.some(x => x[0] === k))]);
+    const gs = groups;
     h = Sprav.shpHtml(gs, k => C.find(x => x[0] === k)[1], k => spChapterHtml(k), L);
   }
   else {
     ttl = c[1]; h = spChapterHtml(ch, id);
     if (!id) {
-      const L = isEn ? 'en' : 'el', y = Sprav.yoursHtml(frYours(ch), L), at = h.lastIndexOf('<section class="sp-sec"><h3>Скажите');
+      const y = Sprav.yoursHtml(frYours(ch), L), at = h.lastIndexOf('<section class="sp-sec"><h3>Скажите');
       h = Sprav.shortHtml(ch, L) + (y ? (at < 0 ? h + y : h.slice(0, at) + y + h.slice(at)) : h);
     }
   }

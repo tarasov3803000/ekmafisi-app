@@ -10,16 +10,19 @@ const Sprav = (() => {
   const gk = s => esc(s).replace(GR, m => `<span class="el" lang="el">${m}</span>`);
   /* английское — по строчке lang="en" (в англ. главах всё латинское) */
   const LAT = /[A-Za-z][A-Za-z'’]*(?:[ -][A-Za-z][A-Za-z'’]*)*/g;
+  const LATI = /[A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'’]*(?:[ -][A-Za-zÀ-ÖØ-öø-ÿ][A-Za-zÀ-ÖØ-öø-ÿ'’]*)*/g;  /* итальянское: è, più, città */
   const en = s => esc(s).replace(LAT, m => `<span class="el" lang="en">${m}</span>`);
+  const itl = s => esc(s).replace(/&#39;/g, "'").replace(LATI, m => `<span class="el" lang="it">${m}</span>`);
   /* *…* — выделить */
   const mk = f => s => f(s).replace(/\*([^*]+)\*/g, '<b class="gv-b">$1</b>');
-  const hl = mk(gk), hle = mk(en);
+  const hl = mk(gk), hle = mk(en), hli = mk(itl);
+  const HL = { en: hle, it: hli }, PL = { en, it: itl };
   const spk = () => (typeof window !== 'undefined' && window.Slovar && window.Slovar.SPK) || '';
-  const say = (g, lang = 'el') => spk() ? `<button class="gl-say" data-say="${esc(g)}"${lang === 'en' ? ' data-lang="en"' : ''} aria-label="Произнести">${spk()}</button>` : '';
+  const say = (g, lang = 'el') => spk() ? `<button class="gl-say" data-say="${esc(g)}"${lang !== 'el' ? ` data-lang="${lang}"` : ''} aria-label="Произнести">${spk()}</button>` : '';
 
-  /* набор для главы языка L ('el' | 'en') */
+  /* набор для главы языка L ('el' | 'en' | 'it') */
   function kit(L) {
-    const G = L === 'en' ? hle : hl, g1 = L === 'en' ? en : gk, plain = s => s.replace(/\*/g, '');
+    const G = HL[L] || hl, g1 = PL[L] || gk, plain = s => s.replace(/\*/g, '');
     const ex = rows => `<div class="ar-ex gv-ex">${rows.map(([g, r, n]) => /^✗/.test(g)
       ? `<p><span class="gv-no el" lang="${L}">${esc(g.slice(1).trim())}</span> <small>${esc(r)}${n ? ` — <i>${g1(n)}</i>` : ''}</small></p>`
       : `<p><span class="el" lang="${L}">${G(g)}</span>${say(plain(g), L)} <small>${esc(r)}${n ? ` — <i>${g1(n)}</i>` : ''}</small></p>`).join('')}</div>`;
@@ -33,7 +36,7 @@ const Sprav = (() => {
       + rows.map((r, i) => `<tr><th scope="row" lang="${L}">${esc(r[0])}<small>${esc(r[1])}</small></th>${cols.map(c => `<td lang="${L}">${fm(c[1][i])}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
     const tbl = (head, rows, cls = '') => `<div class="sk-sc"><table class="sk-t gv-g ${cls}"><thead><tr>${head.map(h => `<th>${G(h)}</th>`).join('')}</tr></thead><tbody>`
       + rows.map(r => `<tr>${r.map((c, i) => `<td${i ? '' : ' class="gv-k"'}>${G(c)}</td>`).join('')}</tr>`).join('') + '</tbody></table></div>';
-    const quiz = (items, t = L === 'en' ? 'Скажите по-английски' : 'Скажите по-гречески') => `<section class="sp-sec"><h3>${t}</h3><p class="small muted">Скажите сами, потом нажмите — откроется ответ.</p><div class="ar-tr gv-qz">`
+    const quiz = (items, t = { en: 'Скажите по-английски', it: 'Скажите по-итальянски' }[L] || 'Скажите по-гречески') => `<section class="sp-sec"><h3>${t}</h3><p class="small muted">Скажите сами, потом нажмите — откроется ответ.</p><div class="ar-tr gv-qz">`
       + items.map(([ru, g, n]) => `<details><summary>${esc(ru)}</summary><span class="el" lang="${L}">${esc(g)}</span>${say(g, L)}${n ? ` <small class="muted">${g1(n)}</small>` : ''}</details>`).join('') + '</div></section>';
     const lead = t => `<p class="sp-lead">${G(t)}</p>`;
     const src = t => `<p class="small muted">${g1(t)}</p>`;
@@ -43,7 +46,7 @@ const Sprav = (() => {
   /* «Коротко»: ul из массива строк */
   function shortHtml(id, lang) {
     const a = typeof Korotko !== 'undefined' && Korotko[id]; if (!a || !a.length) return '';
-    const G = lang === 'en' ? hle : hl;
+    const G = HL[lang] || hl;
     return `<section class="sp-short"><h3>Коротко</h3><ul>${a.map(x => `<li>${G(x)}</li>`).join('')}</ul></section>`;
   }
   /* «Из Ваших фраз»: rows — [{ t, ru, w, ok }]; w — слово, которое показать выделенным */
@@ -60,6 +63,7 @@ const Sprav = (() => {
     cmp: ['Образование', 'Неправильные'], num: ['Числа 0–10', 'Склоняются'], imp: ['Как образуется'], prl: ['Три главных'], cnd: ['Схема'], prn: ['Притяжательные'],
   };
   ['art', 'pres', 'past', 'flow', 'fut', 'mod', 'cnd', 'pas', 'rep', 'inf', 'q', 'cnt', 'prep', 'rel', 'cmp'].forEach(k => { SUM['en-' + k] = ['Схема']; });  /* у каждой английской главы — раздел «Схема» с таблицей */
+  ['art', 'num', 'agg', 'prep', 'pres', 'pp', 'imp', 'fr'].forEach(k => { SUM['it-' + k] = ['Схема']; });  /* итальянские (1.01.2027) */
   /* страница «Шпаргалка»: groups — [[название, [id глав]]], titleOf(id), htmlOf(id, lang) */
   function shpHtml(groups, titleOf, htmlOf, lang) {
     const T = document.createElement('template');
