@@ -378,6 +378,7 @@ const Glagol = (() => {
   const SORTS = [['f', 'по частоте'], ['a', 'по алфавиту'], ['g', 'по образованию']];
   function nepHtml() {
     let h = lead(`Глаголы, у которых аорист и однократная форма образуются не по правилу основы. Их ${NEP.length}, частые — первыми. Колонка «θα / να» — однократная форма: от неё будущее (θα πω), форма после να (να πω) и перфект (έχω πει).`);
+    h += '<p class="no-print"><button class="btn" data-elgl>Тренировать</button></p>';  /* app/el-ekran.js */
     h += `<div class="gv-sort" role="tablist">${SORTS.map(([k, t]) => `<button class="gv-s${k === NEP_SORT ? ' on' : ''}" data-nep="${k}" role="tab" aria-selected="${k === NEP_SORT}">${t}</button>`).join('')}</div>`;
     h += `<div id="nepList">${nepList(NEP_SORT)}</div>`;
     h += sec('Как пользоваться', ul([

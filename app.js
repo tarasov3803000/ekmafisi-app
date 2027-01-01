@@ -312,7 +312,7 @@ const tallyHtml = (c, n) => ['g', 'y', 'r'].map(k => `<span style="width:${c[k] 
    (домик, системное «назад», «‹ Режим») — слева; название текста переезжает с карточки полки в заголовок и обратно.
    Подмена видимости — в обратном вызове перехода (кадром позже): содержимое нового экрана рисуется сразу, пока он скрыт;
    что требует видимого экрана (фокус в поле), — через afterShow. Без поддержки или при «меньше движения» — сразу, как раньше */
-const SCREENS = ['shelf', 'settings', 'stat', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'svoya', 'frazy', 'glagoly', 'glgo', 'itgl', 'itgo', 'sprav', 'instr'];
+const SCREENS = ['shelf', 'settings', 'stat', 'nasluh', 'home', 'skor', 'bt', 'ves', 'check', 'words', 'slovar', 'soberi', 'sbgo', 'fraza', 'svoya', 'frazy', 'glagoly', 'glgo', 'itgl', 'itgo', 'elgl', 'elgo', 'sprav', 'instr'];
 const CALM = matchMedia('(prefers-reduced-motion: reduce)');
 let vtTo = null, navDir = 'fwd', vtEl = null;  /* vtTo — экран, на который идёт переход; vtEl — нажатая карточка текста */
 const vtQ = [];
@@ -376,7 +376,7 @@ let VR = { cur: null, key: '', sec: 0, last: Date.now() }, lastTouch = Date.now(
    У каждого устройства своё слагаемое (ключ настроек projdeno.<устройство>): телефон и компьютер складываются, не затирая друг друга */
 const PKEY = 'ekmafisi.projdeno';
 const DEV = (() => { let d = localStorage.getItem('ekmafisi.dev'); if (!d) { d = uuid().slice(0, 8); localStorage.setItem('ekmafisi.dev', d); } return d; })();
-const EXER = ['skor', 'bt', 'check', 'sbgo', 'glgo', 'itgo'];
+const EXER = ['skor', 'bt', 'check', 'sbgo', 'glgo', 'itgo', 'elgo'];
 let phT0 = Date.now();  /* когда показана текущая фраза упражнения — на одну фразу не больше 4 минут времени */
 const phNew = () => { phT0 = Date.now(); };
 function projdeno(l) {
@@ -434,6 +434,7 @@ function vrState() {  /* что идёт сейчас: { lang, m — режим,
   if (!snd && EXER.some(shown) && Date.now() - phT0 > 240000) return null;
   if (shown('check')) return { lang: G.lang || 'el', m: 'check', x: null };
   if (shown('sbgo')) return { lang: (go && go.lang) || G.lang || 'el', m: 'soberi', x: null };
+  if (shown('elgl') || shown('elgo')) return { lang: 'el', m: 'glagoly', x: null };
   if (shown('glgo') || shown('itgl') || shown('itgo')) return { lang: shown('glgo') ? 'en' : 'it', m: 'glagoly', x: null };
   const md = ['home', 'skor', 'bt', 'ves', 'frazy'].find(shown);
   return md && M ? { lang: M.lang || 'el', m: md === 'frazy' ? 'home' : md, x: M.id } : null;  /* «Фразы» — в статистике «Список фраз», как раньше */
@@ -479,8 +480,9 @@ function goBack(fallback) {  /* открыто ссылкой прямо сюд�
 }
 function goShelf() { const n = depth(); if (n > 0) backOr(n, ''); else goTo(''); }  /* на полку: все шаги назад до неё — системное «назад» потом не вернёт в занятие */
 function parseHash(h) {
-  if (['settings', 'stat', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'svoya', 'glagoly', 'glgo', 'itgo'].includes(h)) return { v: h };
+  if (['settings', 'stat', 'nasluh', 'check', 'words', 'soberi', 'sbgo', 'fraza', 'svoya', 'glagoly', 'glgo', 'itgo', 'elgo'].includes(h)) return { v: h };
   if (/^itgl(\/[1-5])?$/.test(h)) return { v: 'itgl', lv: h[5] ? +h[5] - 1 : null };
+  if (/^elgl(\/([1-9]|10))?$/.test(h)) return { v: 'elgl', lv: h[5] ? +h.slice(5) - 1 : null };
   if (h === 'instr' || h.startsWith('instr/')) return { v: 'instr', gl: h.slice(6) };  /* #instr[/глава] — «Инструкция» */
   if (h === 'sprav' || h.startsWith('sprav/')) return { v: 'sprav', path: h.split('/').slice(1).filter(Boolean) };  /* #sprav[/глава[/правило]] — «Справочник» */
   if (h === 'slovar' || h.startsWith('slovar/')) {  /* #slovar/<лемма>[/tab|/etym|/pis|/skl] — статья, её таблицы или происхождение */
@@ -502,6 +504,8 @@ function applyLoc(force) {  /* force — первый вход: экран ри�
   else if (t.v === 'glagoly') { if (force || !shown('glagoly')) glOpen(); }
   else if (t.v === 'itgl') igOpen(t.lv);
   else if (t.v === 'itgo') { if (force || !shown('itgo')) igStart(igGet().lv); }
+  else if (t.v === 'elgl') egOpen(t.lv);
+  else if (t.v === 'elgo') { if (force || !shown('elgo')) egStart(egGet().lv); }
   else if (t.v === 'glgo') { if (force || !shown('glgo')) glGo(GL.lv || 0); }
   else {
     const fresh = (!M || M.id !== t.id) && !(t.v === 'skor' && sk.back && sk.back.id === t.id && shown('skor'));  /* открыта фраза с блокировки внутри «Повторения» */
@@ -723,6 +727,7 @@ function renderSettings() {
     x.onchange = () => { setPara(i, x.value); saveG(); paintLangFlag(); renderSettings(); };
   });
   $('setBtN').value = G.btN || 3; $('setBtNV').textContent = G.btN || 3;
+  egSet();
   closePops();
   paintBig();
   /* уровни на полке — свои у каждого языка; последний включённый не выключается (полка не бывает пустой) */
@@ -3113,7 +3118,8 @@ const glOsv = () => glVse().filter(b => glBox(b) >= 1).length;
 const glDue = () => glVse().filter(b => glBox(b) >= 1 && GL.v[b][1] <= glDay()).sort((a, b) => GL.v[a][1].localeCompare(GL.v[b][1]));
 const glNorm = s => String(s || '').toLowerCase().replace(/[’‘`]/g, "'").replace(/[.,!?;:"«»]/g, ' ').replace(/\s+/g, ' ').trim();
 function glPaintTile() {
-  $('glCard').classList.toggle('hidden', !['en', 'it'].includes(G.lang));
+  $('glCard').classList.toggle('hidden', !(['en', 'it'].includes(G.lang) || G.lang === 'el' && egGet().on));  /* греческие — по желанию, переключатель в настройках (1.01.2027) */
+  if (G.lang === 'el') return egTile();  /* app/el-ekran.js */
   if (G.lang === 'it') return igTile();  /* итальянские — свой экран, app/it-ekran.js (1.01.2027) */
   if (G.lang !== 'en') return;
   if (!GLD) { $('glSt').textContent = '8 уровней по 12'; glLoad().then(glPaintTile, () => {}); return; }
@@ -3121,8 +3127,8 @@ function glPaintTile() {
   $('glSt').textContent = n ? `освоено ${n} из ${glVse().length}${d ? ` · повторить ${d}` : ''}` : '8 уровней по 12';
   $('glSt').classList.toggle('on', !!d);
 }
-igNachalo();
-$('glCard').onclick = () => { if (G.lang === 'it') { push('itgl'); return igOpen(); } push('glagoly'); glOpen(); };
+igNachalo(); egNachalo();
+$('glCard').onclick = () => { if (G.lang === 'it') { push('itgl'); return igOpen(); } if (G.lang === 'el') { push('elgl'); return egOpen(); } push('glagoly'); glOpen(); };
 let glAudio = null, glTok = 0, glKey = '', glGruzit = false;  /* один звук: последнее нажатие главное (12.12.2026) */
 function glStop() {
   glTok++; glGruzit = false; glKey = '';
@@ -3756,6 +3762,7 @@ EK.onRemote = ({ progress, log, settings }) => {
     else if (k === 'soberi') { SB = Object.assign(SB, r.v || {}); write(SBKEY, SB); }
     else if (k === 'glagoly') { GL = Object.assign(GL, r.v || {}); write(GLKEY, GL); }
     else if (k === 'glagoly-it') { IG = Object.assign(igGet(), r.v || {}); write(IGKEY, IG); }
+    else if (k === 'glagoly-el') { EG = Object.assign(egGet(), r.v || {}); write(EGKEY, EG); glPaintTile(); if (shown('settings')) egSet(); }
     else if (k === 'izbr') { write('ekmafisi.izbr', r.v || []); prim = true; }  /* → ekmafisi.<id>.izbr, избранные слова словаря (app/slovar.js) */
     else if (k === 'izbr-en' || k === 'izbr-it') { write('ekmafisi.' + k, r.v || []); prim = true; }  /* английский словарь — свой список (27.11.2026) */
     else if (Object.values(PRIM).includes(k)) { write('ekmafisi.' + k, r.v || []); prim = true; }  /* ★ у примеров словаря (8.12.2026) */

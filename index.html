@@ -399,6 +399,13 @@ table.kr th span { color: var(--accent); }
 .ig-v.ok h3 b::after { content: ''; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--g); margin-left: 6px; vertical-align: middle; }
 .ig-t { display: grid; grid-template-columns: 1fr 1fr; gap: 2px var(--s3); font-family: var(--f-el); font-size: var(--t-l); }
 .ig-t i { font: 400 var(--t-s) var(--f-ui, inherit); color: var(--muted); display: inline-block; min-width: 3.6em; }
+.eg-t { display: grid; grid-template-columns: auto 1fr 1fr; gap: 2px var(--s3); align-items: baseline; font-family: var(--f-el); font-size: var(--t-l); }
+.eg-t.eg-1 { grid-template-columns: auto 1fr; }
+.eg-t i, .eg-t small, .eg-z { font: 400 var(--t-s) var(--f-ui, inherit); color: var(--muted); }
+.eg-t small { display: flex; align-items: center; }
+.eg-z { margin: var(--s2) 0 0; } .eg-z span { font: 400 var(--t-l) var(--f-el); color: var(--ink); }
+button.srow { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); font: inherit; text-align: left; cursor: pointer; }
+button.srow small { display: block; font-weight: 400; font-size: var(--t-s); color: var(--muted); }
 .ig-p, .ig-f { margin: var(--s2) 0 0; font-family: var(--f-el); font-size: var(--t-l); } .ig-p { font-weight: 600; }
 .ig-f small { display: block; font: 400 var(--t-s) var(--f-ui, inherit); color: var(--muted); }
 .gl-head { display: flex; align-items: center; gap: var(--s1); }
@@ -793,7 +800,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   body.sp-print > :not(#sprav) { display: none !important; }
   body.sp-print #sprav { display: block !important; padding: 0 !important; max-width: none !important; }
   body.sp-print, body.sp-print #sprav { background: #fff !important; }
-  body.sp-print .sp-tools, body.sp-print .gl-say, body.sp-print .back svg, body.sp-print .gv-sort { display: none !important; }
+  body.sp-print .sp-tools, body.sp-print .gl-say, body.sp-print .back svg, body.sp-print .gv-sort, body.sp-print .no-print { display: none !important; }
   body.sp-print .bar { position: static !important; box-shadow: none !important; border: 0 !important; background: none !important; }
   body.sp-print #spTtl { font-size: 22pt; font-weight: 700; }
   body.sp-print .sk-sc { overflow: visible !important; }
@@ -881,6 +888,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <div class="srow" id="setLevelCard"><span>Уровень</span><div class="seg" id="setLevel" role="group" aria-label="Уровни на полке"></div></div>
     <div class="srow"><span>Размер шрифта</span><span class="rng"><button class="val" id="setBigV" aria-expanded="false" aria-label="Размер шрифта"></button><span class="pop hidden"><input type="range" id="setBig" min="0" max="5" step="1" aria-label="Размер шрифта"></span></span></div>
     <div class="srow"><span>Обратный перевод — фраз за раз</span><span class="rng"><button class="val" id="setBtNV" aria-expanded="false" aria-label="Обратный перевод — фраз за раз"></button><span class="pop hidden"><input type="range" id="setBtN" min="1" max="3" step="1" aria-label="Обратный перевод — фраз за раз"></span></span></div>
+    <button class="srow go hidden" id="setNepEl" role="switch" aria-checked="false"><span>Неправильные глаголы<small>отдельная тренировка греческого</small></span><span class="sw" aria-hidden="true"><i></i></span></button>
     <a class="srow go hidden" id="setPov" role="switch" aria-checked="false" href="#settings"><span>Не поворачивать экран</span><span class="sw" aria-hidden="true"><i></i></span></a>
     <a class="srow go hidden" id="setFraza" href="intent://fraza#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end"><span>Фраза на экране блокировки</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
   </section>
@@ -1179,6 +1187,26 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   </section>
 </main>
 
+<!-- «Неправильные глаголы» греческого (1.01.2027, app/el-ekran.js, docs/glagoly.md «Греческие») -->
+<main id="elgl" class="hidden">
+  <div class="bar"><button class="back" id="egBack" aria-label="Назад"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="egTtl">Неправильные глаголы</span></button></div>
+  <div class="gl-pane" id="egBody"></div>
+</main>
+<main id="elgo" class="hidden">
+  <div class="bar"><button class="back" data-back="elgl" aria-label="Назад к уровням"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg><span id="egRTtl">Уровень</span></button><span class="cnt" id="egCnt"></span></div>
+  <section class="card" id="egBox">
+    <p class="ru-line gl-ru" id="egRu"></p>
+    <p class="gl-en" id="egEl" lang="el"></p>
+    <div class="gl-res hidden" id="egRes"></div>
+    <button class="btn primary wide" id="egCheck">Сверить</button>
+    <button class="btn primary wide hidden" id="egOn">Дальше</button>
+  </section>
+  <section class="card hidden" id="egEnd">
+    <p class="hint" id="egEndTxt"></p>
+    <div class="row"><button class="btn" id="egExit" style="flex:1">Закончить</button><button class="btn" id="egRe" style="flex:1">Ещё раз</button><button class="btn primary" id="egNext" style="flex:1">Следующий</button></div>
+  </section>
+</main>
+
 <div class="gloss wpop hidden" id="wPop"></div>
 <section id="etym" class="sheet hidden" role="dialog" aria-label="Происхождение слова">
   <div>
@@ -1209,6 +1237,10 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <script src="it-sprav.js"></script>
 <script src="it-glagoly.js"></script>
 <script src="it-ekran.js"></script>
+<script src="el-glagoly-d.js"></script>
+<script src="el-glagoly.js"></script>
+<script src="el-zvuk.js"></script>
+<script src="el-ekran.js"></script>
 <script src="kopilka.js"></script>
 <script src="instrukciya.js"></script>
 <script src="sync.js"></script>
