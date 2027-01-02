@@ -1966,7 +1966,9 @@ const sozdat = LANG => {
     return n ? `${num(n)} ${n % 10 === 1 && n % 100 !== 11 ? 'статья' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20) ? 'статьи' : 'статей'}` : ''; };  /* без «ищется по-гречески…» (Ваше слово 12.12.2026) */
   return { lang: LANG, mount, load, opisanie, search: q => (D ? search(q) : []),
     /* лемма глагола, если слово — его форма (по указателю форм словаря): «ошибка в форме глагола» ведёт в главу (app.js, vbLink) */
-    formaGlagola: w => { if (!D || !EL) return ''; const k = gr(String(w)); for (const i of exactAll('g', k)) { const l = baza(row(i).l); if (/(ω|ώ|μαι)$/.test(l) && gr(l) !== k) return l; } return ''; }, get data() { return D; }, zamer, proverit: () => proverit(true), est, statya,
+    formaGlagola: w => { if (!D || !EL) return ''; const k = gr(String(w)); for (const i of exactAll('g', k)) { const l = baza(row(i).l); if (/(ω|ώ|μαι)$/.test(l) && gr(l) !== k) return l; } return ''; }, get data() { return D; },
+    /* слово → лемма по указателю форм; словарь не открыт — undefined, не нашлось — null (счётчик слов Экмафиси, app/slova.js) */
+    lemma: w => { if (!D) return undefined; const l = slovoLemma(String(w)); return l ? baza(l) : null; }, zamer, proverit: () => proverit(true), est, statya,
     etimLoad, etim, etimSync, etimHtml, etimRow, etimZapis, etimIstoriya, etimProverit: () => etimCheck(true),
     kratko: EL ? kratko : () => Promise.resolve(''), kratkoHtml: EL ? kratkoHtml : () => '',
     /* сказать слово (карточка слова Экмафиси): артикль на выбор — один, как в статье; Azure по запросу (кэш) или голос телефона */

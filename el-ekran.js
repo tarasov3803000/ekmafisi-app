@@ -87,6 +87,7 @@ function egCheck() {
   if (!raw) return $('egIn').focus();
   const V = F ? ElGlagoly.izFrazy(v, c.k) : ElGlagoly.verno(v, c.k, c.n), need = F ? F.f : V[0], r = ElGlagoly.sverka(raw, V), ok = r !== 'r';
   c.res = ok ? 'g' : 'r';
+  if (ok) slGlagol('el', c.b);
   if (!ok) { eg.bad.add(c.b); eg.q.splice(Math.min(eg.i + 4, eg.q.length), 0, { k: c.k, b: c.b, n: c.n, f: c.f }); eg.tot++; }
   const say = F ? F.el : c.k === 'm' ? v.m.join(', ') : c.k === 'i' ? v.tri : c.k === 'd' ? v.shestd : v.shest;
   $('egEl').innerHTML = F ? `${esc(F.a)}<span class="gl-ans ${c.res}">${esc(F.f)}</span>${esc(F.b)}${egSay(F.el, 'Слушать фразу')}` : `${egPered(c)} <span class="gl-ans ${c.res}">${esc(need)}</span>${egSay(say, 'Произнести формы')}`;

@@ -73,6 +73,7 @@ function igCheck() {
   if (!raw) return $('igIn').focus();
   const need = F ? F.f : v.p[c.n], r = ItGlagoly.sverka(raw, c.k === 'was' ? ItGlagoly.rod(v) : [need]), ok = r !== 'r';
   c.res = ok ? 'g' : 'r';
+  if (ok) slGlagol('it', c.b);
   if (!ok) { ig.bad.add(c.b); ig.q.splice(Math.min(ig.i + 4, ig.q.length), 0, { k: c.k, b: c.b, n: c.n }); ig.tot++; }
   const say = F ? F.it : v.p.join(', ');
   $('igIt').innerHTML = F ? `${esc(F.a)}<span class="gl-ans ${c.res}">${esc(F.f)}</span>${esc(F.b)}${igSay(F.it, 'Слушать фразу')}` : `${ItGlagoly.LIC[c.n]} <span class="gl-ans ${c.res}">${esc(need)}</span>${igSay(say, 'Произнести шесть форм')}`;

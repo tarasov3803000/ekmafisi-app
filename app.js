@@ -1522,8 +1522,9 @@ $('bCheck').onclick = () => {
     const d = a ? diffN(a, TX(P[i]), M.lang) : null;
     bt.res[i] = { a, d, g: d ? d.g : 'r' };
     if (first) {  /* оценка — по первой попытке: цвет, написанное, журнал; своя отметка в этом куске — главнее */
+      slProshFraza(M, S, P[i]);  /* написанное сейчас затрёт прежнее — его слова сначала в счёт (app/slova.js) */
       if (a) S.written[P[i].id] = a;
-      if (bt.self[i] && selfOf(S, P[i].id)) bt.held[i] = true; else mark(i, bt.res[i].g, 'bt');
+      if (bt.self[i] && selfOf(S, P[i].id)) bt.held[i] = true; else { mark(i, bt.res[i].g, 'bt'); slSverka(M, S, P[i], d, a); }
     }
   });
   bt.tries++; save();
@@ -1706,6 +1707,7 @@ function diff(user, orig, lang) {
       if (pre === null || [...x.w].length < 2 || !/^\p{Lu}/u.test(x.w)) return false;
       return !pre.trim() || /[.!?;;…:«»"“”—–]\s*$/.test(pre) ? !!F && !F.has(nsNorm(x.w)) : true;
     }); })();
+  const ver = gw.slice();  /* слова эталона, написанные верно, — в счётчик (app/slova.js); до прощения имён: пропущенное имя не написано */
   B.forEach((x, k) => {
     if (!nameB[k] || !gw[k]) return;
     gw[k] = 0; O[k] = esc(x.w); UO[k] = '';
@@ -1741,7 +1743,7 @@ function diff(user, orig, lang) {
   });
   const um = [...ins0, ...U.flatMap((h, k) => [h, ...ins[k]])].join(' ');
   /* uw — своё слово: 0 верно, 1–2 с ошибкой, 2 и не сведено — лишнее (extra); miss — сколько верных слов не написано */
-  return { u: U.join(' '), um, o: O.map((h, k) => esc(pu[k].pre) + h + esc(pu[k].suf)).join(' '), os: O, uo: UO, pu, ob: B.map(x => x.w), g: ['g', 'y', 'r'][worst], words: A.map((x, k) => ({ w: x.w, e: uw[k], extra: !okU[k] })), miss: gw.filter((v, k) => v === 2 && !O[k].startsWith('<span class="cx') && O[k].includes('class="miss"')).length, err: worst ? (U.join('').match(/class="(cx|bad)"/g) || []).length + (O.join('').match(/class="miss"/g) || []).length : 0 };
+  return { u: U.join(' '), um, o: O.map((h, k) => esc(pu[k].pre) + h + esc(pu[k].suf)).join(' '), os: O, uo: UO, pu, ver, ob: B.map(x => x.w), g: ['g', 'y', 'r'][worst], words: A.map((x, k) => ({ w: x.w, e: uw[k], extra: !okU[k] })), miss: gw.filter((v, k) => v === 2 && !O[k].startsWith('<span class="cx') && O[k].includes('class="miss"')).length, err: worst ? (U.join('').match(/class="(cx|bad)"/g) || []).length + (O.join('').match(/class="miss"/g) || []).length : 0 };
 }
 /* числа: «2» в эталоне — и «two» / «δύο» в ответе, и наоборот (29.11.2026, Ваше слово: «пишу цифры словами — пишет ошибку»).
    Сверка идёт и с вариантами эталона, где число записано иначе; берётся лучший. У греческого 1, 3, 4, 13, 14 — по родам */
@@ -1877,16 +1879,14 @@ function wordStats(lang = G.lang, t = Infinity) {
     /* счётчик только растёт (Ваше слово 12.12.2026: «если набрал — то набрал»): фраза, хоть раз вошедшая, слова не отдаёт обратно;
        красная сверка и «не знаю» по-прежнему возвращают фразу в повторение (FSRS), но число не уменьшают */
     const a = upTo(tl), on = !!(a && a.some(e => e[1] === 1)), t0 = a && (a.find(e => e[1] === 1) || [])[0];
-    lems.forEach(l => {
-      if (!l || isName(m, l)) return;
-      seen.add(l); if (on) ok.add(l);
+    slBezImen(m, lems).forEach(l => {
+      if (on) ok.add(l);
       if (t0 && (!first.has(l) || first.get(l) > t0)) first.set(l, t0);
     });
   };
   langAll(lang).forEach(m => {
     const s = stateOf(m), R = osvOf(s);
-    m.phrases.forEach(p => { if (p.vid && p.vid !== 'zv' && p.vid !== 'ist' && !R[p.id]) return;  /* слова и «Собери» в копилке — «встречалось» только после своей проверки */
-      take(p.lem || p.words.map(w => w.l), R[p.id], m); if (R[p.id]) ph.push({ s, p: p.id, tl: R[p.id] }); });
+    m.phrases.forEach(p => { if (R[p.id]) { take(slFraza(p, lang), R[p.id], m); ph.push({ s, p: p.id, tl: R[p.id] }); } });
   });
   if (SB_YAZ.includes(lang)) {  /* отметки «Собери» своего языка; старые, без языка, — греческие */
     /* каждая зелёная отметка «без опоры» отдаёт свои слова (12.12.2026): прежде шаг брал слова одной своей отметки, а шаг с тем же
@@ -1897,6 +1897,9 @@ function wordStats(lang = G.lang, t = Infinity) {
       take(sbLem(x), [[tOf(x), 1]], { lang });
     });
   }
+  /* слова по отдельности (2.01.2027, Ваше слово: зелёные — «те, что однажды хотя бы правильно употребил»): и из фраз с ошибкой */
+  slZapisi(lang).forEach(x => { if (!x.v) take(x.w, [[tOf(x), 1]], { lang }); });
+  if (t === Infinity) { slVstrechi(lang).forEach(l => seen.add(l)); ok.forEach(l => seen.add(l)); }  /* «синие — всё, что встречалось» */
   return { ok: ok.size, okSet: ok, seen, first, ph };
 }
 /* «+N» — слова, вошедшие в счётчик сегодня (их не было на полночь) */
@@ -2143,7 +2146,7 @@ $('cCheck').onclick = () => {
   const it = ck.q[ck.k], p = P[it.i], a = $('cIn').value.trim();
   const d = a ? ckDiff(a, p) : null;
   ck.res = { a, d, g: d ? d.g : 'r' };
-  if (!ck.tries) { if (a) S.written[p.id] = a; mark(it.i, ck.res.g, 'check'); }  /* оценка — по первой попытке */
+  if (!ck.tries) { slProshFraza(M, S, p); if (a) S.written[p.id] = a; mark(it.i, ck.res.g, 'check'); slSverka(M, S, p, d, a); }  /* оценка — по первой попытке */
   ck.tries++; ck.keep = null; checkRender(); buzzGrade([ck.res.g]);
 };
 /* «Моё верно»: сверка не узнала верное (другое слово, другой порядок, вольный перевод). С 10.12.2026 (Ваше слово: ребёнок
@@ -2298,9 +2301,9 @@ function lvlHtml(lang, w) {
   const st = stupen(lang, w.ok);
   const head = st.cur ? `Словарь уровня ${st.cur}` : `До ${st.next}`;
   const of = st.thr ? `${nf(w.ok)} из ${nf(st.thr)}` : nf(w.ok);
-  /* «Встречалось в текстах — 294 (39 % из A1)» (Ваше слово 28.11.2026): доля — от ступени, до которой встреченных ещё не хватает */
+  /* «Встречалось — 294 (39 % из A1)» (Ваше слово 28.11.2026): доля — от ступени, до которой встреченных ещё не хватает */
   const n = w.seen.size, sv = stupen(lang, n);
-  const seen = n ? `<p class="small muted st-seen">Встречалось в текстах — ${nf(n)}${sv.thr ? ` (${Math.round(n / sv.thr * 100)} % из ${sv.next})` : ''}</p>` : '';
+  const seen = n ? `<p class="small muted st-seen">Встречалось — ${nf(n)}${sv.thr ? ` (${Math.round(n / sv.thr * 100)} % из ${sv.next})` : ''}</p>` : '';
   return `<div class="st-h"><b>${head}</b><span>${of}</span></div><div class="lvbar" role="img" aria-label="${esc(head + ': ' + of)}"><span style="width:${st.thr ? Math.min(100, w.ok / st.thr * 100) : 100}%"></span></div>${seen}`;
 }
 const MPD = [5, 10, 15, 20, 30];
@@ -2356,7 +2359,7 @@ function renderWord(l) {
   const x = (FREQ[G.lang || 'el'] || []).find(y => y.lemma === l) || { lemma: l };
   const L = lexOf(l) || {}, D = LEX[l], p = phraseOf(l), w = wordStats();
   $('eTtl').textContent = 'Слово';
-  const st = w.okSet.has(l) ? 'освоено' : w.seen.has(l) ? 'встречалось в текстах' : 'в текстах пока не встречалось';
+  const st = w.okSet.has(l) ? 'освоено' : w.seen.has(l) ? 'встречалось' : 'пока не встречалось';
   $('eBody').innerHTML = `<div class="e-head"><span class="lem">${esc(x.slovo || l)}</span>
       ${L.ru || D ? `<span>${esc(cap(L.ru || D.dict.senses[0]?.ru || ''))}</span>` : ''}
       <span class="small muted">${x.rank ? `№ ${x.rank} по частоте · ` : ''}${esc(POS_RU[x.pos] || '')}${x.pos ? ' · ' : ''}${st}</span>
@@ -2821,7 +2824,11 @@ $('gCheck').onclick = () => {
   go.res = { a, d: b.d, v: b.v, alt: !!b.alt, g: a ? b.d.g : 'r' };
   /* оценка — по первой попытке: верно — «знаю», иначе — «не знаю» (ошибка в окончании или артикле — то, что тренируется);
      после образца «Ещё раз» — переписать верно, оценка не меняется */
-  if (go.tries === 1) sbMark(k, go.res.g === 'g' ? 'g' : 'r', a);
+  if (go.tries === 1) {
+    const novaya = !go.grades[k], L0 = read(SBLKEY) || []; if (novaya) slProshShag(go.chain.id + ':' + it.n, L0);
+    sbMark(k, go.res.g === 'g' ? 'g' : 'r', a);
+    if (novaya && a && !go.opora.has(k)) slSoberi(go.lang, go.chain.id + ':' + it.n, it, go.chain.gloss || {}, b.d, a, now(), nwSeen);  /* верные слова — и при ошибке */
+  }
   goRender(); buzzGrade([go.res.g]);
 };
 function sbMark(k, c, a) {
@@ -3260,6 +3267,7 @@ function glCheck() {
   const ok1 = ok.some(x => glNorm(x) === a), ok2 = F ? true : [...v.pp, v.pp.join('/'), v.pp.join(' ')].some(x => glNorm(x) === a2);
   const good = ok1 && ok2;  /* «форма»: верна одна из двух — ошибка (стишок учится целиком), какая — видно по цвету */
   c.res = good ? 'g' : 'r';
+  if (good) slGlagol('en', c.b);
   if (!good) { gk.bad.add(c.b); gk.q.splice(Math.min(gk.i + 4, gk.q.length), 0, { k: c.k, b: c.b, f: c.f }); gk.tot++; }
   const need = F ? F.f : `${v.p.join('/')} · ${v.pp.join('/')}`;
   const tri = `${esc(v.b)} · ${v.p.map(esc).join('/')} · ${v.pp.map(esc).join('/')}`;
@@ -3544,7 +3552,7 @@ async function nsLoop() {
     while (tok === NS.tok) {
       const x = NS.list[NS.k]; nsPaint();
       nsMark('f');
-      try { await nsSay(x, tok); NS.nemyh = 0; }
+      try { await nsSay(x, tok); NS.nemyh = 0; slSluh(x); }
       catch (e) {  /* ни записи, ни голоса — следующая; так у всех подряд — сказать */
         if (e !== 'nema' || (NS.nemyh = (NS.nemyh || 0) + 1) >= NS.list.length) throw e;
         nsMark(''); NS.k = (NS.k + 1) % NS.list.length; continue;
@@ -3755,6 +3763,7 @@ EK.onRemote = ({ progress, log, settings }) => {
     if (r.kind !== 'mark' || (s.resetAt && r.at < s.resetAt) || s.log.some(x => x.id === r.id)) return;
     s.log.push({ id: r.id, p: r.phrase_id, c: r.color, m: r.mode, t: r.at.slice(0, 16) });
   });
+  slPrinyat(progress, log); slSkoro();
   if (eadd) { elog.sort((a, b) => a.t.localeCompare(b.t)); write(EKEY, elog); }
   if (vadd) { vlog.sort((a, b) => a.t.localeCompare(b.t)); write(VKEY, vlog); tdBase = null; }
   if (sadd) { slog.sort((a, b) => a.t.localeCompare(b.t)); write(SBLKEY, slog); sbLemLoad(); prim = true; }

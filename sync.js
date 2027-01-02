@@ -100,6 +100,8 @@
       const cur = Object.assign({ p: '1970-01-01T00:00:00.000Z', l: '1970-01-01T00:00:00.000Z' }, readJ(K('cursor')) || {});
       /* статистика (28.11.2026): журнал один раз — заново с начала, чтобы на устройстве были и отметки «Собери» (раньше их не хранили) */
       if (!cur.v2) { cur.l = '1970-01-01T00:00:00.000Z'; cur.v2 = 1; }
+      /* слова по отдельности (2.01.2027): написанное в «Собери» раньше не хранилось на устройстве — прогресс один раз заново */
+      if (!cur.v3) { cur.p = '1970-01-01T00:00:00.000Z'; cur.v3 = 1; }
       const back = t => iso(new Date(t).getTime() - 120000);  /* запас на запись, что закончилась позже соседней */
       const [pr, lg, st] = await Promise.all([
         sb.from('progress').select('lang,text_id,phrase_id,cut,color,written,updated_at,synced_at').gt('synced_at', back(cur.p)).order('synced_at').limit(10000),
