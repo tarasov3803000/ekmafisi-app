@@ -12,7 +12,8 @@
    ни JSON.parse всего словаря, ни построения указателя (было 1,5 с на телефоне); статья разбирается, когда открыта.
    Поэтому и Web Worker не понадобился: разбирать в нём нечего. Замер по шагам — Slovar.zamer (в консоли при открытии).
    Поиск: греческий без ударений и по всем формам; латиница (транслитерация); русский — по словам значений вне скобок;
-   греческое русскими буквами и латиницей «на слух» — по ключу звучания заголовков (fonGr / fonRu / fonLa, 12.12.2026).
+   греческое русскими буквами и латиницей «на слух» — по ключу звучания заголовков (fonGr / fonRu / fonLa, 12.12.2026);
+   английское и итальянское русскими буквами — как слышится и по буквам (zSearch, 2.01.2027: «пикче», «пиктуре» → picture).
    Звук слова и примера: голос Azure — озвученный заранее (el/zvuk-slov/<голос>/<a>.mp4, el/zvuk-prim/<голос>/<a>.mp4),
    иначе по запросу через функцию golos (el/zvuk-zapros/<голос>/<sha16>.mp3); всё — в кэш при первом нажатии.
    Греческий прежним голосом (Athina, Matilda, Leda) с 12.12.2026 при нажатии переозвучивается Crhysa (функция golos), пока
@@ -123,7 +124,7 @@ const sozdat = LANG => {
     return loading || (loading = (async () => {
       const c = await caches.open(CACHE), p = await pointer(c); mark('ptr');
       let got = 0; const prog = n => { got += n; onProgress && onProgress(got / ((p.gzI + p.gzS) || 2.3e7)); };
-      D = await otkryt(c, p, prog, true); mark('ready'); fonZaranee();
+      D = await otkryt(c, p, prog, true); mark('ready'); fonZaranee(); zGotov();
       D.sP.then(async () => {
         await c.put(ckey(PTR), new Response(JSON.stringify(p)));  /* версия — в кэш, когда все файлы там */
         console.info('slovar: открыт, мс от начала страницы', JSON.stringify(zamer));
@@ -151,7 +152,7 @@ const sozdat = LANG => {
         await d.sP;
         await c.put(ckey(PTR), new Response(JSON.stringify(n)));
         if (String(n.tablicyF) !== String(p.tablicyF)) { TB.clear(); tbLoading.clear(); }
-        D = d; fonZaranee();
+        D = d; fonZaranee(); zGotov();
         await uborka(c, n);
         tbVse().catch(() => {});
         console.info('slovar: новая версия —', n.index, n.popravka || 'без поправки', `(${n.popravkaN || 0} статей)`);
@@ -641,6 +642,145 @@ const sozdat = LANG => {
     if (!r[0].length && w.length > 1) r[0] = [...new Set(w.flatMap(x => fonSearchTh(fon(x), false)[0]))];
     return r;
   }
+  /* --- поиск английского и итальянского русскими буквами (Ваше слово 2.01.2027: «пикче», «пиктуре» → picture) — как слышится и как
+     читается по буквам. У каждого слова до трёх ключей из «звуков»: по транскрипции статьи (амер. и брит.), по буквам; у слова без
+     транскрипции — по правилам чтения, у правильной формы — от леммы (bought, worked, stories ведут к статье). Запрос сравнивается с
+     ключами расстоянием правки с весами: th — с, т, ф, з — одно и то же, w — в или у, немое r, беглая ə и «у» в oʊ — почти даром,
+     чужая гласная дороже, чужая согласная — дорого. Место в списке — расстояние и частота слова. Всё на телефоне, без сети:
+     указатель строится из словаря в фоне после открытия, кусками, чтобы экран не замирал; новых файлов не качается */
+  const ZQ = 'абвгдежзийклмнопрстуфхцчшJ', ZGL = 'аеиоу';  /* буквы запроса после zRu; J — «дж» */
+  /* звук ключа: за сколько он сойдёт за букву запроса (сотые), «-» — за сколько выпадает */
+  const ZV0 = {
+    'θ': 'с0т0ф0з5ц15в25д25', 'ð': 'з0д0в5т5с10ф20', 'ŋ': 'н0г60', 'w': 'в0у0-60', 'h': 'х0г5-40', 'R': 'р0-10', 'р': 'р0л60-70', 'j': 'й0и5-10',
+    'Y': 'й0и5е15-20', 'U': 'у0в10о20-10', 'ч': 'ч0ш25т35ц25к30J40', 'J': 'J0ж10ч30з35г35д40', 'ш': 'ш0ж20с35ч30', 'ж': 'ж0ш15з25J10', 'ц': 'ц0с25з30ч30т35',
+    'б': 'б0п20', 'п': 'п0б25', 'д': 'д0т15', 'т': 'т0д30', 'г': 'г0к30', 'к': 'к0г30х35', 'в': 'в0ф15у35', 'ф': 'ф0в25', 'з': 'з0с10ц30', 'с': 'с0з20ц25',
+    'л': 'л0', 'м': 'м0н50', 'н': 'н0м50', 'х': 'х0г15к30', 'D': 'т0д0', 'Z': 'з0с0', 'X': 'ц0з0ж20J20',
+    'A': 'а0о25е35', 'æ': 'е0а5и40', 'ʌ': 'а0о25у30е35', 'ɒ': 'о0а10у30', 'ɜ': 'е0о0у20и25а25', 'ɪ': 'и0е20у40', 'ɛ': 'е0а30и25о40', 'u': 'у0о25и40',
+    'ə': 'а5е5о5и10у15-15',
+    /* буквы слова — чтение «как написано» */
+    'Г': 'г0-5', a: 'а0е5о20', e: 'е0и15-20', i: 'и0а35', o: 'о0а15у20', u: 'у0а10и30', y: 'и0й0а35', c: 'к0с0ч20ц10', g: 'г0J5ж15', s: 'с0з5ш40', t: 'т0д25', x: 'х0г10ф20-15', O: 'у0о5-60', E: 'и0е5'
+  };
+  const ZS = Object.keys(ZV0), ZI = new Map(ZS.map((c, i) => [c, i])), ZN = ZQ.length;
+  const ZT = new Uint8Array(ZS.length * ZN).fill(100), ZD = new Uint8Array(ZS.length).fill(80);  /* замена [звук][буква], выпадение звука */
+  ZS.forEach((c, i) => {
+    const gl = 'AæʌɒɜɪɛuəaeiouyOE'.includes(c);
+    if (gl) { ZD[i] = 50; for (const q of ZGL) ZT[i * ZN + ZQ.indexOf(q)] = 45; }
+    for (const m of ZV0[c].matchAll(/([а-яJ-])(\d+)/g)) if (m[1] === '-') ZD[i] = +m[2]; else ZT[i * ZN + ZQ.indexOf(m[1])] = +m[2];
+  });
+  const ZL = Uint8Array.from(ZQ, q => q === 'й' ? 20 : ZGL.includes(q) ? 40 : 85), ZNG = ZI.get('ŋ'), ZGq = ZQ.indexOf('г');  /* лишняя буква запроса; «г» после ŋ — даром (сингинг) */
+  const sdv = s => s.replace(/(.)\1+/g, '$1');
+  /* запрос русскими буквами → буквы ZQ */
+  const zRu = q => sdv(q.toLowerCase().replace(/[^а-яё]/g, '').replace(/дж/g, 'J').replace(/тч/g, 'ч').replace(/тс/g, 'ц').replace(LANG === 'it' ? /дз/g : /$^/, 'з').replace(/щ/g, 'ш').replace(/ы/g, 'и').replace(/э/g, 'е')
+    .replace(/ю/g, 'йу').replace(/(^|[аеиоуьъй])я/g, '$1йа').replace(/(^|[аеиоуьъй])ё/g, '$1йо').replace(/я/g, 'а').replace(/ё/g, 'о').replace(/[ьъ]/g, ''));
+  /* транскрипция → звуки: /ˈpɪk.t͡ʃɚ/ → пɪкчəR */
+  const IPA = { a: 'A', 'ä': 'A', 'ɐ': 'A', 'ɑ': 'A', 'æ': 'æ', 'ʌ': 'ʌ', 'ɒ': 'ɒ', 'ɔ': 'ɒ', o: 'ɒ', 'ɵ': 'ɒ', 'ɜ': 'ɜ', 'ɪ': 'ɪ', i: 'ɪ', 'ɨ': 'ɪ', 'ᵻ': 'ɪ', 'ɛ': 'ɛ', e: 'ɛ', 'ʊ': 'u', u: 'u', 'ʉ': 'u', 'ᵿ': 'u', 'ə': 'ə', 'ɘ': 'ə',
+    b: 'б', p: 'п', d: 'д', t: 'т', 'ɾ': 'D', g: 'г', 'ɡ': 'г', k: 'к', c: 'к', v: 'в', f: 'ф', z: 'з', s: 'с', l: 'л', 'ɫ': 'л', m: 'м', n: 'н', 'ŋ': 'ŋ', x: 'х', h: 'h', j: 'j', w: 'w', 'ʍ': 'w', 'ʋ': 'в', 'ʃ': 'ш', 'ʒ': 'ж', 'θ': 'θ', 'ð': 'ð', 'ʎ': 'лj', 'ɲ': 'нj' };
+  const nemoe = s => s.replace(/р(?![AæʌɒɜɪɛuəjY])/g, 'R');  /* r не перед гласной — может не слышаться */
+  const zIpa = t => sdv(nemoe(t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zäɐ-ʯæθðŋᵻᵿ]/g, '').replace(/([^aeiou])\1+/g, '$1').replace(/ts/g, 'ц').replace(/dz/g, LANG === 'it' ? 'X' : 'дз').replace(/tʃ/g, 'ч').replace(/dʒ/g, 'J')
+    .replace(/ɚ/g, 'əр').replace(/ɝ/g, 'ɜр').replace(/([aɑ])[ɪi](?![ə]?ː)/g, 'AY').replace(/([aɑ])ʊ/g, 'AU').replace(/e[ɪi]/g, 'ɛY').replace(/([ɔo])[ɪi]/g, 'ɒY').replace(/[oəɔ]ʊ/g, 'ɒU').replace(/[rɹ]/g, 'р')
+    .replace(/./g, c => IPA[c] || (ZI.has(c) && !/[a-z]/.test(c) ? c : ''))));
+  /* по буквам: picture → пicturе… — двойные одной, sh ch th ph ck — одним звуком, остальное — буквой со всеми её чтениями */
+  const BUK = { b: 'б', d: 'д', f: 'ф', h: 'h', j: 'J', k: 'к', l: 'л', m: 'м', n: 'н', p: 'п', q: 'к', r: 'р', v: 'в', w: 'w', z: 'з' };
+  const zBuk = LANG === 'it' ? w => sdv(w.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1').replace(/h/g, 'x').replace(/z/g, 'X').replace(/qu/g, 'кw').replace(/gl/g, 'Глj').replace(/gn/g, 'Гнj').replace(/[bdfj-npqrvwz]/g, c => BUK[c]))
+    : w => sdv(w.replace(/[^a-z]/g, '').replace(/oo/g, 'O').replace(/ee/g, 'E').replace(/(.)\1+/g, '$1').replace(/tch|ch/g, 'ч').replace(/sh/g, 'ш').replace(/th/g, 'θ').replace(/ph/g, 'ф').replace(/ck/g, 'к').replace(/x/g, 'кs').replace(/gh/g, 'gx').replace(/qu/g, 'кw')
+      .replace(/[bdfhj-npqrvwz]/g, c => BUK[c]));
+  /* чтение по правилам — слову без транскрипции; грубо: огрехи гасят веса */
+  const PRAV = [[/^kn|^gn/, 'н'], [/^wr/, 'р'], [/^([^aeiouy]+)y$/, '$1AY'], [/mb$/, 'м'], [/(?:ough|augh)t/g, 'ɒт'], [/igh/g, 'AY'], [/tion/g, 'шəн'], [/sion/g, 'жəн'], [/ture$/, 'чəр'], [/ous$/, 'əс'], [/dge?(?=[^a-z]|$)/g, m => m === 'dge' ? 'J' : 'д'], [/tch|ch/g, 'ч'], [/sh/g, 'ш'], [/th/g, 'θ'], [/ph/g, 'ф'],
+    [/wh/g, 'w'], [/qu/g, 'кw'], [/ck/g, 'к'], [/gh/g, ''], [/x/g, 'кс'], [/oo/g, 'u'], [/e[ea]/g, 'ɪ'], [/ey$/, 'ɪ'], [/[ae][iy]/g, 'ɛY'], [/o[iy]/g, 'ɒY'], [/ou|ow/g, 'AU'], [/a[uw]/g, 'ɒ'], [/oa/g, 'ɒU'], [/ew|ue/g, 'ju'],
+    [/([a-zа-я])le$/, '$1əл'], [/a([^aeiouyA-Zɐ-ʯ])e$/, 'ɛY$1'], [/i([^aeiouyA-Zɐ-ʯ])e$/, 'AY$1'], [/o([^aeiouyA-Zɐ-ʯ])e$/, 'ɒU$1'], [/u([^aeiouyA-Zɐ-ʯ])e$/, 'ju$1'], [/c(?=[eiyɪ])/g, 'с'], [/g(?=[eiy])/g, 'J'], [/e$/, ''], [/y$/, 'ɪ'],
+    [/ar(?![aeiouy])/g, 'Aр'], [/[eiu]r(?![aeiouy])/g, 'ɜр'], [/g/g, 'г'], [/c/g, 'к'], [/s/g, 'с'], [/t/g, 'т'], [/a/g, 'æ'], [/e/g, 'ɛ'], [/[iy]/g, 'ɪ'], [/o/g, 'ɒ']];
+  const zPrav = LANG === 'it' ? w => sdv(w.replace(/[^a-z]/g, '').replace(/(.)\1+/g, '$1').replace(/sc(?=[ei])/g, 'ш').replace(/c(?=[ei])/g, 'ч').replace(/gh/g, 'г').replace(/gl(?=i)/g, 'лj').replace(/gn/g, 'нj').replace(/g(?=[ei])/g, 'J').replace(/g/g, 'г').replace(/[cq]h?/g, 'к')
+      .replace(/h/g, '').replace(/z/g, 'X').replace(/x/g, 'кс').replace(/[a-z]/g, c => ({ a: 'A', e: 'ɛ', i: 'ɪ', o: 'ɒ', u: 'u', y: 'ɪ', s: 's', t: 'т' }[c] || BUK[c])))
+    : w => sdv(nemoe(PRAV.reduce((s, [a, b]) => s.replace(a, b), w.replace(/[^a-z]/g, '').replace(/j/g, 'J').replace(/([^aeiouy])\1+/g, '$1')).replace(/[bdfhk-npqrvwz]/g, c => BUK[c])));
+  /* правильная форма от леммы: stopped → stop + ed, stories → story + s; неправильная — null */
+  const OKON = { s: 'Z', es: 'əZ', ed: 'əD', d: 'əD', ing: 'ɪŋ', er: 'əR', est: 'əст' };
+  function zForma(w, l, zl) {
+    const o = w.startsWith(l) ? w.slice(l.length) : /y$/.test(l) && w.startsWith(l.slice(0, -1) + 'i') ? w.slice(l.length) : /e$/.test(l) && w.startsWith(l.slice(0, -1)) ? w.slice(l.length - 1) : null;
+    if (o === null) return null;
+    const e = OKON[o] || (o[0] === l[l.length - 1] && OKON[o.slice(1)]);
+    return e ? zl + e : null;
+  }
+  const zPauza = () => new Promise(r => setTimeout(r));
+  let zStroim = null;
+  async function zIx() {  /* указатель: ключи подряд байтами (B, Bo), статья (I) и надбавка (S: частота, форма, чтение по буквам) */
+    const d0 = D, n = d0.n + (d0.pp ? d0.pp.n : 0); if (!d0.s) await d0.sP;
+    let B = new Uint8Array(1 << 20), m = 0, t0 = performance.now(), rab = 0; const Bo = [0], I = [], S = [], zv = new Map(), lem = new Set(), bylo = new Set();
+    const vdoh = async () => { const t = performance.now(); if (t - t0 > 12) { rab += t - t0; await zPauza(); t0 = performance.now(); } return D === d0; };
+    const klyuch = (z, i, sht) => {
+      if (z.length < 2 || z.length > 28) return;
+      const u = z + '\t' + i; if (bylo.has(u)) return; bylo.add(u);
+      if (m + 32 > B.length) { const b = new Uint8Array(B.length * 2); b.set(B); B = b; }
+      for (const c of z) B[m++] = ZI.get(c);
+      Bo.push(m); I.push(i); S.push(Math.round(sht + 15 * Math.log10(rk(i) + 20)));
+    };
+    const frazy = [];
+    for (let i = 0; i < n; i++) {
+      if (!(i & 127) && !(await vdoh())) return null;
+      if (ubrana(i)) continue;
+      const [d, j] = src(i), a = d.rO[j]; let b = a; while (d.rB[b] !== 9) b++;
+      const l = en(dec.decode(d.rB.subarray(a, b))); lem.add(l);
+      const t = dec.decode(d.s.subarray(d.sO[j], Math.min(d.sO[j + 1], d.sO[j] + 320))).match(/"s":"(?:[^"\\]|\\.)*"(?:,"r":\d+)?,"i":"([^"]+)"/);
+      if (!t && /\s/.test(l)) { frazy.push([l, i]); continue; }
+      const zz = t ? (t[1].match(/\/[^/]+\//g) || [t[1]]).map(zIpa) : [zPrav(l)];
+      if (!zv.has(l)) zv.set(l, zz[0]);
+      zz.forEach(z => { klyuch(z, i, 0); if (t && /^kn/.test(l)) klyuch('к' + z, i, 8); }); klyuch(zBuk(l), i, 8);
+      if (t && rk(i) < 1500) klyuch(zPrav(l), i, 6);  /* у частых служебных в словаре слабая форма: my — /mɪ/ */
+    }
+    for (let x = 0; x < frazy.length; x++) {  /* выражения — из звуков своих слов: «гив ап» → give up */
+      if (!(x & 127) && !(await vdoh())) return null;
+      const [l, i] = frazy[x], w = l.split(' '); if (w.length > 4) continue;
+      klyuch(sdv(w.map(y => zv.get(y) || zPrav(y)).join('')), i, 10);
+    }
+    for (const [d, sm] of [[d0, 0], [d0.pp, d0.n]]) if (d) {  /* формы: went, children, worked → своя статья */
+      const g = d.g, N = g.Ko.length - 1;
+      for (let j = 0; j < N; j++) {
+        if (!(j & 127) && !(await vdoh())) return null;
+        const w = dec.decode(g.K.subarray(g.Ko[j], g.Ko[j + 1])); if (lem.has(w) || !/^[a-zà-ÿ'-]+$/.test(w)) continue;
+        for (let p = g.Po[j], k = 0; p < g.Po[j + 1] && k < 2; p++) {
+          const i = g.P[p] + sm; if (ubrana(i)) continue; k++;
+          const l = en(baza(row(i).l)), f = LANG === 'en' && zv.has(l) ? zForma(w, l, zv.get(l)) : null;
+          if (f) klyuch(f, i, 12); else { klyuch(zPrav(w), i, 12); klyuch(zBuk(w), i, 16); }
+        }
+      }
+    }
+    if (D !== d0) return null;
+    zamer.zvuk = Math.round(rab + performance.now() - t0);  /* мс работы, без пауз */
+    return d0.zix = { B: B.slice(0, m), Bo: Uint32Array.from(Bo), I: Uint32Array.from(I), S: Uint16Array.from(S) };
+  }
+  function zGotov() {  /* строить один раз на версию словаря; готово — открытый список с русским запросом перерисуется */
+    if (EL || !D || D.zix || zStroim) return;
+    zStroim = zIx().catch(e => { console.warn('slovar: поиск по звучанию', e); return 0; }).then(r => { zStroim = null; if (r) window.dispatchEvent(new CustomEvent('slovar-zvuk', { detail: LANG })); else if (r === null) zGotov(); });
+  }
+  /* → [близкое — до трёх частых слов, почти без расхождений; всё созвучное, в том числе по началу слова] — номера статей, лучшие первыми */
+  function zSearch(q) {
+    const k = Uint8Array.from(zRu(q), c => ZQ.indexOf(c)), K = k.length;
+    if (!D.zix) { zGotov(); return [[], []]; }
+    if (K < 2) return [[], []];
+    const { B, Bo, I, S } = D.zix, W = K + 1, H = new Uint16Array(W * 32), por = Math.min(15 + 12 * K, 130), por1 = 6 + 5 * K, best = new Map(), bliz = new Map();
+    const luchshe = (M, i, s) => { const b = M.get(i); if (b === undefined || s < b) M.set(i, s); }, ids = M => [...M].sort((a, b) => a[1] - b[1] || byRk(a[0], b[0]));
+    for (let x = 0; x < K; x++) H[x + 1] = H[x] + ZL[k[x]];
+    for (let j = 0; j < I.length; j++) {
+      const a = Bo[j], n = Bo[j + 1] - a;
+      let pre = 999, hv = 0, y = 1;
+      for (; y <= n; y++) {
+        const c = B[a + y - 1], r = y * W, p = r - W, del = ZD[c], t = c * ZN;
+        let mn = H[r] = H[p] + del;
+        for (let x = 0; x < K; x++) {
+          const u = k[x]; let v = H[p + x] + ZT[t + u]; const v2 = H[p + x + 1] + del, v3 = H[r + x] + (u === ZGq && c === ZNG ? 5 : ZL[u]);
+          if (v2 < v) v = v2; if (v3 < v) v = v3;
+          H[r + x + 1] = v; if (v < mn) mn = v;
+        }
+        if (mn > por) break;
+        if (H[r + K] < pre) { pre = H[r + K]; hv = n - y; }  /* запрос кончился, слово — ещё нет: набрано начало */
+      }
+      let s = y > n ? H[n * W + K] : 999;
+      if (s <= por1 && rk(I[j]) < 12000) luchshe(bliz, I[j], s + S[j]);
+      if (K > 2 && hv) s = Math.min(s, pre + 30 + 4 * hv);
+      if (s <= por + 40) luchshe(best, I[j], s + S[j]);
+    }
+    const out = ids(best), predel = out.length ? out[0][1] + 60 : 0;
+    return [ids(bliz).slice(0, 3).map(x => x[0]), out.filter(x => x[1] <= predel).slice(0, 40).map(x => x[0])];
+  }
   function search(q) {
     q = chist(q.trim()); if (!q) return [];
     if (!EL && !isRu(q)) return searchEn(q);
@@ -656,7 +796,7 @@ const sozdat = LANG => {
     }
     if (isRu(q)) {
       const words = ru(q).split(/[^а-яa-z-]+/).filter(w => w.length > 1 && !STOP.has(w));
-      if (!words.length) return EL ? fonFraza(q, fonRu, true).flat() : [];
+      if (!words.length) return EL ? fonFraza(q, fonRu, true).flat() : zSearch(q)[1];
       let common = null;
       for (const w of words) {
         const s = prefixAll('ru', w, 400, new Set(exactAll('ru', w)));
@@ -675,7 +815,13 @@ const sozdat = LANG => {
       };
       const sc = new Map([...(common || [])].map(i => [i, score(i)]));
       const out = [...sc.keys()].sort((a, b) => sc.get(a) - sc.get(b) || byRk(a, b));
-      if (!EL) return out;
+      if (!EL) {  /* сначала значения, где запрос — слово целиком (до пяти), затем до трёх слов, что почти так звучат или пишутся, затем
+          прочие значения, в конце — созвучное вольнее: недописанное русское слово («соба») ведёт к собаке, как и раньше */
+        const [bl, vse] = zSearch(q);
+        if (!out.length) return vse;
+        const gl = out.filter(i => sc.get(i) < 2).slice(0, 5);
+        return [...new Set([...gl, ...bl, ...out, ...vse])];
+      }
       /* греческое русскими буквами: сначала значения, где запрос — целое слово («мама», «дом»), потом греческие слова, что так
          звучат («боро» → μπορώ), потом значения, где запрос — начало слова («бороться»); начало греческого слова — когда
          целым словом в значениях не нашлось */
@@ -1546,6 +1692,7 @@ const sozdat = LANG => {
     }
     const run = () => { if (!D) return; res = search(q.value); shown = 100; drawList(); if (!res.length) nenajdeno(q.value); else clearTimeout(nnT); };
     /* словарь обновился в фоне (proverit) — номера статей другие: список заново, тихо; открытая статья остаётся */
+    window.addEventListener('slovar-zvuk', e => { if (e.detail === LANG && !cur && isRu(q.value)) { res = search(q.value); drawList(); if (res.length) clearTimeout(nnT); } });  /* указатель звучания достроен — дополнить выдачу */
     window.addEventListener('slovar-novoe', () => { status(); if (!cur) { if (q.value.trim()) { res = search(q.value); drawList(); } else drawList(); } });
     let t = 0;
     q.addEventListener('input', () => {
