@@ -19,7 +19,7 @@ const FLAG = {
   it: '<svg viewBox="0 0 27 18" aria-hidden="true"><rect width="27" height="18" fill="#fff"/><path d="M0 0h9v18H0z" fill="#008c45"/><path d="M18 0h9v18h-9z" fill="#cd212a"/></svg>'
 };
 document.querySelectorAll('[data-flag]').forEach(e => e.innerHTML = FLAG[e.dataset.flag]);
-/* один изучаемый язык у каждого ученика (1.01.2027); второго языка и флажка нет (2.01.2027): двое учат на одном устройстве — у каждого
+/* один изучаемый язык у каждого ученика (1.01.2027); второго языка нет (2.01.2027): двое учат на одном устройстве — у каждого
    свой профиль, вход по нику (docs/profili.md) */
 const moiYaz = () => [G.lang].filter(Boolean);
 const SLV_YAZ = ['el', 'en', 'it'];  /* языки со своим словарём (app/slovar.js: Slovar — греческий, Slovar.yazyk('en') — английский, 27.11.2026) */
@@ -617,6 +617,7 @@ function blokirovke(yaz, k) {
   location.href = `intent://fraza/uchenik?yaz=${yaz}${k ? '&k=' + k : ''}#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end`;
   return true;
 }
+let yazT = 0;
 /* Настройки → «Ученики»: ники и новый ученик; заводит владелец, в профиле ученика карточки нет */
 function renderUcheniki() {
   const moj = !EK.guest && EK.uid === EK.acct; $('setUch').classList.toggle('hidden', !moj); if (!moj) return;
@@ -780,10 +781,12 @@ function renderSettings() {
   if (G.lang && LIB.length) { const w = wordStats(), st = stupen(G.lang, w.ok); $('setStatSum').textContent = st.cur ? `${st.cur} · ${nf(w.ok)}` : `до ${st.next} · ${nf(w.ok)}`; }
   /* число статей словаря — последней строкой «О программе» (Ваше слово 23.12.2026) */
   $('setSlv').textContent = window.Slovar && Slovar.opisanie && Slovar.opisanie() ? Slovar.opisanie() + ' словаря' : '';
-  /* итальянский — только своим (EK.guest), но уже выбранный виден */
-  const yaz = sel => Object.entries(LANGS).filter(([l]) => l !== 'it' || !EK.guest || l === sel).map(([l, L]) => `<option value="${l}"${l === sel ? ' selected' : ''}>${esc(cap(L.name))}</option>`).join('');
-  $('setYaz').innerHTML = (G.lang ? '' : '<option value="">не выбран</option>') + yaz(G.lang);
-  $('setYaz').onchange = () => { G.lang = $('setYaz').value; saveG(); renderSettings(); blokirovke(G.lang, FK); };
+  /* «Язык изучения» — один флаг, нажатие — следующий по кругу (Ваше слово 2.01.2027); итальянский — только своим (EK.guest).
+     Блокировке — когда выбор остановился: каждое обращение к ней запускает Android */
+  const kr = Object.keys(LANGS).filter(l => l !== 'it' || !EK.guest), sl = kr[(kr.indexOf(G.lang) + 1) % kr.length];
+  $('setYaz').innerHTML = FLAG[G.lang] || 'Выбрать';
+  $('setYaz').setAttribute('aria-label', `Язык изучения: ${G.lang ? LANGS[G.lang].name : 'не выбран'}. Нажмите, чтобы сменить на ${LANGS[sl].name}`);
+  $('setYaz').onclick = () => { G.lang = sl; saveG(); renderSettings(); clearTimeout(yazT); yazT = setTimeout(() => blokirovke(G.lang, FK), 1200); };
   renderUcheniki();
   $('setBtN').value = G.btN || 3; $('setBtNV').textContent = G.btN || 3;
   egSet();

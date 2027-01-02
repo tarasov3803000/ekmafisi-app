@@ -678,6 +678,10 @@ main:has(> .dock.mini:not(.hidden)) { padding-bottom: calc(76px + env(safe-area-
 .langs { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s3); width: 100%; max-width: 420px; }
 .langs .lang:nth-child(odd):last-child { grid-column: 1 / -1; }
 .para > span:first-child { white-space: nowrap; }
+/* «Язык изучения» — одним флагом, нажатие — следующий язык (Ваше слово 2.01.2027) */
+.yaz-fl { display: flex; align-items: center; justify-content: center; min-width: 52px; min-height: 44px; margin-right: -8px; padding: 0 8px; border: 0; background: none; border-radius: var(--r-m); font: inherit; color: var(--ink); cursor: pointer; }
+.yaz-fl svg { display: block; width: 36px; height: 24px; border-radius: 3px; box-shadow: 0 0 0 1px rgb(0 0 0 / .12); }
+.yaz-fl:active { background: var(--accent-soft); }
 .para-v { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--s2); }
 .para-v select { font: inherit; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-m); min-height: 44px; padding: 0 var(--s3); }
 .lang { display: grid; justify-items: center; gap: var(--s3); padding: var(--s5) var(--s4); }
@@ -887,7 +891,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <!-- всё на одном экране, строкой «название — выбор» (Ваше слово 26.11.2026); учётная запись с «Пользователями» и «О программе» — своими блоками ниже, «О программе» — последней (23.12.2026) -->
   <section class="card set">
     <a class="srow go" id="setStat" href="#stat"><span>Статистика</span><span class="st-sum"><span class="muted" id="setStatSum"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
-    <div class="srow para"><span>Язык изучения</span><span class="para-v"><select id="setYaz" aria-label="Язык изучения"></select></span></div>
+    <div class="srow para"><span>Язык изучения</span><button class="yaz-fl" id="setYaz"></button></div>
     <div class="srow" id="setLevelCard"><span>Уровень</span><div class="seg" id="setLevel" role="group" aria-label="Уровни на полке"></div></div>
     <div class="srow"><span>Размер шрифта</span><span class="rng"><button class="val" id="setBigV" aria-expanded="false" aria-label="Размер шрифта"></button><span class="pop hidden"><input type="range" id="setBig" min="0" max="5" step="1" aria-label="Размер шрифта"></span></span></div>
     <div class="srow"><span>Обратный перевод — фраз за раз</span><span class="rng"><button class="val" id="setBtNV" aria-expanded="false" aria-label="Обратный перевод — фраз за раз"></button><span class="pop hidden"><input type="range" id="setBtN" min="1" max="3" step="1" aria-label="Обратный перевод — фраз за раз"></span></span></div>
