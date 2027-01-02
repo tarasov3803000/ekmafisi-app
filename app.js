@@ -18,21 +18,10 @@ const FLAG = {
   en: '<svg viewBox="0 0 60 40" aria-hidden="true"><rect width="60" height="40" fill="#012169"/><path d="M0 0l60 40M60 0L0 40" stroke="#fff" stroke-width="8"/><path d="M0 0l60 40M60 0L0 40" stroke="#c8102e" stroke-width="3"/><path d="M30 0v40M0 20h60" stroke="#fff" stroke-width="12"/><path d="M30 0v40M0 20h60" stroke="#c8102e" stroke-width="7"/></svg>',
   it: '<svg viewBox="0 0 27 18" aria-hidden="true"><rect width="27" height="18" fill="#fff"/><path d="M0 0h9v18H0z" fill="#008c45"/><path d="M18 0h9v18h-9z" fill="#cd212a"/></svg>'
 };
-const GLOBE = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>';
 document.querySelectorAll('[data-flag]').forEach(e => e.innerHTML = FLAG[e.dataset.flag]);
-/* один изучаемый язык (1.01.2027, Ваше слово: «мы учим только один. Мы выбираем один. 2 языка мы будем выбирать в переводчике»).
-   Второй — по желанию: G.vtor — его код, '' — «нет»; только с ним виден флаг, он и переключает. На каждом устройстве свой, как и сам язык (не в G_SYNC).
-   G.vtor ещё нет (не выбирали) — второй есть у того, кто на нём уже занимался: из прежней пары (G.para) или греческий с английским */
-function vtoroy() {
-  if (!G.lang) return null;
-  if (G.vtor !== undefined) return LANGS[G.vtor] && G.vtor !== G.lang ? G.vtor : null;
-  const p = Array.isArray(G.para) && G.para.includes(G.lang) ? G.para : ['el', 'en'];
-  return p.find(l => LANGS[l] && l !== G.lang && langActive(l)) || null;
-}
-const moiYaz = () => [G.lang, vtoroy()].filter(Boolean);
-function smenitYaz() { const v = vtoroy(); if (v) { G.vtor = G.lang; G.lang = v; } }
-/* выбран другой язык: был вторым — меняются местами, иначе второй остаётся, каким был; прежний язык сам вторым не становится */
-function setYaz(l) { const v = vtoroy(); if (l === v) return smenitYaz(); G.vtor = v || ''; G.lang = l; }
+/* один изучаемый язык у каждого ученика (1.01.2027); второго языка и флажка нет (2.01.2027): двое учат на одном устройстве — у каждого
+   свой профиль, вход по нику (docs/profili.md) */
+const moiYaz = () => [G.lang].filter(Boolean);
 const SLV_YAZ = ['el', 'en', 'it'];  /* языки со своим словарём (app/slovar.js: Slovar — греческий, Slovar.yazyk('en') — английский, 27.11.2026) */
 const TX = p => p.t ?? p.el;
 const TTL = m => m.title_t ?? m.title_el;
@@ -56,6 +45,8 @@ const write = (k, v) => { try { localStorage.setItem(userKey(k), JSON.stringify(
 /* скорость — лесенка 0,8 · 1 · 1,5 · 2, везде одна */
 const RATES = [0.8, 1, 1.5, 2];
 let G = Object.assign({ rate: 1, last: null, mode: 'skor', theme: 'auto', btN: 3 }, read(SKEY) || {});
+/* профиль впервые на этом устройстве — его язык (у владельца тоже: до профилей здесь мог остаться язык ученика) */
+if (EK.profil && G.prof !== EK.profil.id) { G.prof = EK.profil.id; G.lang = EK.profil.yaz; delete G.vtor; delete G.para; try { localStorage.setItem(userKey(SKEY), JSON.stringify(G)); } catch (e) {} }
 if (!RATES.includes(G.rate)) G.rate = G.rate < 1 ? 0.8 : 1;
 /* настройки на сервере — по ключу { v, t }: rate, mode, theme, last, btN (фраз за раз в «Обратном переводе»); pos.<текст> — где остановился; flags — «Неверно?» */
 /* язык обучения — lang; последний текст (карточка сверху полки) — свой у каждого языка: last.el, last.en */
@@ -326,7 +317,7 @@ function swapTo(id) {
   /* язык и тема — только в настройках, вместо счётчиков; на полке — без домика (12.12.2026) */
   const set = id === 'settings';
   $('goHome').classList.toggle('hidden', id === 'shelf');
-  ['langFlag', 'theme'].forEach(x => $(x).classList.toggle('hidden', !set)); $('setOpen').classList.toggle('hidden', set); if (set) paintLangFlag();
+  $('theme').classList.toggle('hidden', !set); $('setOpen').classList.toggle('hidden', set);
   paintWok(); paintDen();
 }
 function show(id) {
@@ -529,6 +520,7 @@ const SHIR = matchMedia('(min-width: 960px)');  /* полка в два стол
 SHIR.addEventListener('change', () => { if (shown('shelf')) renderShelf(); });
 const CHEV_R = '<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 function renderShelf() {
+  paintKto();
   /* язык не выбран — сначала выбор; выбран — на полке только его тексты */
   $('langPick').classList.toggle('hidden', !!G.lang);
   /* гостю итальянский не предлагается: блок и словарь его — только своим (хранилище открывает без входа el и en, 1.01.2027) */
@@ -587,7 +579,6 @@ function renderShelf() {
   $('frazaOpen').classList.toggle('hidden', !['el', 'en'].includes(G.lang) || EK.guest);  /* итальянских фраз на блокировке нет */
   $('frazaOpen').href = isAndr() ? andrUrl('fraza/istoriya') : '#fraza';
   $('insCard').classList.toggle('hidden', !G.lang || insVidel());
-  paintLangFlag();
   /* «Собрать фразу» (режим «Собери») — у греческого и английского (28.11.2026); «Словарь» — у греческого и английского (27.11.2026) */
   const sbOn = SB_YAZ.includes(G.lang) && !EK.guest;  /* гость: «Собери» нет (ИИ — только своим), «Словарь» есть */
   $('slvOpen').classList.toggle('hidden', !SLV_YAZ.includes(G.lang));
@@ -605,11 +596,74 @@ function renderShelf() {
   paintWok();
   if (window.Tyutor) Tyutor.polka();
 }
-function paintLangFlag() {
-  $('langFlag').classList.toggle('hidden', !shown('settings') || !vtoroy());  /* второго языка нет — переключать нечего */
-  $('langFlag').innerHTML = FLAG[G.lang] || GLOBE;
-  $('langFlag').setAttribute('aria-label', 'Язык: ' + (G.lang ? LANGS[G.lang].name : 'не выбран') + '. Сменить');
+/* --- ученики: вход по нику, без пароля (2.01.2027, docs/profili.md). Один ученик — строки на полке нет --- */
+const ktoHtml = x => `<button class="kto-b" data-kto="${esc(x.id)}" aria-pressed="${x.id === EK.uid}" aria-label="${esc(x.nik)}, ${esc(LANGS[x.yaz].name)}${x.id === EK.uid ? ', сейчас занимается' : ''}"><i aria-hidden="true">${esc([...x.nik][0].toUpperCase())}</i><span>${esc(x.nik)}</span></button>`;
+function paintKto() {
+  const on = EK.profili.length > 1; $('kto').classList.toggle('hidden', !on);
+  $('kto').innerHTML = on ? EK.profili.map(ktoHtml).join('') : '';
+  $('kto').querySelectorAll('[data-kto]').forEach(b => b.onclick = () => ktoVoiti(b.dataset.kto));
 }
+function ktoVoiti(id) {
+  const x = EK.profili.find(p => p.id === id); if (!x || id === EK.uid) return;
+  stop(); nsStop(); vrTick(); vrFlush();  /* последние секунды — прежнему ученику */
+  const g = (k => { try { return JSON.parse(localStorage.getItem('ekmafisi.' + id + '.' + k)); } catch (e) { return null; } });
+  const zhdat = blokirovke((g('settings') || {}).lang || x.yaz, g('fraza.kluch'));
+  setTimeout(() => EK.profilOtkryt(id), zhdat ? 500 : 0);
+}
+/* фраза на экране блокировки — на изучаемом языке (Ваше слово 2.01.2027): телефону говорим язык и ключ открытого ученика.
+   Тихо принимает родная часть с 1.12 (сборка 12); прежняя открыла бы свой экран — ей не шлём, язык дойдёт со ссылкой «Настроить» */
+function blokirovke(yaz, k) {
+  if (!isAndr() || EK.guest || !((apk() || {}).vs >= 12)) return false;
+  location.href = `intent://fraza/uchenik?yaz=${yaz}${k ? '&k=' + k : ''}#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end`;
+  return true;
+}
+/* Настройки → «Ученики»: ники и новый ученик; заводит владелец, в профиле ученика карточки нет */
+function renderUcheniki() {
+  const moj = !EK.guest && EK.uid === EK.acct; $('setUch').classList.toggle('hidden', !moj); if (!moj) return;
+  const L = EK.profili, ya = L.find(x => x.id === EK.acct), opc = s => Object.entries(LANGS).map(([l, N]) => `<option value="${l}"${l === s ? ' selected' : ''}>${esc(cap(N.name))}</option>`).join('');
+  $('uchList').innerHTML = L.map((x, i) => `<div class="uch"><input data-i="${i}" value="${esc(x.nik)}" maxlength="24" aria-label="Ник"><span class="small muted">${esc(LANGS[x.yaz].name)}</span></div>`).join('');
+  $('uchList').querySelectorAll('input').forEach(n => n.onchange = async () => {
+    const x = L[+n.dataset.i], v = n.value.trim(); if (!v || v === x.nik) { n.value = x.nik; return; }
+    try { await EK.profilNik(x.id, v); $('uchMsg').textContent = ''; } catch (e) { n.value = x.nik; $('uchMsg').textContent = 'Ник не сохранился: ' + (e.message || e); }
+  });
+  $('uchOpen').textContent = L.length ? 'Добавить ещё' : 'Добавить ученика';
+  if (!$('uchForm').classList.contains('hidden')) return;  /* форму заполняют — не стирать */
+  $('uchYa').classList.toggle('hidden', !!ya); $('uchMoj').required = !ya;
+  $('uchMojYaz').innerHTML = opc(G.lang || 'el'); $('uchYaz').innerHTML = opc(G.lang === 'en' ? 'el' : 'en');
+  uchPer();
+}
+/* перенос предлагается, только если этим языком здесь уже занимались и сам владелец учит другой */
+function uchPer() {
+  const l = $('uchYaz').value, ya = EK.profili.find(x => x.id === EK.acct), m = ya ? ya.yaz : $('uchMojYaz').value, on = l !== m && langActive(l);
+  $('uchPerRow').classList.toggle('hidden', !on); $('uchPer').checked = on; $('uchPerT').textContent = `Передать ученику занятия ${LANGS[l].name.slice(0, -1)}м. У Вас они тоже сохранятся`;
+}
+$('uchYaz').onchange = $('uchMojYaz').onchange = uchPer;
+$('uchOpen').onclick = () => { $('uchForm').classList.remove('hidden'); $('uchOpen').classList.add('hidden'); ($('uchYa').classList.contains('hidden') ? $('uchNik') : $('uchMoj')).focus(); };
+$('uchForm').onsubmit = async ev => {
+  ev.preventDefault(); const b = $('uchGo'), nik = $('uchNik').value.trim(), moj = $('uchMoj').value.trim(), perv = !EK.profili.length;
+  if (!nik || (perv && !moj)) { $('uchMsg').textContent = 'Впишите ник.'; return; }
+  if (perv && nik.toLowerCase() === moj.toLowerCase()) { $('uchMsg').textContent = 'Ники должны отличаться.'; return; }
+  b.disabled = true; $('uchMsg').textContent = 'Добавляю…';
+  try {
+    vrTick(); vrFlush();
+    await EK.profilSozdat({ nik, yaz: $('uchYaz').value, perenesti: $('uchPer').checked && !$('uchPerRow').classList.contains('hidden'), moj, mojYaz: $('uchMojYaz').value });
+    $('uchForm').classList.add('hidden'); $('uchOpen').classList.remove('hidden'); $('uchNik').value = $('uchMoj').value = '';
+    $('uchMsg').textContent = `Готово. ${nik} входит нажатием на свой ник на главном экране.`;
+    if (perv) { EK.profil = EK.profili.find(x => x.id === EK.acct); G.prof = EK.acct; if (EK.profil) G.lang = EK.profil.yaz; saveG(); blokirovke(G.lang, FK); }
+    renderSettings();
+  } catch (e) { $('uchMsg').textContent = 'Не вышло: ' + (e.message || e); }
+  b.disabled = false;
+};
+/* список пришёл с сервера — учеников завели на другом устройстве. Здесь мог остаться язык ученика: владельцу вернуть свой (страница
+   заново; идёт занятие — в следующий раз, при запуске) */
+EK.onProfili = () => {
+  if (EK.uid === EK.acct && EK.profil && G.prof !== EK.acct) {
+    if (G.lang === EK.profil.yaz) { G.prof = EK.acct; saveG(); }
+    else if (shown('shelf')) return location.reload();
+  }
+  if (shown('shelf')) paintKto(); if (shown('settings')) renderSettings();
+  if (isAndr()) EK.frazaKluchi().catch(() => {});
+};
 const TXF = 'ekmafisi-teksty';  /* «Тексты» раскрыты или свёрнуты — как оставили, на этом устройстве */
 const txOpen = () => { try { return localStorage.getItem(TXF) === '1'; } catch (e) { return false; } };
 $('txFold').onclick = () => {
@@ -639,10 +693,9 @@ function paintWok() {
   b.setAttribute('aria-label', `Освоено ${n} ${plural(n, 'слово', 'слова', 'слов')}` + (d ? `, сегодня +${d}` : ''));
 }
 $('wOk').onclick = () => { if (!shown('words')) { push('words'); show('words'); } };
-document.querySelectorAll('#langPick [data-lang]').forEach(b => b.onclick = () => { G.lang = b.dataset.lang; saveG(); renderShelf(); });
+document.querySelectorAll('#langPick [data-lang]').forEach(b => b.onclick = () => { G.lang = b.dataset.lang; saveG(); renderShelf(); blokirovke(G.lang, FK); });
 /* --- настройки: всё, что не учёба — язык, тема, учётная запись, итог --- */
 $('setOpen').onclick = () => { push('settings'); show('settings'); };
-$('langFlag').onclick = () => { smenitYaz(); saveG(); paintLangFlag(); if (shown('settings')) renderSettings(); };
 /* Настройки → «Пользователи» (только Антону, EK.admin): список подгружается, когда карточку раскрыли */
 const dmy = t => t ? new Date(t).toLocaleDateString('ru-RU') : '';
 async function renderUsers() {
@@ -707,7 +760,7 @@ $('usAdd').onsubmit = async ev => {
 const isAndr = () => { try { return localStorage.getItem('ekmafisi.android') === '1'; } catch (e) { return false; } };
 /* k — ключ устройства: по нему родная часть отправляет историю фраз на сервер (fraza_istoriya_put) */
 let FK = null;
-const andrUrl = path => `intent://${path}${path.includes('?') ? '&' : '?'}tema=${themeNow()}&golos=azure${FK ? '&k=' + FK : ''}#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end`;
+const andrUrl = path => `intent://${path}${path.includes('?') ? '&' : '?'}tema=${themeNow()}&golos=azure${G.lang ? '&yaz=' + G.lang : ''}${FK ? '&k=' + FK : ''}#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end`;
 $('frazaOpen').onclick = e => { if (isAndr()) return; e.preventDefault(); if (!shown('fraza')) { push('fraza'); show('fraza'); } };
 function renderSettings() {
   $('setUsers').classList.toggle('hidden', !EK.admin);
@@ -727,14 +780,11 @@ function renderSettings() {
   if (G.lang && LIB.length) { const w = wordStats(), st = stupen(G.lang, w.ok); $('setStatSum').textContent = st.cur ? `${st.cur} · ${nf(w.ok)}` : `до ${st.next} · ${nf(w.ok)}`; }
   /* число статей словаря — последней строкой «О программе» (Ваше слово 23.12.2026) */
   $('setSlv').textContent = window.Slovar && Slovar.opisanie && Slovar.opisanie() ? Slovar.opisanie() + ' словаря' : '';
-  paintFlag();
   /* итальянский — только своим (EK.guest), но уже выбранный виден */
-  const v2 = vtoroy(), yaz = (sel, bez) => Object.entries(LANGS).filter(([l]) => l !== bez && (l !== 'it' || !EK.guest || l === sel)).map(([l, L]) => `<option value="${l}"${l === sel ? ' selected' : ''}>${esc(cap(L.name))}</option>`).join('');
+  const yaz = sel => Object.entries(LANGS).filter(([l]) => l !== 'it' || !EK.guest || l === sel).map(([l, L]) => `<option value="${l}"${l === sel ? ' selected' : ''}>${esc(cap(L.name))}</option>`).join('');
   $('setYaz').innerHTML = (G.lang ? '' : '<option value="">не выбран</option>') + yaz(G.lang);
-  $('setYaz').onchange = () => { setYaz($('setYaz').value); saveG(); paintLangFlag(); renderSettings(); };
-  $('setVtorRow').classList.toggle('hidden', !G.lang);
-  $('setVtor').innerHTML = '<option value="">Нет</option>' + yaz(v2, G.lang);
-  $('setVtor').onchange = () => { G.vtor = $('setVtor').value; saveG(); paintLangFlag(); renderSettings(); };
+  $('setYaz').onchange = () => { G.lang = $('setYaz').value; saveG(); renderSettings(); blokirovke(G.lang, FK); };
+  renderUcheniki();
   $('setBtN').value = G.btN || 3; $('setBtNV').textContent = G.btN || 3;
   egSet();
   closePops();
@@ -753,13 +803,6 @@ function renderSettings() {
 }
 $('setBtN').oninput = () => { G.btN = +$('setBtN').value; $('setBtNV').textContent = G.btN; };
 $('setBtN').onchange = () => { G.btN = +$('setBtN').value; saveG(); };
-/* флаг в строке «Язык изучения» — только со вторым языком; нажатие — другой язык (Ваши слова 28.11.2026 и 1.01.2027) */
-function paintFlag() {
-  const v = vtoroy(); $('setLang').classList.toggle('hidden', !v); if (!v) return;
-  $('setLang').innerHTML = FLAG[G.lang] || GLOBE;
-  $('setLang').setAttribute('aria-label', `Язык изучения: ${G.lang ? LANGS[G.lang].name : 'не выбран'}. Нажмите — ${LANGS[v].name}`);
-}
-$('setLang').onclick = () => { smenitYaz(); saveG(); paintLangFlag(); renderSettings(); };
 /* приписка под «Обновить программу»: версия приложения и последняя ли она — по прошлой сверке родной части (адрес запуска, с 1.8) */
 const apk = () => { try { return JSON.parse(localStorage.getItem('ekmafisi.apk')); } catch (e) { return null; } };
 function verTxt() {
@@ -2314,10 +2357,6 @@ const mpdOf = (lang, pd) => (read(MKEY) || {})[lang] || MPD.reduce((a, x) => Mat
 const langActive = lang => minutyDni(lang).size > 0;
 function renderStat() {
   const lang = ST.lang, w = wordStats(lang), D = minutyDni(lang), pd = prognozDannye(lang, w, D);
-  /* флаги — если есть второй язык и занимались на обоих; нажатие переключает вкладку целиком */
-  const both = Object.keys(LANGS).filter(l => l === lang || (moiYaz().includes(l) && langActive(l)));
-  $('stFlags').innerHTML = both.length > 1 ? both.map(l => `<button class="sflag" data-st="${l}" aria-pressed="${l === lang}" aria-label="${esc(LANGS[l].name)}">${FLAG[l]}</button>`).join('') : '';
-  $('stFlags').querySelectorAll('[data-st]').forEach(b => b.onclick = () => { ST.lang = b.dataset.st; renderStat(); });
   /* 1. ступень и прогноз; минуты в день — по умолчанию ближайшее к среднему за 28 дней */
   const mpd = mpdOf(lang, pd), st = stupen(lang, w.ok), avgR = Math.round(pd.avg);
   $('stLvl').innerHTML = lvlHtml(lang, w) + (st.next ? `<p class="st-prog" id="stProg">${esc(prognozTxt(lang, w, pd, mpd))}</p>
@@ -3903,6 +3942,7 @@ async function bezSeti() {
 }
 addEventListener('online', bezSeti);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') bezSeti(); });
+if (isAndr() && !EK.guest) EK.frazaKluchi().catch(() => {});
 if (isAndr() && !EK.guest) EK.frazaKluch().then(k => { FK = k; if (shown('shelf')) renderShelf(); if (shown('settings')) renderSettings(); });
 /* статьи о происхождении — в фоне: строка «Происхождение ›» в карточке слова и долгое нажатие без ожидания (≈ 1,7 МБ один раз) */
 if (LIB.some(m => (m.lang || 'el') === 'el')) setTimeout(() => Slovar.etimLoad().catch(e => console.warn('этимология:', e)), 1500);  /* подтянуть с сервера то, что изменилось на других устройствах */

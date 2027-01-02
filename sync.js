@@ -15,13 +15,20 @@
   /* ?dev&gost — проверить гостя без сервера: полка из build/content/library-open.json (28.11.2026) */
   const DEV_GOST = DEV && (new URLSearchParams(location.search).has('gost') || sessionStorage.getItem('ekmafisi.gost') === '1');
   if (DEV_GOST) sessionStorage.setItem('ekmafisi.gost', '1');
-  const sb = DEV ? null : supabase.createClient(C.url, C.key, { auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } });
+  /* профили (2.01.2027, docs/profili.md): вошедший один (EK.acct), учеников несколько; чьи занятия — говорит заголовок x-profil,
+     только запросам к базе: функциям он не нужен. Заголовок стоит сам (досылка чужой очереди) — не трогать */
+  const sProfilem = (u, o = {}) => {
+    if (EK.uid === EK.acct || EK.guest || !String(u).includes('/rest/v1/')) return fetch(u, o);
+    const h = new Headers(o.headers); if (!h.has('x-profil')) h.set('x-profil', EK.uid);
+    return fetch(u, { ...o, headers: h });
+  };
+  const sb = DEV ? null : supabase.createClient(C.url, C.key, { global: { fetch: sProfilem }, auth: { flowType: 'pkce', detectSessionInUrl: true, persistSession: true, autoRefreshToken: true } });
   const UKEY = 'ekmafisi.user';  /* кто вошёл на этом устройстве — чтобы без сети открыть приложение без запроса к серверу */
   const readJ = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   const writeJ = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const iso = x => new Date(x).toISOString();  /* время сервера и устройства — к одному виду, чтобы сравнивать строками */
 
-  const EK = window.EK = { DEV, uid: null, email: null, guest: false, lib: [], status: '', onRemote: null, onStatus: null };
+  const EK = window.EK = { DEV, uid: null, acct: null, email: null, profili: [], profil: null, onProfili: null, guest: false, lib: [], status: '', onRemote: null, onStatus: null };
   const K = k => 'ekmafisi.' + EK.uid + '.' + k;  /* данные каждого человека — под его id: двое на одном телефоне не смешиваются */
 
   function screen(id) {
@@ -117,6 +124,7 @@
       if (L.length) cur.l = iso(L[L.length - 1].created_at);
       writeJ(K('cursor'), cur);
       setStatus(EK.pending() ? 'pending' : 'synced');
+      await chuzhie();
     } catch (e) {
       console.warn('sync', e);
       setStatus(navigator.onLine ? 'error' : 'offline');
@@ -126,6 +134,59 @@
     }
   }
   EK.sync = sync;
+
+  /* --- профили: список — с сервера и в запасе на устройстве, открытый — свой у каждого устройства --- */
+  const PSP = () => 'ekmafisi.profili.' + EK.acct, PAK = () => 'ekmafisi.profil.' + EK.acct;
+  function profilVybrat() {  /* чьи занятия открыть: того, кто был открыт последним; его нет в списке — владельца */
+    EK.profili = readJ(PSP()) || [];
+    const a = readJ(PAK()), p = EK.profili.find(x => x.id === a) || EK.profili.find(x => x.id === EK.acct) || null;
+    EK.profil = p; EK.uid = p ? p.id : EK.acct;
+  }
+  EK.profiliObnovit = async () => {
+    if (EK.guest || (!DEV && !navigator.onLine)) return;
+    let d = readJ(PSP()) || [];
+    if (!DEV) {
+      const r = await sb.from('profili').select('id,nik,yaz,created_at').order('created_at');
+      if (r.error) { console.warn('профили', r.error); return; }
+      d = r.data.map(x => ({ id: x.id, nik: x.nik, yaz: x.yaz })).sort((a, b) => (b.id === EK.acct) - (a.id === EK.acct));
+    }
+    const bylo = JSON.stringify(EK.profili); writeJ(PSP(), d); EK.profili = d; EK.profil = d.find(x => x.id === EK.uid) || EK.profil;
+    if (JSON.stringify(d) !== bylo && EK.onProfili) EK.onProfili();
+  };
+  /* открыть другого: страница заново — в памяти не остаётся ничего от прежнего; его неотправленное дошлёт chuzhie */
+  EK.profilOtkryt = id => { writeJ(PAK(), id); location.replace(location.pathname); };
+  EK.profilSozdat = async ({ nik, yaz, perenesti, moj, mojYaz }) => {
+    if (DEV) {
+      const d = readJ(PSP()) || []; if (!d.length) d.push({ id: EK.acct, nik: moj, yaz: mojYaz }); d.push({ id: 'dev-' + d.length, nik, yaz }); writeJ(PSP(), d);
+    } else {
+      if (!navigator.onLine) throw new Error('нужна сеть');
+      if (perenesti) { await sync(); if (busy || EK.pending()) throw new Error('занятия ещё отправляются, нажмите ещё раз через несколько секунд'); }
+      const { error } = await sb.rpc('profil_sozdat', { p_nik: nik, p_yaz: yaz, p_perenesti: !!perenesti, p_moj: moj, p_moj_yaz: mojYaz });
+      if (error) throw error;
+    }
+    await EK.profiliObnovit();
+  };
+  EK.profilNik = async (id, nik) => {
+    if (DEV) writeJ(PSP(), (readJ(PSP()) || []).map(x => x.id === id ? { ...x, nik } : x));
+    else { const { error } = await sb.rpc('profil_nik', { p_id: id, p_nik: nik }); if (error) throw error; }
+    await EK.profiliObnovit();
+  };
+  /* что осталось неотправленным у другого ученика на этом устройстве (занимался без сети) — дослать под его именем, не смешивая */
+  async function chuzhie() {
+    for (const { id } of EK.profili) {
+      if (id === EK.uid) continue;
+      const k = 'ekmafisi.' + id + '.outbox', o = Object.assign(emptyOut(), readJ(k) || {}), pr = Object.values(o.p), s = { ...o.s };
+      if (typeof SVODNYE !== 'undefined') SVODNYE.forEach(x => delete s[x]);
+      if (!pr.length && !o.l.length && !Object.keys(s).length) continue;
+      const kak = q => q.setHeader('x-profil', id);
+      for (const q of [pr.length && kak(sb.rpc('push_progress', { rows: pr })), o.l.length && kak(sb.from('log').upsert(o.l, { onConflict: 'id', ignoreDuplicates: true })),
+        Object.keys(s).length && kak(sb.rpc('push_settings', { patch: s }))]) if (q) { const { error } = await q; if (error) throw error; }
+      const n = Object.assign(emptyOut(), readJ(k) || {}), sent = new Set(o.l.map(r => r.id));
+      pr.forEach(r => { const x = r.text_id + '/' + r.phrase_id; if (n.p[x] && n.p[x].updated_at === r.updated_at) delete n.p[x]; });
+      n.l = n.l.filter(r => !sent.has(r.id)); Object.keys(s).forEach(x => { if (n.s[x] && n.s[x].t === s[x].t) delete n.s[x]; });
+      writeJ(k, n);
+    }
+  }
   /* «Собери»: цепочки человека (таблица soberi_chains) и функция soberi — пополнить запас, «Моё тоже верно?» */
   EK.chains = async () => {
     if (DEV || EK.guest || !navigator.onLine) return null;
@@ -222,6 +283,13 @@
     if (error) { console.warn('fraza_kluch', error); return null; }
     writeJ(k, data); return data;
   };
+  /* ключ блокировки другого ученика — заранее: при переключении телефон получает его в самом нажатии */
+  EK.frazaKluchi = async () => {
+    for (const { id } of EK.profili) {
+      const k = 'ekmafisi.' + id + '.fraza.kluch'; if (DEV || id === EK.uid || readJ(k) || !navigator.onLine) continue;
+      const { data, error } = await sb.rpc('fraza_kluch').setHeader('x-profil', id); if (!error) writeJ(k, data);
+    }
+  };
   EK.frazaIstKesh = () => (EK.uid ? readJ(K('fraza.ist')) : null) || [];
   EK.frazaIst = async () => {
     if (EK.guest) return [];
@@ -236,6 +304,7 @@
     writeJ(K('fraza.ist'), data); return data;
   };
   async function checkAdmin() {
+    if (EK.uid !== EK.acct) { EK.admin = false; return; }  /* «Пользователи» — только в профиле самого владельца */
     const k = K('admin');
     EK.admin = DEV || readJ(k) === true;
     if (DEV || EK.guest || !navigator.onLine) return;
@@ -369,7 +438,8 @@
     return start({ id: 'gost', email: email || null });
   }
   async function start(u) {
-    EK.uid = u.id; EK.email = u.email; kukaPolozhit();
+    EK.acct = EK.uid = u.id; EK.email = u.email; kukaPolozhit();
+    if (!EK.guest) { profilVybrat(); EK.profiliObnovit().catch(e => console.warn('профили', e)); }
     if (ONLY_LEX) return runApp();
     checkAdmin().catch(() => {});
     const zhdu = setTimeout(() => gate('Связь медленная, загружаю…', false), 2500);  /* не пустой экран */

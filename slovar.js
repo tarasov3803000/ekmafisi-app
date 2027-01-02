@@ -47,7 +47,8 @@ const sozdat = LANG => {
     it: { rod: 'итальянского', im: 'Итальянское', po: 'по-итальянски и по-русски', golos: '' } }[LANG] || { rod: LANG, im: LANG, po: LANG, golos: '' };
   const CACHE = EL ? 'ekmafisi-slovar-v1' : `ekmafisi-slovar-${LANG}-v1`, ZCACHE = 'ekmafisi-slovar-zvuk-v1', PTR = LANG + '/slovar2.json', RECENT = 'ekmafisi.slovar.nedavno' + SFX;
   const VKL = 'slovar-vkladka' + SFX;  /* открытая вкладка пустого поиска: n — недавние, i — избранные */
-  const RECENT2 = 'ekmafisi.slovar.nedavno2' + SFX;  /* недавние со строкой списка { l, s, b } — видны, пока словарь открывается */
+  /* у ученика с ником — свои (2.01.2027); у владельца — прежние */
+  const recent2 = () => 'ekmafisi.slovar.nedavno2' + SFX + (window.EK && EK.acct && EK.uid !== EK.acct ? '.' + EK.uid : '');  /* недавние со строкой списка { l, s, b } — видны, пока словарь открывается */
   const STATEY = 'ekmafisi.slovar.statey' + SFX;  /* число статей — для строки в настройках, и пока словарь не открыт */
   const HIST_MAX = 5000;  /* история поиска на главной — вся (27.11.2026; было 30); предел — только чтобы не упереться в память браузера (~1 МБ) */
   const SKOR = 'slovar-skorost';  /* скорость голоса 0,6–1,2 ползунком (17.11.2026: по умолчанию 0,9; 25.11.2026: ползунок), общая с Экмафиси */
@@ -1639,10 +1640,10 @@ const sozdat = LANG => {
     function drawList0() {
       const val = q.value.trim(), izs = new Set(izbr().map(x => x.l)), rh = r => rowHtml(r, izs);
       if (!val) {  /* «История» — вся история поиска (открытые статьи), из памяти телефона; видна и пока словарь открывается */
-        let rec = readJ(RECENT2) || [];
+        let rec = readJ(recent2()) || [];
         if (!rec.length && D) {  /* прежний список (только леммы) — один раз в новый */
-          rec = (readJ(RECENT) || []).map(by).filter(i => i !== undefined).map(rowOf);
-          if (rec.length) try { localStorage.setItem(RECENT2, JSON.stringify(rec)); } catch (e) {}
+          rec = ((window.EK && EK.uid !== EK.acct ? null : readJ(RECENT)) || []).map(by).filter(i => i !== undefined).map(rowOf);
+          if (rec.length) try { localStorage.setItem(recent2(), JSON.stringify(rec)); } catch (e) {}
         }
         const iz = izbr(), vk = vkl();
         list.innerHTML = vk === 'i' ? `<h3>Избранные · ${num(iz.length)}</h3>` + iz.map(r => rowHtml(r)).join('')
@@ -2013,8 +2014,8 @@ const sozdat = LANG => {
       if (e0 === undefined) etim(l).then(e => { const b = cur === l && mode === null && art.querySelector('.slv-ety'); if (b) b.innerHTML = etyRows(l, s, e); }).catch(() => {});
       fitHead(art.querySelector('.slv-head'), art);  /* до отрисовки: страница ни на миг не шире экрана */
       requestAnimationFrame(() => fitMeta(art.querySelector('.slv-meta')));
-      const rec = (readJ(RECENT2) || []).filter(x => x.l !== l); rec.unshift({ l, s: s.s, b: brief(s.z.map(z => z.ru)) });
-      try { localStorage.setItem(RECENT2, JSON.stringify(rec.slice(0, HIST_MAX))); } catch (e) {}
+      const rec = (readJ(recent2()) || []).filter(x => x.l !== l); rec.unshift({ l, s: s.s, b: brief(s.z.map(z => z.ru)) });
+      try { localStorage.setItem(recent2(), JSON.stringify(rec.slice(0, HIST_MAX))); } catch (e) {}
     }
 
     /* история просмотров статей о происхождении (etimIstoriya): последние сверху, слово и значения, выжимка, сколько раз; поиск сверху.

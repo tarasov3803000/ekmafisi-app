@@ -73,8 +73,6 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; width: 240px; max-width: calc(100vw - 48px); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-m); padding: 10px 14px; box-shadow: 0 6px 24px rgba(0,0,0,.16); display: flex; }
 .pop input { width: 100%; height: 32px; accent-color: var(--accent); }
 .srow.go { color: inherit; text-decoration: none; }
-/* «Язык изучения» — флагом; нажатие — другой язык (Ваше слово 28.11.2026) */
-.sflag { font-size: 30px; line-height: 1; padding: 4px 6px; margin-right: -6px; border: 0; background: none; border-radius: var(--r-m); }
 /* «О программе»: кнопка «Обновить программу», под ней версия, ниже — как пользоваться */
 .opr { gap: 0; padding: 4px 16px; }
 .opr summary { min-height: 52px; font-weight: 500; }
@@ -95,6 +93,14 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; color:
 .us-blok summary { min-height: 52px; font-weight: 500; }
 .us-blok > div { margin: 0 0 var(--s3); }
 .set-acct .err:empty, .set-acct .muted:empty { display: none; }
+#kto { display: flex; gap: var(--s2); overflow-x: auto; grid-column: 1 / -1; padding: 2px; }
+.kto-b { display: inline-flex; align-items: center; gap: var(--s2); min-height: 48px; padding: 4px 16px 4px 6px; flex: none; max-width: 70vw; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--card); color: var(--ink); font: 600 var(--t-m) var(--f-ui); cursor: pointer; }
+.kto-b i { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-style: normal; background: var(--accent-soft); color: var(--accent); flex: none; }
+.kto-b span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kto-b[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+.kto-b[aria-pressed="true"] i { background: var(--accent); color: var(--accent-ink); }
+.uch { display: flex; align-items: center; gap: var(--s3); } .uch input { flex: 1; min-width: 0; }
+#uchForm .para-v { justify-content: flex-start; } #uchForm label { font-weight: 500; }
 .acct { position: relative; display: inline-flex; }
 .acct-pop { position: absolute; right: 0; top: 46px; z-index: 6; min-width: 240px; max-width: calc(100vw - 32px); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-m); padding: 12px; display: grid; gap: var(--s2); box-shadow: 0 6px 24px rgba(0,0,0,.16); overflow-wrap: anywhere; }
 .acct-pop .btn { min-height: 40px; padding: 8px 14px; justify-self: start; }
@@ -503,9 +509,6 @@ textarea { width: 100%; min-height: 64px; font: var(--t-l)/1.4 var(--f-el); bord
 .tbar .wok .plus { font-weight: 600; }
 .tbar .den { border: 0; background: none; color: var(--g); font-weight: 700; font-size: calc(14px + var(--up) / 2); font-variant-numeric: tabular-nums; white-space: nowrap; padding: 4px; min-width: 0; overflow: hidden; text-overflow: ellipsis; border-radius: var(--r-m); }
 .st-sum { display: inline-flex; align-items: center; gap: var(--s1); font-variant-numeric: tabular-nums; }
-.st-flags { display: inline-flex; gap: 2px; }
-.st-flags .sflag { font-size: 26px; margin: 0; opacity: .45; }
-.st-flags .sflag[aria-pressed="true"] { opacity: 1; background: var(--accent-soft); }
 .st-lvl { display: grid; gap: var(--s3); }
 .st-h { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s2); flex-wrap: wrap; }
 .st-h b { font-size: var(--t-l); }
@@ -681,11 +684,9 @@ main:has(> .dock.mini:not(.hidden)) { padding-bottom: calc(76px + env(safe-area-
 .lang b { font-size: var(--t-l); }
 .lang:active { transform: scale(.97); background-color: var(--press); transition-duration: .06s; }
 /* флаги — своими рисунками (SVG): эмодзи рисуются системой по-разному, в Windows — буквами */
-.fl svg, .flag svg, .sflag svg { display: block; border-radius: 3px; box-shadow: 0 0 0 1px rgb(0 0 0 / .12); }
+.fl svg, .flag svg { display: block; border-radius: 3px; box-shadow: 0 0 0 1px rgb(0 0 0 / .12); }
 .fl svg { width: 48px; height: 32px; }
 .tbar .flag svg { width: 28px; height: 19px; }
-.sflag svg { width: 30px; height: 20px; }
-.st-flags .sflag svg { width: 26px; height: 17px; }
 /* пустые состояния — фразой вместо нулей */
 .empty { color: var(--muted); font-size: var(--t-s); }
 .fl-in svg { display: inline-block; width: 18px; height: 12px; vertical-align: -1px; margin-right: 6px; border-radius: 2px; box-shadow: 0 0 0 1px rgb(0 0 0 / .12); }
@@ -694,14 +695,14 @@ main:has(> .dock.mini:not(.hidden)) { padding-bottom: calc(76px + env(safe-area-
 /* всё нажимаемое сжимается и темнеет; системной вспышки Android нет */
 button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transparent; }
 .btn, .text, .mode, .tile, .lead, .steps button, .srow.go, .ph-play, .hist button, .gl-line, .seg button, .val, .wgrid button,
-.tbar .icon, .tbar .wok, .ic, .lrn, .mk, .ph-lrn, .ph-go, .gl-say, .nb, .sflag, .sheet .icon, .tx-fold, .back, .side-nav, .spd button, .links button, .links a, .link {
+.tbar .icon, .tbar .wok, .ic, .lrn, .mk, .ph-lrn, .ph-go, .gl-say, .nb, .sheet .icon, .tx-fold, .back, .side-nav, .spd button, .links button, .links a, .link {
   transition: transform .28s var(--ease), background-color .2s, border-color .2s, box-shadow .2s, color .2s, opacity .2s; }
 .btn:not(.primary):not(:disabled):active, .text:active, .mode:active, .tile:active, .lead:active, .steps button:active, .srow.go:active,
 .hist button:active, .gl-line:active, .seg button:not([aria-pressed="true"]):active, .val:active, .wgrid button:active {
   transform: scale(.97); background-color: var(--press); transition-duration: .06s; }
 .ph-play:active { background-color: var(--press); transition-duration: .06s; }
 .btn.primary:not(:disabled):active { transform: scale(.97); filter: brightness(.9); transition-duration: .06s; }
-.tbar .icon:active, .ic:not(:disabled):active, .lrn:active, .mk:active, .ph-lrn:active, .ph-go:active, .gl-say:active, .nb:active, .sflag:active,
+.tbar .icon:active, .ic:not(:disabled):active, .lrn:active, .mk:active, .ph-lrn:active, .ph-go:active, .gl-say:active, .nb:active,
 .sheet .icon:active, .tx-fold:active, .back:active, .side-nav:not(:disabled):active, .spd button:not(:disabled):active, .links button:active, .links a:active, .link:active {
   transform: scale(.9); background-color: var(--accent-soft); transition-duration: .06s; }
 .tbar .wok:active { transform: scale(.94); transition-duration: .06s; }
@@ -820,7 +821,6 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <button class="wok hidden" id="wOk" aria-label="Освоено слов"></button>
   <!-- сегодня: фраз и минут — зелёным без обводки; язык и тема — только в настройках (Ваше слово 12.12.2026) -->
   <button class="den hidden" id="den" aria-label="Сегодня"></button>
-  <button class="icon flag hidden" id="langFlag" aria-label="Язык"></button>
   <button class="icon hidden" id="theme" aria-label="Тема"></button>
   <button class="icon" id="setOpen" aria-label="Настройки"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
 </div></header>
@@ -848,6 +848,8 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 </main>
 
 <main id="shelf" class="hidden">
+  <!-- кто занимается: нажать на свой ник — открыть свои занятия (2.01.2027, docs/profili.md) -->
+  <nav id="kto" class="hidden" aria-label="Кто занимается"></nav>
   <!-- первый запуск: знак, название, обещание, выбор языка (решение В, 29.11.2026) -->
   <section id="langPick" class="gate-in hidden">
     <span class="mark" aria-hidden="true">ε</span><h1 class="name">Экмафиси</h1>
@@ -885,8 +887,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
   <!-- всё на одном экране, строкой «название — выбор» (Ваше слово 26.11.2026); учётная запись с «Пользователями» и «О программе» — своими блоками ниже, «О программе» — последней (23.12.2026) -->
   <section class="card set">
     <a class="srow go" id="setStat" href="#stat"><span>Статистика</span><span class="st-sum"><span class="muted" id="setStatSum"></span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></span></a>
-    <div class="srow para"><span>Язык изучения</span><span class="para-v"><button class="sflag hidden" id="setLang"></button><select id="setYaz" aria-label="Язык изучения"></select></span></div>
-    <div class="srow para" id="setVtorRow"><span>Второй язык</span><span class="para-v"><select id="setVtor" aria-label="Второй язык"></select></span></div>
+    <div class="srow para"><span>Язык изучения</span><span class="para-v"><select id="setYaz" aria-label="Язык изучения"></select></span></div>
     <div class="srow" id="setLevelCard"><span>Уровень</span><div class="seg" id="setLevel" role="group" aria-label="Уровни на полке"></div></div>
     <div class="srow"><span>Размер шрифта</span><span class="rng"><button class="val" id="setBigV" aria-expanded="false" aria-label="Размер шрифта"></button><span class="pop hidden"><input type="range" id="setBig" min="0" max="5" step="1" aria-label="Размер шрифта"></span></span></div>
     <div class="srow"><span>Обратный перевод — фраз за раз</span><span class="rng"><button class="val" id="setBtNV" aria-expanded="false" aria-label="Обратный перевод — фраз за раз"></button><span class="pop hidden"><input type="range" id="setBtN" min="1" max="3" step="1" aria-label="Обратный перевод — фраз за раз"></span></span></div>
@@ -896,6 +897,21 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
     <a class="srow go hidden" id="setFraza" href="intent://fraza#Intent;scheme=ekmafisi;package=pro.antontarasov.ekmafisi;end"><span>Фраза на экране блокировки</span><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></a>
   </section>
   <button class="card tile ins-k" id="setIns"><span class="ib"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6.5C10 5 7 4.5 3.5 5v13.5c3.5-.5 6.5 0 8.5 1.5 2-1.5 5-2 8.5-1.5V5C17 4.5 14 5 12 6.5zM12 6.5V20"/></svg></span><span><b>Инструкция</b><small>как заниматься, словарь, «Переводчик»</small></span><svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>
+  <section class="card set-acct hidden" id="setUch" aria-label="Ученики">
+    <h2>Ученики</h2>
+    <p class="small muted">Если на этом устройстве учится кто-то ещё, дайте каждому ник. У каждого свой язык, свои фразы и успехи, пароль не нужен.</p>
+    <div id="uchList" class="us"></div>
+    <button class="btn" id="uchOpen">Добавить ученика</button>
+    <form id="uchForm" class="us-add hidden">
+      <div id="uchYa" class="us-add"><label for="uchMoj">Ваш ник</label><input id="uchMoj" type="text" maxlength="24" autocomplete="off">
+        <div class="uch"><label for="uchMojYaz">Вы учите</label><span class="para-v"><select id="uchMojYaz"></select></span></div></div>
+      <label for="uchNik">Ник ученика</label><input id="uchNik" type="text" maxlength="24" autocomplete="off" required>
+      <div class="uch"><label for="uchYaz">Ученик учит</label><span class="para-v"><select id="uchYaz"></select></span></div>
+      <label class="gal hidden" id="uchPerRow"><input id="uchPer" type="checkbox"><span id="uchPerT"></span></label>
+      <button class="btn primary" type="submit" id="uchGo">Добавить</button>
+    </form>
+    <p class="small muted" id="uchMsg" aria-live="polite"></p>
+  </section>
   <section class="card set-acct" aria-label="Учётная запись">
     <h2>Учётная запись</h2>
     <p id="acctWho"></p><p class="small muted" id="acctSync"></p>
@@ -935,7 +951,7 @@ button, a, summary, label, .w, .vs, .nsw { -webkit-tap-highlight-color: transpar
 <!-- «Статистика» (28.11.2026, docs/zamysel.md «Статистика — решено 28 ноября 2026»): по языку; флаги — если занимались на двух -->
 <main id="tutor" class="hidden"><div id="tuBody"></div></main>
 <main id="stat" class="hidden">
-  <div class="bar"><span class="ttl">Статистика</span><span class="st-flags" id="stFlags"></span></div>
+  <div class="bar"><span class="ttl">Статистика</span></div>
   <section class="card st-lvl" id="stLvl"></section>
   <section class="card" id="stDay"></section>
   <section class="card" id="stDni"></section>
